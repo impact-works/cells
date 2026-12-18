@@ -4,6 +4,12 @@
 
 Open [preview.html](preview.html) directly in a browser. The file includes all artwork and fonts. Changing a tour date updates the crew calendar and the matching illustrated listings. Try switching between Grid and Calendar. The offline version disables analytics, local storage and signup submission. It has no connection to the original site. To compare the other introduction, append `?preview=general` to its address.
 
+## GitHub Pages
+
+[Open the hosted preview](https://impact-works.github.io/cells/). It uses the same standalone HTML as the offline preview, so the tour demo works without tracking or email collection. Add `?preview=general` to see the other introduction.
+
+The [Pages workflow](../.github/workflows/pages.yml) runs `npm test` and publishes the regenerated preview when landing page files change on `main`. GitHub Pages does not run the signup backend.
+
 ## Run the full page locally
 
 From the repository root, use Node.js 24 with npm. There are no package dependencies to install.
@@ -55,4 +61,4 @@ The case studies use illustrative figures. Google connections, cross-app sharing
 
 The build generates `worker/index.js` and `dist/` locally. When changing the site, commit the regenerated `preview.html` alongside the source.
 
-The build produces a worker with a `default.fetch(request, env)` handler. A real deployment needs a compatible runtime, a persistent `env.DB` binding with prepared statements and batch operations, and the supplied migrations. Before publishing, set the canonical social image URL, confirm permissions and data retention, review privacy copy and product claims, and test the intended campaign. There is no public results endpoint or deployment step in this project.
+The build produces a worker with a `default.fetch(request, env)` handler. A real deployment needs a compatible runtime, a persistent `env.DB` binding with prepared statements and batch operations, and the supplied migrations. Before publishing, set the canonical social image URL, confirm permissions and data retention, review privacy copy and product claims, and test the intended campaign. There is no public results endpoint or deployment step for the backend.
