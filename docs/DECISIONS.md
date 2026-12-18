@@ -18,20 +18,6 @@ Start with a small handoff. You share the part someone needs, they put it to wor
 | Sell flexibility | Ask whether connected data motivates a switch beyond spreadsheet flexibility. | Compare against good forms, filtered views and software a team could realistically configure. |
 | Lead with AT Protocol | Keep AT Protocol as a deliberate architectural commitment. Show what people gain from choosing their own tools and hosts. | The founder chose the foundation. Customers have yet to show which freedoms matter. |
 | Build a modelling assistant | Offer a Model Context Protocol (MCP) server for the user's own assistant. | A person or an AI should face the same approved actions. Use AI lightly in the story. |
-| Demonstrate every case interactively | Use a playful, moving hero with a real tour-date interaction. Illustrate the rest. | Show outcomes quickly. The page invites early access and avoids technical setup language. |
-
-## What the site is trying to communicate
-
-The landing page uses a four-colour Cell symbol, a dark wordmark and a shared text baseline. Keep the friendly characters and clear spreadsheet references. The primary action is **Get early access**. The introduction compares social data with safe delegation. The research suggests delegation is the strongest promise to test. Every story ends with the same call to action. After signing up, people can describe what they maintain and offer a call, which feeds [E1](discovery/experiments.md). The illustrated examples below are scenarios. Figures and outcomes are illustrative, including those inspired by 606 and Wildflower. None is a customer endorsement.
-
-| Scene | What the visitor should understand | Unanswered question |
-|---|---|---|
-| Wildflower Ski Days | Families correct their own rental choices. A coordinator controls tickets. The ski hill receives totals. | Does an editable receipt solve everything? Can every party predict who sees what? |
-| Daybreak tour | A date updated once reaches the crew, the website and a fan’s calendar. Fees stay private. | Will someone outside the organisation reuse the date and accept future corrections? |
-| 606 Arts Space | Room rents feed a budget. A board member can explore buying the building without altering agreed figures. | Which inputs must stay live and which assumptions belong only to the person exploring? |
-| Research data | Another researcher can group shared observations differently and discover a pattern. | Does a later correction need to update the analysis, prompt a review or leave a cited version frozen? |
-
-Treat Google Sheets and Calendar as examples of replaceable connections. The ambition is for people to plug in services as they would in Zapier. Public data in a shared vocabulary could feed compatible apps and custom sites. A private approval workflow needs its own access checks. A copy already made public cannot be recalled by hiding a dashboard.
 
 ## Design choices
 
@@ -41,7 +27,7 @@ Treat Google Sheets and Calendar as examples of replaceable connections. The amb
 - **Keep behaviour portable.** Open protocols can let compatible apps exchange records. Running the rules requires compatible software and configuration. Cells uses the [MIT License](../LICENSE). We intend to support self-hosting and a choice of providers. An independent hosting guide, authentication, migrations and recovery still need work.
 - **Reserve custom code for what the built-in actions cannot express.** Possible extensions include integrations, specialised calculations and custom views. We still need to learn which rules people want to express themselves.
 
-The [landing page](../landing-page/README.md) illustrates these ideas. The site implements the tour interaction, early access signup and a messaging experiment.
+Google Sheets and Calendar illustrate the kinds of connections people should be able to swap. Publishing a record makes it available to other tools. Hiding it later cannot recall copies people already made.
 
 ## Open decisions
 

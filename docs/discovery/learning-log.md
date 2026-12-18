@@ -24,6 +24,10 @@
 
 **Decision.** Revise. Agree the uplift, sample size and end rule in [E0](experiments.md) before launch.
 
+## Interview guide revised · 18 December 2026
+
+**E1 · H02.** Follow one real update in depth. We dropped the hypothetical choice between a copy and a link from the first interview. That loses an early indication of preference, but asking may suggest a solution before we understand the exchange. E3 still tests the choice in use. E1 recruitment and decision thresholds are unchanged. This is a change to the plan, with no new participant evidence.
+
 ## Copy one entry per experiment
 
 - **Date, owner, case ID, H and E IDs**

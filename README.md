@@ -4,19 +4,15 @@ Cells aims to make building software as easy as building a spreadsheet. You coul
 
 Imagine a band sharing its tour dates. A fan builds a local gig guide that follows changes to the dates. The band keeps its fees private. Neither needs to know how the other’s software works.
 
+## Who to talk to next
+
+Find someone who maintains a spreadsheet or small app that somebody else relies on. Ask them to **walk you through the last update someone else needed**. Then ask the person on the other end about the same change, separately. Include people happy with how it works today.
+
+The [interview guide](docs/discovery/interview-guide.md) includes an invitation. [E1](docs/discovery/experiments.md#e1--reconstruct-recent-handoffs) asks whether the work recurs often enough for both people to come back and try a different way. Record [what happened](docs/discovery/observations.csv) and [what we learned](docs/discovery/learning-log.md) separately.
+
 ## Product direction
 
-Start with the [vision](docs/VISION.md) and [product principles](docs/PRINCIPLES.md). The [decision record](docs/DECISIONS.md) explains why we chose AT Protocol, how we think about ownership, and which questions are open.
-
-The [Lean Canvas](docs/strategy/lean-canvas.md) sets out our business assumptions. The [benefit ideas](docs/strategy/benefit-ideas.md) explore reasons people might choose Cells.
-
-## Discovery
-
-We’re looking for people who built a spreadsheet or small app that someone else now relies on. What happens when that person wants to contribute, change a rule or build their own tool on top of it?
-
-- Pick a question from the [hypotheses](docs/discovery/hypotheses.csv) and find the corresponding [experiment](docs/discovery/experiments.md).
-- Use the [interview guide](docs/discovery/interview-guide.md) to reconstruct a recent example with each person involved.
-- Record what happened in [observations](docs/discovery/observations.csv) and what we learned in the [learning log](docs/discovery/learning-log.md).
+Start with the [vision](docs/VISION.md) and [product principles](docs/PRINCIPLES.md). The [decision record](docs/DECISIONS.md) explains our choices. We’ve sketched [three reasons someone might switch](docs/strategy/benefit-ideas.md). The [hypotheses](docs/discovery/hypotheses.csv) and [experiments](docs/discovery/experiments.md) describe how to test those ideas.
 
 ## Background
 
