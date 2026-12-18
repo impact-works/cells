@@ -1,0 +1,5 @@
+ALTER TABLE interest_visitors ADD COLUMN story_apps INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE interest_visitors ADD COLUMN story_delivery INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE interest_visitors ADD COLUMN story_budget INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE interest_visitors ADD COLUMN story_ski INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE interest_visitors ADD COLUMN story_research INTEGER NOT NULL DEFAULT 0;

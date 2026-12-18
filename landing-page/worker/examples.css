@@ -1,0 +1,61 @@
+/* The tour can be viewed on a grid or in a calendar. */
+.database{top:19.4%;padding-bottom:2.15cqw}
+.dbTitle{padding:2.35cqw 3.4cqw 1.5cqw}
+.dbIcon{font-size:2cqw;gap:.55cqw}
+.dbIcon span{width:2.8cqw;height:2.8cqw;border-radius:50%;background:#b7f9da;box-shadow:-1.85cqw 0 #ffd7a9,-3.7cqw 0 #dad0ff}
+.viewbar,.viewbar button,.mailRow,.options{display:flex;align-items:center}
+.viewbar{gap:2.1cqw;padding:0 3.2cqw;color:var(--muted)}
+.viewbar button{font-size:2.17cqw;font-weight:bold;gap:.6cqw;padding:1.05cqw .35cqw;border-bottom:.38cqw solid transparent}
+.viewbar button[aria-pressed=true]{color:var(--blue);border-color:currentColor}
+#hideHold{margin-left:auto}
+#month{height:38.9cqw;border-top:1px solid var(--line);padding:1.3cqw 3cqw}
+#month strong{font-size:2.3cqw}
+#month>div{display:grid;grid-template-columns:repeat(7,1fr);align-items:center;height:93%;text-align:center;font-size:2.04cqw}
+#month button,#month>div>span{display:grid;align-content:center;min-height:5cqw}
+#month button{background:#e8edff;font-size:1.9cqw;color:#1d43db;font-weight:bold;border-radius:.65cqw}
+#month button:hover{background:var(--blue);color:white}
+#month button span{font-size:1.65cqw}
+#database .collab{top:55%}
+.orange{top:0;left:76%}
+.cobalt{top:74.6%;left:-5.4%}
+.crew{top:81.6%}
+.s2{bottom:10%;right:4%}
+#access .split{align-items:center;grid-template-columns:45% 50%;gap:5%}
+#signup{padding:clamp(1.4rem,2.65vw,2.6rem)}
+.mailRow{gap:.6rem}
+.mailRow .btn{font-size:1rem;padding-inline:1.25rem;min-height:3.1rem;flex:none}
+.mailRow input{min-width:0;flex:1}
+#follow p{color:var(--ink);font-size:1rem;font-weight:700;margin:1rem 0}
+#follow p small{font-weight:400}
+.options{flex-wrap:wrap;gap:.45rem}
+.options button{padding:.72rem .82rem;border:1px solid #dce2fa;border-radius:10px}
+.options button:enabled:hover,.options button[aria-pressed=true]{background:var(--blue);color:white}
+#opStatus{display:block;margin-top:.6rem}
+
+@media(max-width:995px){
+ #access .split{grid-template-columns:1fr;gap:1.6rem;max-width:660px}
+}
+@media(max-width:820px){.viewbar button{font-size:2.42cqw}}
+@media(max-width:580px){
+ .viewbar{gap:3.2cqw;padding-inline:4cqw}
+ .viewbar button{font-size:2.9cqw}
+ #month{height:51cqw}
+ #month>div{font-size:2.85cqw}
+ #month button{font-size:2.6cqw}
+ #month button span{font-size:2.1cqw}
+ #month strong{font-size:2.9cqw}
+ .mailRow{flex-direction:column;align-items:stretch}
+ .mailRow .btn{border-radius:12px}
+ #signup{padding:1.25rem}
+}
+@media(max-width:475px){
+ nav .identity,.links .btn{white-space:nowrap}
+ nav .identity{gap:.48rem}
+ nav .identity>span{padding-left:.48rem;font-size:.81rem}
+ nav .logo{font-size:1.93rem}
+ nav .links .btn{font-size:.865rem;padding-inline:.88rem}
+}
+@media(max-width:370px){
+ nav .identity>span{display:none}
+ .actions{gap:.62rem}.actions .btn,.watch{font-size:.88rem}.actions .btn{padding-inline:.7rem}
+}
