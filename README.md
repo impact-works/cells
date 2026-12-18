@@ -27,3 +27,7 @@ The [founding vision](docs/archive/founding-vision.md) records the original idea
 ## Landing page
 
 Open the [offline preview](landing-page/preview.html) and try changing a show date. The examples illustrate the product idea with fictional data. The [landing page README](landing-page/README.md) covers local development, tests, signup handling and the proposed messaging experiment.
+
+## Licence
+
+Cells is available under the [MIT License](LICENSE). The bundled DM Sans fonts use the [SIL Open Font License](landing-page/worker/OFL.txt).

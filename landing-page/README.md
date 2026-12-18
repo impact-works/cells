@@ -51,7 +51,7 @@ For an authorised database, [scripts/cohort.sql](scripts/cohort.sql) returns cou
 | [drizzle/](drizzle/) | Schema migrations in filename order. The `interest` tables are current. Earlier tables preserve schema history. |
 | [scripts/](scripts/) | Build, offline export, local development, validation, tests and cohort query |
 
-The case studies use illustrative figures. Google connections, cross-app sharing, approval rules, research remixing, AI and self-hosting describe product intentions. The landing page does not implement those services. The open-source statement is a product commitment. The included font licence applies to the font only.
+The case studies use illustrative figures. Google connections, cross-app sharing, approval rules, research remixing, AI and self-hosting describe product intentions. The landing page does not implement those services. Cells uses the [MIT License](../LICENSE). The DM Sans fonts use the [SIL Open Font License](worker/OFL.txt).
 
 The build generates `worker/index.js` and `dist/` locally. When changing the site, commit the regenerated `preview.html` alongside the source.
 
