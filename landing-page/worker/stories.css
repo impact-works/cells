@@ -2,7 +2,10 @@
 #demo{scroll-margin-top:.75rem}
 .ribbon{margin:0 max(12px,1.6vw);border-radius:42px;overflow:hidden;position:relative}
 .lilacWash{background:radial-gradient(ellipse at 16% 40%,#e1d9ff,transparent 50%),#f2efff}
-.skyWash{margin-top:clamp(1.5rem,4vw,4rem);background:radial-gradient(ellipse at 70% 50%,#c9ebff,transparent 53%),#eef5ff}
+.ribbon+.ribbon{margin-top:clamp(1.5rem,4vw,4rem)}
+.skyWash{background:radial-gradient(ellipse at 70% 50%,#c9ebff,transparent 53%),#eef5ff}
+.snowWash{background:radial-gradient(ellipse at 22% 45%,#d3ebff,transparent 52%),#eef7ff}
+.mintWash{background:radial-gradient(ellipse at 72% 50%,#d2f7e8,transparent 52%),#effbf5}
 .ribbon:before,.memory:before{content:"";position:absolute;inset:0;background:linear-gradient(#4959c21a 1px,transparent 1px),linear-gradient(90deg,#4959c21a 1px,transparent 1px);background-size:32px 32px;mask-image:linear-gradient(100deg,#000 1%,transparent 65%);pointer-events:none}
 .story,.memory .wrap{position:relative;display:grid;grid-template-columns:44% 52%;gap:4%;align-items:center;max-width:1230px;padding-block:clamp(4rem,7.2vw,7.2rem)}
 .artFirst{grid-template-columns:52% 44%;padding-block:clamp(3rem,5.5vw,6rem);width:90%}
@@ -70,12 +73,10 @@
 .rise .squareIcon{background:#d4faee;color:#00694a}
 .budgetArt .cobalt{width:29%;left:67%;top:1%;transform:none}
 .budgetArt .spark{top:57%;left:11%}
-.twins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5.5%;margin-top:clamp(4.2rem,7.6vw,7.4rem);max-width:1200px}
-.half .art{aspect-ratio:600/370;border-radius:34px;overflow:hidden}
-.half .voice{margin:1.9rem 0 0 .4rem;max-width:100%}
-.half h3{font-size:clamp(2rem,3.15vw,3.05rem);text-wrap:balance;line-height:1.09}
-.half .voice p:not(.label){font-size:clamp(1.06rem,1.4vw,1.29rem)}
-.half .voice .label{margin-bottom:.82rem}
+.snowArt,.labArt{aspect-ratio:600/370;border-radius:34px;overflow:hidden}
+.storyCta{display:inline-flex;margin-top:1.5rem;font-weight:700;font-size:1.05rem;letter-spacing:-.024em;color:#1d40d6;text-decoration:underline;text-underline-offset:.22em;text-decoration-thickness:2px}
+.storyCta:after{content:"→";margin-left:.4em;transition:translate .2s}
+.storyCta:hover:after{translate:.2em 0}
 .snowArt{--accent:#5190ff;background:linear-gradient(145deg,#ecf7ff,#b7ddff)}
 .peaks{left:0;bottom:0;width:100%;z-index:-2}
 .family{top:15%;left:10%;width:58%;padding:3.25cqw 3.7cqw 4cqw;rotate:-5deg}
@@ -122,11 +123,8 @@
  .story .art{max-width:520px;margin:auto}
  .story .voice p:not(.label){margin-inline:auto;max-width:26em}
  .voice h2,.memory h2{font-size:clamp(2.2rem,7.7vw,3.45rem)}
- .twins{grid-template-columns:1fr;gap:3.25rem;max-width:540px}
- .half .voice{margin:1.6rem 0 0}
- .half h3{font-size:2.15rem}
  .exampleNote{margin:2.5rem 0 3rem}
- .half .art{border-radius:26px}
+ .snowArt,.labArt{border-radius:26px}
 }
 @media(max-width:580px){
  .ribbon{margin:0 6px;border-radius:24px}
@@ -134,8 +132,6 @@
  .voice h2,.memory h2{font-size:clamp(2.02rem,8.9vw,2.9rem)}
  .voice .label{margin-bottom:.75rem}
  .story .voice p:not(.label){max-width:23em}
- .twins{width:90%;margin-top:3rem}
- .half h3{font-size:2.01rem}
  .thought,.voice p:not(.label){font-size:1.035rem}
  .thought div{margin-right:4%;padding:1rem;gap:.55rem}
  .thought p{font-size:.97rem}

@@ -20,51 +20,56 @@ const send=async(route,data)=>{
 const direct=visitor()
 await send('interest',{...direct,email:'  Example@Example.ORG  '})
 assert.equal(signup(direct).email,'example@example.org')
-assert.equal(signup(direct).switching_from,null)
-assert.equal(tally('direct').signups,1)
+assert.equal(signup(direct).role,null)
+assert.equal(signup(direct).cta_from,null)
 const social=visitor('social')
+const flags=['tour','delivery','example','budget','ski','research','remix','scenario','linked','report','answer','start','cta','story_apps','story_delivery','story_budget','story_ski','story_research','cta_ski','cta_apps','cta_budget','cta_research']
 for(let i=0;i<2;i++){
- for(const event of ['view','tour','delivery','example','budget','ski','research','remix','scenario','linked','report','answer','start','cta','story_apps','story_delivery','story_budget','story_ski','story_research']){
-  await send('event',{...social,event})
- }
- await send('interest',{...social,email:'test@example.org'})
+ for(const event of ['view',...flags])await send('event',{...social,event})
+ await send('interest',{...social,email:'test@example.org',ctaFrom:'ski'})
 }
-assert.deepEqual({...tally('social')},{arm:'social',visitors:1,explored:1,remixed:1,live_remix:1,cta_clicks:1,signups:1,considering_switch:0,curious:0})
+const row=db.prepare('SELECT * FROM interest_visitors WHERE id=?').get(social.id)
+assert(flags.every(flag=>row[flag]===1))
+assert.equal(db.prepare('SELECT COUNT(*) n FROM interest_visitors WHERE id=?').get(social.id).n,1)
+assert.equal(signup(social).cta_from,'ski')
 
 // Neither duplicate email submissions nor a guessed visitor ID may change the first person's answers.
-assert.equal(db.prepare('SELECT story_apps+story_delivery+story_budget+story_ski+story_research n FROM interest_visitors WHERE id=?').get(social.id).n,5)
-const duplicate=visitor('general')
-await send('interest',{...duplicate,email:'Test@EXAMPLE.org'})
+const duplicate=visitor('delegate')
+await send('interest',{...duplicate,email:'Test@EXAMPLE.org',ctaFrom:'hero'})
 assert.equal(signup(duplicate),undefined)
-assert.equal(tally('general').signups,0)
-for(const fields of [duplicate,{...social,requestId:duplicate.requestId},{...social,id:direct.id},{...social,group:'general'}]){
- await send('switching',{...fields,tool:'Excel'})
+const answers={role:'built',workflow:'  A job tracker our vendors email us updates for  ',others:['Suppliers or clients','Colleagues'],call:true}
+for(const fields of [duplicate,{...social,requestId:duplicate.requestId},{...social,id:direct.id},{...social,group:'delegate'}]){
+ await send('details',{...fields,...answers,role:'inherited'})
 }
-assert.equal(signup(social).switching_from,null)
-await send('switching',{...social,tool:'Airtable'})
-await send('switching',{...social,tool:'Just curious'})
-assert.equal(signup(social).switching_from,'Airtable')
-assert.equal(tally('social').considering_switch,1)
-assert.equal(tally('social').curious,0)
-const general=visitor('general')
-await send('interest',{...general,email:'another@example.org'})
-await send('switching',{...general,tool:'Just curious'})
-assert.deepEqual({...tally('general')},{arm:'general',visitors:2,explored:0,remixed:0,live_remix:0,cta_clicks:0,signups:1,considering_switch:0,curious:1})
+assert.equal(signup(social).role,null)
+await send('details',{...social,...answers})
+await send('details',{...social,role:'curious'})
+const saved=signup(social)
+assert.deepEqual([saved.role,saved.workflow,saved.others,saved.call_ok],['built','A job tracker our vendors email us updates for','Colleagues, Suppliers or clients',1])
+assert(saved.details_at)
+const delegate=visitor('delegate')
+await send('interest',{...delegate,email:'another@example.org'})
+await send('details',{...delegate,role:'curious'})
+assert.deepEqual([signup(delegate).role,signup(delegate).call_ok,signup(delegate).workflow],['curious',0,null])
 assert.equal(db.prepare('SELECT COUNT(*) n FROM interest').get().n,3)
 const sample={...visitor(),email:'user@example.org'}
-for(const data of [{email:'x'},{email:null},{email:'x'.repeat(255)+'@example.org'},{group:'invalid'},{id:'script'},{requestId:'bad'},{source:'@user'}]){
+for(const data of [{email:'x'},{email:null},{email:'x'.repeat(255)+'@example.org'},{group:'invalid'},{group:'general'},{id:'script'},{requestId:'bad'},{source:'@user'},{ctaFrom:'footer'}]){
  assert.equal((await post('interest',{...sample,...data})).status,400)
 }
-assert.equal((await post('switching',{...sample,tool:'Unrecognised'})).status,400)
+for(const data of [{},{role:'boss'},{others:['Strangers']},{others:'Colleagues'},{workflow:'x'.repeat(201)},{workflow:7},{call:'yes'},{role:null,workflow:'   '}]){
+ assert.equal((await post('details',{...sample,...data})).status,400,JSON.stringify(data))
+}
 assert.equal((await post('event',{...sample,event:'wrong'})).status,400)
+assert.equal((await post('event',{...sample,event:'cta_footer'})).status,400)
 assert.equal((await post('interest',sample,'https://elsewhere.test')).status,403)
-for(const path of ['interest','switching','event','interest_totals']){
+for(const path of ['interest','details','switching','event','interest_totals']){
  assert.equal((await api.fetch(new Request('https://cells.test/api/'+path),{DB})).status,404)
 }
+assert.equal((await post('switching',{...sample,tool:'Excel'})).status,404)
 assert.equal(signup(sample),undefined)
-console.log('Email signup, duplicate protection, optional answers, cohort counts and privacy passed')
+console.log('Email signup, duplicate protection, follow-up answers, CTA attribution and privacy passed')
 const html=await (await api.fetch(new Request('https://cells.test/'),{DB})).text()
-assert(html.includes('/api/interest')&&html.includes('/api/switching')&&html.includes('/api/event')&&html.trim().endsWith('</html>')&&!html.includes('<iframe'))
+assert(html.includes('/api/interest')&&html.includes('/api/details')&&html.includes('/api/event')&&html.trim().endsWith('</html>')&&!html.includes('<iframe'))
 for(const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(match[1])
 for(const img of ['cast.webp','tour.svg','icon.svg','characters.webp','friends.webp','dm-700.woff','dm-400.woff']){
  const res=await api.fetch(new Request('https://cells.test/'+img),{DB})
@@ -84,14 +89,23 @@ assert.equal(repeat.id,first.id)
 assert.equal(repeat.group,'social')
 assert.equal(repeat.source,'partners')
 storage.clear()
-assert.equal(assignment('?test=switch',203).group,'general')
+assert.equal(assignment('?test=switch',203).group,'delegate')
+assert([...storage.keys()].every(key=>key.startsWith('cells_interest_v3_')))
 assert.equal(assignment('?preview=social',1).preview,'social')
 console.log('Page assembly, assets, campaign randomisation and repeat visits passed')
 
 const stories=html.split('<div id="demo">')[1].split('<section class="wrap split faq"')[0]
 assert(!/<(?:select|button|input|form|table)\b/.test(stories))
 const storyIds = [...stories.matchAll(/<section [^>]*\bid="([^"]+)"/g)].map(match => match[1])
-assert.deepEqual(storyIds, ['apps', 'budget', 'ski', 'research'])
+assert.deepEqual(storyIds, ['ski', 'apps', 'budget', 'research'])
+// Every story offers the same call to action, so differences come from the story itself.
+const storyCtas=[...stories.matchAll(/<a href="#access" class="storyCta" data-from="([^"]+)">([^<]+)<\/a>/g)]
+assert.deepEqual(storyCtas.map(m=>m[1]),storyIds)
+assert.equal(new Set(storyCtas.map(m=>m[2])).size,1)
+assert(!html.includes('AI-native'))
+const hero=html.split('<section class="hero')[1].split('<div class="actions">')[0]
+assert(hero.includes('class="social"')&&hero.includes('class="delegate"')&&!hero.includes('class="general"'))
+assert(hero.includes('Stop copying')&&hero.includes('Stop retyping'))
 for(const marker of ['Google Sheets','Google Calendar','Daybreak','Wildflower','606 Arts Space','Shared readings'])assert(stories.includes(marker),marker)
 const dateSync=new Function('document','shows',html.slice(html.indexOf('function reflectDates()'),html.indexOf("if(location.hash==="))+';reflectDates()')
 const nodes=[{},{},{}]
@@ -101,6 +115,10 @@ console.log('Illustrated stories, art assets and shared hero date updates passed
 
 const ownership=html.split('id="ownership"')[1].split('<section class="access"')[0]
 for(const text of ['No vendor lock-in','open-source software','open protocols','self-host','your own server running Cells','until the cutoff'])assert(ownership.includes(text),text)
+const faqs=[...ownership.matchAll(/<details( open)?><summary>([^<]+)<\/summary>/g)]
+assert.equal(faqs[0][2],'Does everyone get to see everything?')
+assert.equal(faqs[0][1],' open')
+assert.equal(faqs.filter(m=>m[1]).length,1)
 for(const anchor of html.matchAll(/<a [^>]*href="#([^"]+)"/g))assert(html.includes('id="'+anchor[1]+'"'),anchor[1])
 console.log('Ownership promise and in-page links passed')
 
@@ -109,14 +127,26 @@ const cohort=db.prepare(readFileSync('scripts/cohort.sql','utf8'))
 const windowUTC={since:'2000-01-01 00:00:00',until:'2100-01-01 00:00:00',source:'newsletter'}
 const aggregate=()=>cohort.all(windowUTC).map(row=>({...row}))
 const expected=[
-  {arm:'general',visitors:2,signed_up:1,named_tool:0,curious_only:1,unanswered:0,signup_pct:50,named_tool_pct:0},
-  {arm:'social',visitors:1,signed_up:1,named_tool:1,curious_only:0,unanswered:0,signup_pct:100,named_tool_pct:100}
+  {arm:'delegate',visitors:2,signed_up:1,has_system:0,offered_call:0,curious_only:1,no_answers:0,signup_pct:50,has_system_pct:0,call_pct:0},
+  {arm:'social',visitors:1,signed_up:1,has_system:1,offered_call:1,curious_only:0,no_answers:0,signup_pct:100,has_system_pct:100,call_pct:100}
 ]
 assert.deepEqual(aggregate(),expected)
 const sameVisitor={...social,requestId:crypto.randomUUID()}
 await send('interest',{...sameVisitor,email:'second@example.org'})
-await send('switching',{...sameVisitor,tool:'Just curious'})
+await send('details',{...sameVisitor,role:'curious'})
 assert.deepEqual(aggregate(),expected)
 assert.equal(cohort.all({...windowUTC,source:'unknown'}).length,0)
 assert.equal(cohort.all({...windowUTC,until:'2001-01-01 00:00:00'}).length,0)
-console.log('Visitor conversion query, duplicate visitors and campaign filters passed.')
+// Answers given after the window closes don't count.
+db.prepare("UPDATE interest SET details_at='2200-01-01 00:00:00' WHERE visitor=?").run(social.id)
+assert.deepEqual(aggregate()[1],{...expected[1],has_system:0,offered_call:0,no_answers:1,has_system_pct:0,call_pct:0})
+console.log('Visitor conversion query, follow-up answers, duplicate visitors and campaign filters passed.')
+
+const storyQuery=db.prepare(readFileSync('scripts/stories.sql','utf8'))
+assert.deepEqual(storyQuery.all(windowUTC).map(row=>({...row})),[
+  {story:'ski',seen:1,clicked:1,signed_up:1,click_pct_of_seen:100},
+  {story:'apps',seen:1,clicked:1,signed_up:0,click_pct_of_seen:100},
+  {story:'budget',seen:1,clicked:1,signed_up:0,click_pct_of_seen:100},
+  {story:'research',seen:1,clicked:1,signed_up:0,click_pct_of_seen:100}
+])
+console.log('Per-story query passed.')

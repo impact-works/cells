@@ -17,11 +17,13 @@ let html=source
   .replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="'+policy+'">')
   .replace(/<meta property="og:image"[^>]+>\n|<link rel="preload"[^>]+>\n/g,'')
   .replace(/<script>[\s\S]*?<\/script>/,
-    '<script>document.documentElement.dataset.arm = new URLSearchParams(location.search).get("preview")==="general" ? "general" : "social"</script>')
+    '<script>document.documentElement.dataset.arm = new URLSearchParams(location.search).get("preview")==="delegate" ? "delegate" : "social"</script>')
   .replace(/const \{preview,\.\.\.exposure\}[\s\S]*?(?=\$\('privacy'\)\.onclick)/,
     'function track() {}\n')
   .replace(/const form=\$\('signup'\)[\s\S]*?(?=<\/script>)/,
-    "$('signup').addEventListener('submit', e=>{e.preventDefault();mark('feedback','Offline preview. No email was sent or saved.')})\n")
+    "$('signup').addEventListener('submit', e=>{e.preventDefault();$('fields').hidden=true;mark('feedback','Offline preview. No email was sent or saved.');$('follow').hidden=false})\n"+
+    "$('workflow').addEventListener('keydown', e=>{if(e.key==='Enter')e.preventDefault()})\n"+
+    "$('sendDetails').onclick=()=>mark('opStatus','Offline preview. Nothing was sent.')\n")
   .replace(' method="post" action="/api/interest"',' autocomplete="off"')
   .replace('name="email" type="email" autocomplete="email"','type="email" autocomplete="off"')
   .replace('We’ll only email you about Cells and early access.', 'Offline preview. Signups are disabled.')

@@ -10,6 +10,20 @@
 
 **Proposed next decision.** Decide whether to run a paired task by using E1 in [experiments](experiments.md). The initial research recorded no participant recruitment or customer outcomes.
 
+## Message comparison revised before launch · 17 December 2026
+
+**H15 · H03 · E0 · E1.** Founder decision after a review of the landing page against the [research memo](../research/2026-12-17-desk-research/discovery-memo.md). No visitors, signups or results had been collected.
+
+**What decision depends on this?** Which promise to lead with when recruiting for E1 to E3.
+
+**What changed.** The comparison now sets the social introduction against a delegation introduction, “Share the job, not the whole sheet”. The memo rates letting someone update their part as the strongest promise to test. The flexibility introduction it replaces would not have told us about delegation. The Wildflower story now comes first. Each story ends with the same call to action. After signing up, people can say what role they play, describe the system in a line, name who else relies on it and offer a 30-minute call. The question about which tool they would switch from is gone. It contradicted the advice to replace one exchange and leave the rest in place.
+
+**Original H15 wording.** “The social introduction increases the proportion of first-time campaign browsers that sign up compared with the flexible spreadsheet introduction.” The [hypothesis register](hypotheses.csv) holds the replacement.
+
+**Strongest contrary consideration.** A single landing page may not have enough traffic to separate the two introductions. Call offers give a stronger signal per person, but people who offer one select themselves and have seen the page. Record that exposure in E1.
+
+**Decision.** Revise. Agree the uplift, sample size and end rule in [E0](experiments.md) before launch.
+
 ## Copy one entry per experiment
 
 - **Date, owner, case ID, H and E IDs**

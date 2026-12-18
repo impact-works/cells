@@ -41,20 +41,23 @@ Give both versions the same form, permissions and approval steps. One gives the 
 
 ## E0 · Run the message comparison in parallel
 
-**H15** · Ready for review. The hosted page remains private.
+**H15 · H03 · H02** · Ready for review. The hosted page remains private. Revised on 17 December 2026 before any results were collected. See the [learning log](learning-log.md).
 
 | Part | Plan |
 |---|---|
-| Treatment | “A spreadsheet with a life of its own.” The paragraph stresses reuse in other people’s tools. |
-| Comparison | “A spreadsheet that works your way.” The paragraph stresses adaptable workspaces. |
-| What's held constant | The illustrations, examples, ownership promise, call to action and form. Both groups see social examples further down. Only the introduction is compared. |
-| Population | One new campaign with one source and random assignment through `/?test=switch&utm_source=handoff01`. Direct visits and preview links are excluded. Confirm public access and the privacy and early-access copy before any external launch. |
+| Treatment | “A spreadsheet with a life of its own.” The paragraph opens with copying the same change into several places and stresses reuse in other people’s tools. |
+| Comparison | “Share the job, not the whole sheet.” The paragraph opens with retyping updates from email and stresses letting others fix just their part. This is the leading promise in the [research memo](../research/2026-12-17-desk-research/discovery-memo.md). It replaces “A spreadsheet that works your way”, which tested flexibility, a pitch the [decisions](../DECISIONS.md) already doubt. |
+| What's held constant | The hero demo, illustrated stories, ownership promise, calls to action, signup form and follow-up questions. Both groups see the Wildflower delegation story first and the social stories after it. Only the introduction is compared. |
+| Population | One new campaign with one source and random assignment through `/?test=switch&utm_source=handoff01`. Assignment uses a fresh browser key, so nobody carries over from the earlier version. Direct visits and preview links are excluded. Confirm public access and the privacy and early-access copy before any external launch. |
 | Primary measure | Distinct assigned browser IDs with a successful signup divided by distinct observed IDs in that arm. Report both counts and the absolute difference in percentage points with an uncertainty interval. |
-| Secondary measure | Distinct IDs choosing a tool, including “Another tool”, divided by observed IDs. Keep “Just curious” separate from an unanswered question. Neither a tool name nor a signup establishes switching. |
-| Analysis | Use [cohort.sql](../../landing-page/scripts/cohort.sql) with one source and agreed UTC bounds. Check group balance and missing events. Take a dated snapshot at close. Avoid mixing prior visitors. A new source label alone does not reset a browser's stored assignment. |
-| Decision | Before launch set a worthwhile uplift based on outreach cost, estimate a sample size from a baseline and set the end rule. Those inputs are unknown today. If uncertainty spans both negligible and worthwhile effects, report inconclusive. If social clearly wins, use that introduction to recruit for E3. |
+| Secondary measures | Distinct IDs who say they built, update or took over something other people rely on, and distinct IDs who offer a 30-minute call, each divided by observed IDs. Keep “Just curious” separate from no answer. Record calls arranged and calls held outside the database. |
+| Story signal | Each story ends with the same call to action. Report clicks and signups per visitor who saw that story with [stories.sql](../../landing-page/scripts/stories.sql). Stories appear in a fixed order, so treat the result as descriptive. |
+| Analysis | Use [cohort.sql](../../landing-page/scripts/cohort.sql) with one source and agreed UTC bounds. Answers given after the window closes are excluded. Check group balance and missing events. Take a dated snapshot at close. A new source label alone does not reset a browser's stored assignment. |
+| Decision | Before launch set a worthwhile uplift based on outreach cost, estimate a sample size from a baseline and set the end rule. Those inputs are unknown today. If uncertainty spans both negligible and worthwhile effects, report inconclusive. If delegation clearly wins, lead E2 recruitment with safe delegation and narrow the social claim. If social clearly wins, use that introduction to recruit for E3. Compare call offers descriptively. Small numbers of calls cannot decide the comparison alone. |
 
-Read the [site guide](../../landing-page/README.md) for sticky assignment, the difference between email and browser counts, and how to review both versions offline. The signup asks about early access. Seek appropriate permission for separate research follow-up.
+**Recruitment for E1.** People who offer a call are candidates for E1. Email them to arrange it. They have seen the page, so record that exposure and their arm. Ask about their last real update before discussing Cells. A call offer is stronger interest than a signup. Neither establishes a switch.
+
+Read the [site guide](../../landing-page/README.md) for sticky assignment, the difference between email and browser counts, and how to review both versions offline. The signup asks about early access and an optional call. Seek appropriate permission for separate research follow-up.
 
 ## E4 · Hand the system to a second person
 

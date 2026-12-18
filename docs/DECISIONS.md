@@ -22,13 +22,13 @@ Start with a small handoff. You share the part someone needs, they put it to wor
 
 ## What the site is trying to communicate
 
-The landing page uses a four-colour Cell symbol, a dark wordmark and a shared text baseline. Keep the friendly characters and clear spreadsheet references. The primary action is **Get early access**. The illustrated examples below are scenarios. Figures and outcomes are illustrative, including those inspired by 606 and Wildflower. None is a customer endorsement.
+The landing page uses a four-colour Cell symbol, a dark wordmark and a shared text baseline. Keep the friendly characters and clear spreadsheet references. The primary action is **Get early access**. The introduction compares social data with safe delegation. The research suggests delegation is the strongest promise to test. Every story ends with the same call to action. After signing up, people can describe what they maintain and offer a call, which feeds [E1](discovery/experiments.md). The illustrated examples below are scenarios. Figures and outcomes are illustrative, including those inspired by 606 and Wildflower. None is a customer endorsement.
 
 | Scene | What the visitor should understand | Unanswered question |
 |---|---|---|
+| Wildflower Ski Days | Families correct their own rental choices. A coordinator controls tickets. The ski hill receives totals. | Does an editable receipt solve everything? Can every party predict who sees what? |
 | Daybreak tour | A date updated once reaches the crew, the website and a fan’s calendar. Fees stay private. | Will someone outside the organisation reuse the date and accept future corrections? |
 | 606 Arts Space | Room rents feed a budget. A board member can explore buying the building without altering agreed figures. | Which inputs must stay live and which assumptions belong only to the person exploring? |
-| Wildflower Ski Days | Families correct their own rental choices. A coordinator controls tickets. The ski hill receives totals. | Does an editable receipt solve everything? Can every party predict who sees what? |
 | Research data | Another researcher can group shared observations differently and discover a pattern. | Does a later correction need to update the analysis, prompt a review or leave a cited version frozen? |
 
 Treat Google Sheets and Calendar as examples of replaceable connections. The ambition is for people to plug in services as they would in Zapier. Public data in a shared vocabulary could feed compatible apps and custom sites. A private approval workflow needs its own access checks. A copy already made public cannot be recalled by hiding a dashboard.

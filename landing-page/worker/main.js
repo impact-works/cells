@@ -11,7 +11,13 @@ function track(event){
 }
 if(document.visibilityState==='visible')track('view')
 else document.addEventListener('visibilitychange',()=>{if(!document.hidden)track('view')})
-document.querySelectorAll('a[href="#access"]').forEach(a=>a.addEventListener('click',()=>track('cta')))
+// Remember which call to action brought someone to the form. Story CTAs also set a per-story flag.
+let ctaFrom=null
+document.querySelectorAll('a[href="#access"]').forEach(a=>a.addEventListener('click',()=>{
+ track('cta')
+ if(a.dataset.from)ctaFrom=a.dataset.from
+ if(a.classList.contains('storyCta'))track('cta_'+a.dataset.from)
+}))
 $('privacy').onclick=()=>$('notice').showModal()
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
 const stage=$('scene')
@@ -147,10 +153,10 @@ form.addEventListener('input',()=>track('start'))
 form.addEventListener('submit',async e=>{
  e.preventDefault()
  if(join.disabled)return
- if(preview){feedback.textContent='Preview only. Your email was not submitted.';return}
+ if(preview){$('fields').hidden=true;feedback.textContent='Preview only. Your email was not submitted.';$('follow').hidden=false;return}
  join.disabled=true;join.textContent='Saving…';feedback.textContent=''
  try{
-  const res=await post('/api/interest',{email:$('email').value.trim(),requestId})
+  const res=await post('/api/interest',{email:$('email').value.trim(),requestId,ctaFrom})
   if(!res.ok||!(await res.json()).ok)throw Error()
   form.reset();$('fields').hidden=true
   feedback.textContent='You’re on the list. Thanks for joining!'
@@ -161,16 +167,27 @@ form.addEventListener('submit',async e=>{
   feedback.textContent='We couldn’t save your email. Please check it and try again.'
  }
 })
-document.querySelectorAll('.options button').forEach(b=>b.onclick=async()=>{
- const all=document.querySelectorAll('.options button')
- all.forEach(el=>el.disabled=true)
- try{
-  const res=await post('/api/switching',{requestId,tool:b.textContent})
-  if(!res.ok||!(await res.json()).ok)throw Error()
-  b.setAttribute('aria-pressed','true')
-  mark('opStatus','Thanks for letting us know.')
- }catch{
-  all.forEach(el=>el.disabled=false)
-  mark('opStatus','Your email is saved. You can try answering again.')
+$('workflow').addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()})
+$('sendDetails').onclick=async()=>{
+ const send=$('sendDetails')
+ const details={
+  role:form.querySelector('input[name=role]:checked')?.value||null,
+  workflow:$('workflow').value.trim(),
+  others:[...form.querySelectorAll('input[name=others]:checked')].map(el=>el.value),
+  call:$('call').checked
  }
-})
+ if(!details.role&&!details.workflow&&!details.others.length&&!details.call){
+  mark('opStatus','Choose or type something first, or skip this. Your email is already saved.');return
+ }
+ if(preview){mark('opStatus','Preview only. Nothing was sent.');return}
+ send.disabled=true;mark('opStatus','Sending…')
+ try{
+  const res=await post('/api/details',{requestId,...details})
+  if(!res.ok||!(await res.json()).ok)throw Error()
+  $('follow').querySelectorAll('input').forEach(el=>el.disabled=true)
+  mark('opStatus',details.call?'Thank you. We’ll email you to find a time.':'Thank you. That really helps.')
+ }catch{
+  send.disabled=false
+  mark('opStatus','Your email is saved. You can try sending this again.')
+ }
+}

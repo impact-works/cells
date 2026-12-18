@@ -1,0 +1,10 @@
+ALTER TABLE interest_visitors ADD COLUMN cta_ski INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE interest_visitors ADD COLUMN cta_apps INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE interest_visitors ADD COLUMN cta_budget INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE interest_visitors ADD COLUMN cta_research INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE interest ADD COLUMN cta_from TEXT;
+ALTER TABLE interest ADD COLUMN role TEXT;
+ALTER TABLE interest ADD COLUMN workflow TEXT;
+ALTER TABLE interest ADD COLUMN others TEXT;
+ALTER TABLE interest ADD COLUMN call_ok INTEGER;
+ALTER TABLE interest ADD COLUMN details_at TEXT;

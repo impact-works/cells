@@ -7,7 +7,7 @@ const html=readFileSync('preview.html','utf8')
 const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match=>match[1])
 assert.equal(scripts.length,2)
 for(const source of scripts)new Function(source)
-for(const [search,arm] of [['','social'],['?test=switch','social'],['?preview=general','general']]){
+for(const [search,arm] of [['','social'],['?test=switch','social'],['?preview=delegate','delegate'],['?preview=general','social']]){
   const document={documentElement:{dataset:{}}}
   runInNewContext(scripts[0],{location:{search},document,URLSearchParams})
   assert.equal(document.documentElement.dataset.arm,arm)
@@ -19,5 +19,6 @@ assert(html.includes("connect-src 'none'; form-action 'none'"))
 assert(html.includes('Offline preview. Signups are disabled.'))
 assert(!html.includes('action="/api/interest"'))
 assert(html.includes("function reflectDates()"))
+assert(html.includes('id="follow"')&&html.includes("$('follow').hidden=false"))
 assert.equal(new Set([...readFileSync('worker/icon.svg','utf8').matchAll(/fill="(#[0-9a-f]{6})"/ig)].map(m=>m[1])).size,4)
 console.log('Standalone assets, four-colour symbol, offline isolation and both introductions passed.')

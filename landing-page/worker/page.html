@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cells — Social data</title>
-<meta name="description" content="A spreadsheet with a life of its own. Share a cell, connect the tools you already use and let others build on your work.">
+<meta name="description" content="Let people update their part of your spreadsheet and use it in their own tools. Change it once and everyone stays up to date.">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:title" content="Cells — Social data">
 <meta property="og:description" content="Share the parts that matter and build on each other’s work.">
@@ -17,15 +17,15 @@
 const query=new URLSearchParams(location.search)
 let group='direct',id=crypto.randomUUID(),source=(query.get('utm_source')||'direct')
 if(!/^[a-z0-9_-]{1,50}$/i.test(source))source='direct'
-const preview=['social','general'].includes(query.get('preview'))?query.get('preview'):''
+const preview=['social','delegate'].includes(query.get('preview'))?query.get('preview'):''
 if(preview)group=preview
 else{
 const campaign=query.get('test')==='switch'
-const key='cells_interest_v2_'+(campaign?'trial':'regular')
-if(campaign)group=crypto.getRandomValues(new Uint8Array(1))[0]<128?'social':'general'
+const key='cells_interest_v3_'+(campaign?'trial':'regular')
+if(campaign)group=crypto.getRandomValues(new Uint8Array(1))[0]<128?'social':'delegate'
 try{
  const stored=JSON.parse(localStorage.getItem(key))
- if(stored&&/^[a-f0-9-]{36}$/.test(stored.id)&&(campaign?['social','general']:['direct']).includes(stored.group)){
+ if(stored&&/^[a-f0-9-]{36}$/.test(stored.id)&&(campaign?['social','delegate']:['direct']).includes(stored.group)){
  id=stored.id;group=stored.group;source=stored.source
  }else localStorage.setItem(key,JSON.stringify({id,group,source}))
 }catch{}
@@ -67,7 +67,7 @@ window.exposure={id,group,source,preview}
 <header>
 <nav class="wrap" aria-label="Main navigation">
 <div class="identity"><a href="#top" class="logo" aria-label="Cells home"><img src="/icon.svg?v=2" width="38" height="38" alt="">cells</a><span>Social data</span></div>
-<div class="links"><a href="#demo">Stories</a><a href="#faq">FAQ</a><a href="#access" class="btn dark">Get early access</a></div>
+<div class="links"><a href="#demo">Stories</a><a href="#faq">FAQ</a><a href="#access" class="btn dark" data-from="nav">Get early access</a></div>
 </nav>
 </header>
 <main>
@@ -75,14 +75,14 @@ window.exposure={id,group,source,preview}
 <div class="copy">
 <div class="social">
 <h1><span>A spreadsheet</span> <span>with a life</span> <span class="blue">of its own.</span></h1>
-<p>Share one cell with a colleague or a whole calendar with the world. People can use your data in their own tools. Change it once and everyone stays up to date.</p>
+<p>Stop copying the same change into five places. Share one cell with a colleague or a whole calendar with the world. People use your data in their own tools, and everyone stays up to date.</p>
 </div>
-<div class="general">
-<h1><span>A spreadsheet</span> <span>that works</span> <span class="blue">your way.</span></h1>
-<p>Turn a spreadsheet into your own workspace for planning projects, managing budgets and organising signups. Adapt it as you go.</p>
+<div class="delegate">
+<h1><span>Share the job,</span> <span>not the</span> <span class="blue">whole sheet.</span></h1>
+<p>Stop retyping updates from email. Let colleagues, suppliers and volunteers fix just their own part, while you decide who sees and changes what.</p>
 </div>
 <div class="actions">
-<a href="#access" class="btn">Get early access</a>
+<a href="#access" class="btn" data-from="hero">Get early access</a>
 <a href="#demo" class="watch"><span aria-hidden="true"></span>See how it works</a>
 </div>
 </div>
@@ -131,19 +131,19 @@ window.exposure={id,group,source,preview}
  <img loading="lazy" width="1254" height="1254" src="/friends.webp" alt="">
 </div>
 <div class="answers" role="group" aria-label="Frequently asked questions">
-<details open><summary>What happens if I self-host Cells?</summary><p>Imagine moving the <a href="#ski">ski club’s signup sheet</a> to your own server running Cells. Families could still change their own bookings until the cutoff. The ski hill would still see only the totals.</p></details>
+<details open><summary>Does everyone get to see everything?</summary><p>You choose what to share and who can change it. A band can share show dates with a venue and keep its fees private. The venue can update the soundcheck time without touching the tour budget.</p></details>
+<details><summary>Do I have to switch everything to Cells at once?</summary><p>Start with one thing you keep updating in several places, like a room list. Let each team build its own view of those rooms. The rest of your work can stay where it is.</p></details>
 <details><summary>What makes the data social?</summary><p>People can use each other’s work without giving up their own way of working. The studio manager tracks rooms. The treasurer uses those rents in the budget. A board member can try a different future for the building without changing anybody else’s numbers.</p></details>
-<details><summary>Does everyone get to see everything?</summary><p>You choose what to share and who can change it. A band can share show dates with a venue and keep its fees private. The venue can update the soundcheck time without touching the tour budget.</p></details>
 <details><summary>How would this work with Google Sheets?</summary><p>Choose which columns to share. A booking agent could keep the <a href="#apps">tour schedule</a> in Google Sheets and share the venue and show date with the band’s website. The fee column stays private.</p></details>
 <details><summary>How can other apps use what I publish?</summary><p>You can give people a website or dashboard to visit. You can also publish selected records in a shared format through the open AT Protocol. A compatible events app can recognise a show date, add it to a local guide and follow your corrections. Sharing the dates doesn’t give the guide control of your booking process. Anyone can copy public records, so only publish what you want the world to have.</p></details>
-<details><summary>Do I have to switch everything to Cells at once?</summary><p>Start with one thing you keep updating in several places, like a room list. Let each team build its own view of those rooms. The rest of your work can stay where it is.</p></details>
 <details><summary>What happens when I remix someone’s work?</summary><p>You keep a link to the records they share. You can group them differently, run your own calculations and explore an idea without editing their work. When they correct a record, your results reflect it too.</p></details>
+<details><summary>What happens if I self-host Cells?</summary><p>Imagine moving the <a href="#ski">ski club’s signup sheet</a> to your own server running Cells. Families could still change their own bookings until the cutoff. The ski hill would still see only the totals.</p></details>
 <details><summary>Can I use my own AI assistant?</summary><p>Cells is designed to give your AI assistant access to the same records you can see. That means you can check an answer against its sources without pasting a spreadsheet into a chat.</p></details>
 </div>
 </section>
 <section class="access" id="access" aria-labelledby="ptitle">
 <div class="wrap split">
-<div><h2 id="ptitle">Get early access.</h2><p>Be the first to know when you can bring your own data to Cells.</p></div>
+<div><h2 id="ptitle">Get early access.</h2><p>Built a spreadsheet other people now depend on? Join early access and help us shape Cells around it.</p></div>
 <form id="signup" method="post" action="/api/interest">
 <div id="fields">
 <label for="email">Your email</label>
@@ -151,9 +151,29 @@ window.exposure={id,group,source,preview}
 <small>We’ll only email you about Cells and early access.</small>
 </div>
 <div id="feedback" role="status" tabindex="-1"></div>
-<div id="follow" hidden><p>What would you consider switching from? <small>Optional</small></p>
-<div class="options"><button type="button">Google Sheets</button><button type="button">Excel</button><button type="button">Airtable</button><button type="button">Notion</button><button type="button">Another tool</button><button type="button">Just curious</button></div>
-<small id="opStatus" role="status"></small></div>
+<fieldset id="follow" hidden><legend>Tell us a little more <small>All optional</small></legend>
+<p class="question" id="roleLabel">Which sounds most like you?</p>
+<div class="choices" role="radiogroup" aria-labelledby="roleLabel">
+<label><input type="radio" name="role" value="built">I built something other people now rely on</label>
+<label><input type="radio" name="role" value="contributor">I update or use someone else’s</label>
+<label><input type="radio" name="role" value="inherited">I took over someone else’s</label>
+<label><input type="radio" name="role" value="curious">Just curious</label>
+</div>
+<label class="question" for="workflow">What is it, in a line?</label>
+<input id="workflow" name="workflow" maxlength="200" autocomplete="off" placeholder="A job tracker our vendors email us updates for">
+<small>Please leave out names and private details.</small>
+<p class="question" id="othersLabel">Who else updates it or relies on it?</p>
+<div class="choices chips" role="group" aria-labelledby="othersLabel">
+<label><input type="checkbox" name="others" value="Colleagues">Colleagues</label>
+<label><input type="checkbox" name="others" value="Volunteers or members">Volunteers or members</label>
+<label><input type="checkbox" name="others" value="Suppliers or clients">Suppliers or clients</label>
+<label><input type="checkbox" name="others" value="The public">The public</label>
+<label><input type="checkbox" name="others" value="Nobody yet">Nobody yet</label>
+</div>
+<label class="consent"><input type="checkbox" id="call" name="call">I’d spend 30 minutes walking you through the last time it changed.</label>
+<button class="btn dark" type="button" id="sendDetails">Send</button>
+<small id="opStatus" role="status"></small>
+</fieldset>
 </form>
 </div>
 </section>
@@ -162,7 +182,7 @@ window.exposure={id,group,source,preview}
 <div class="identity"><a href="#top" class="logo" aria-label="Cells home"><img src="/icon.svg?v=2" width="32" height="32" alt="">cells</a><span>Social data</span></div>
 <div class="footlinks"><button type="button" id="privacy">Privacy</button><a href="#top">Back to top</a></div>
 </footer>
-<dialog id="notice" aria-labelledby="privtitle"><h3 id="privtitle">Privacy</h3><p>The stories use sample data. The examples don’t access your accounts or send updates to other apps.</p><p>We store a random browser ID to count visits, compare introductions and understand which stories people read. We record the campaign name, which sections you view and whether you sign up. The browser ID helps us avoid counting repeat visits.</p><p>If you sign up, we save your email, any optional answer and the browser ID to understand interest and contact you about Cells. Only the Cells team can access the signup list.</p><form method="dialog"><button class="btn dark">Close</button></form></dialog>
+<dialog id="notice" aria-labelledby="privtitle"><h3 id="privtitle">Privacy</h3><p>The stories use sample data. The examples don’t access your accounts or send updates to other apps.</p><p>We store a random browser ID to count visits, compare introductions and understand which stories people read. We record the campaign name, which sections you view and whether you sign up. The browser ID helps us avoid counting repeat visits.</p><p>If you sign up, we save your email, any optional answers and the browser ID to understand interest and contact you about Cells. If you offer a call, we’ll email you to arrange one. Only the Cells team can access the signup list.</p><form method="dialog"><button class="btn dark">Close</button></form></dialog>
 <script>/* SCRIPT */</script>
 </body>
 </html>
