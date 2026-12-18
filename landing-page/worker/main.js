@@ -139,7 +139,7 @@ if('IntersectionObserver' in window){
    read.unobserve(item)
   }
  },{threshold:.32})
- for(const name of ['apps','delivery','budget','ski','research'])read.observe($(name))
+ for(const story of document.querySelectorAll('#demo section[id]'))read.observe(story)
 }
 const form=$('signup'),join=form.querySelector('button'),feedback=$('feedback')
 const requestId=crypto.randomUUID()

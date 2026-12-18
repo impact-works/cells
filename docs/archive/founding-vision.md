@@ -67,7 +67,7 @@ A living information system that the people involved collectively maintain.
 
 ### 3. The independent collaborator
 
-A supplier, contractor, freelancer, client, partner organisation or member of a distributed team.
+A contractor, freelancer, client, partner organisation or member of a distributed team.
 
 **What they want**
 
@@ -114,7 +114,7 @@ A durable, shared foundation on which they can safely build and rebuild software
 
 ### Enter information once
 
-- A supplier updates a delivery date. Production schedules and customer forecasts respond.
+- A band changes a show date. The tour site and a fan’s gig guide update together.
 - A department revises its budget. The organisation’s financial projections update.
 - A parent changes their ski day registration. Ticket orders and volunteer requirements update.
 

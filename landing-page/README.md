@@ -2,11 +2,11 @@
 
 **17 December 2026** · Social data · private working copy
 
-Open [preview.html](preview.html) directly in a browser. The file includes all artwork and fonts. Changing a tour date updates the crew calendar and the matching illustrated listings. Try switching between Grid and Calendar. The offline version disables analytics, local storage and signup delivery. It has no connection to the original site. To compare the other introduction, append `?preview=general` to its address.
+Open [preview.html](preview.html) directly in a browser. The file includes all artwork and fonts. Changing a tour date updates the crew calendar and the matching illustrated listings. Try switching between Grid and Calendar. The offline version disables analytics, local storage and signup submission. It has no connection to the original site. To compare the other introduction, append `?preview=general` to its address.
 
 ## Run the full page locally
 
-From the extracted pack’s root, use Node.js 24 with npm. The export was tested with Node 24.24.0 and npm 11.21.3. There are no package dependencies to install.
+From the repository root, use Node.js 24 with npm. There are no package dependencies to install.
 
 ```sh
 cd landing-page
@@ -44,7 +44,7 @@ For an authorised database, [scripts/cohort.sql](scripts/cohort.sql) returns cou
 
 | Path | Role |
 | --- | --- |
-| [worker/page.html](worker/page.html), [worker/stories.html](worker/stories.html) | Introductions, five illustrated stories, questions and signup copy |
+| [worker/page.html](worker/page.html), [worker/stories.html](worker/stories.html) | Introductions, four illustrated stories, questions and signup copy |
 | [worker/site.css](worker/site.css), [worker/examples.css](worker/examples.css), [worker/stories.css](worker/stories.css) | Layout, responsive styling and motion |
 | [worker/icon.svg](worker/icon.svg), [worker/OFL.txt](worker/OFL.txt) | Four-colour symbol and the DM Sans font licence |
 | [worker/main.js](worker/main.js), [worker/backend.js](worker/backend.js) | Tour interaction, event tracking and signup handlers |
@@ -53,6 +53,6 @@ For an authorised database, [scripts/cohort.sql](scripts/cohort.sql) returns cou
 
 The case studies use illustrative figures. Google connections, cross-app sharing, approval rules, research remixing, AI and self-hosting describe product intentions. The landing page does not implement those services. The open-source statement is a product commitment. The included font licence applies to the font only.
 
-This export retains the original application code and assets, including the aligned wordmark. It replaces the hosted social-image URL with a local path, swaps host-specific build and validation steps for portable Node scripts, and adds the offline export and checks. Generated `worker/index.js` and `dist/` are created locally. The pack omits credentials, hosting identifiers, Git history, production records and live experiment results.
+The build generates `worker/index.js` and `dist/` locally. When changing the site, commit the regenerated `preview.html` alongside the source.
 
-The build produces a worker with a `default.fetch(request, env)` handler. A real deployment needs a compatible runtime, a persistent `env.DB` binding with prepared statements and batch operations, and the supplied migrations. Before publishing, set the canonical social image URL, confirm permissions and data retention, review privacy copy and product claims, and test the intended campaign. There is no public results endpoint or deployment step in this export.
+The build produces a worker with a `default.fetch(request, env)` handler. A real deployment needs a compatible runtime, a persistent `env.DB` binding with prepared statements and batch operations, and the supplied migrations. Before publishing, set the canonical social image URL, confirm permissions and data retention, review privacy copy and product claims, and test the intended campaign. There is no public results endpoint or deployment step in this project.

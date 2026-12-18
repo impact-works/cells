@@ -90,8 +90,9 @@ console.log('Page assembly, assets, campaign randomisation and repeat visits pas
 
 const stories=html.split('<div id="demo">')[1].split('<section class="wrap split faq"')[0]
 assert(!/<(?:select|button|input|form|table)\b/.test(stories))
-for(const name of ['apps','budget','ski','delivery','research'])assert(stories.includes('id="'+name+'"'))
-for(const marker of ['Google Sheets','Google Calendar','approval','Daybreak','Wildflower','606 Arts Space','Shared readings'])assert(stories.includes(marker),marker)
+const storyIds = [...stories.matchAll(/<section [^>]*\bid="([^"]+)"/g)].map(match => match[1])
+assert.deepEqual(storyIds, ['apps', 'budget', 'ski', 'research'])
+for(const marker of ['Google Sheets','Google Calendar','Daybreak','Wildflower','606 Arts Space','Shared readings'])assert(stories.includes(marker),marker)
 const dateSync=new Function('document','shows',html.slice(html.indexOf('function reflectDates()'),html.indexOf("if(location.hash==="))+';reflectDates()')
 const nodes=[{},{},{}]
 dateSync({querySelectorAll:name=>name==='[data-nelson]'?nodes:[]},[['Nelson',17],['Calgary',23]])
@@ -99,11 +100,11 @@ assert(nodes.every(node=>node.textContent==='Jul 17'))
 console.log('Illustrated stories, art assets and shared hero date updates passed')
 
 const ownership=html.split('id="ownership"')[1].split('<section class="access"')[0]
-for(const text of ['No vendor lock-in','open-source software','open protocols','self-host','your own server running Cells','after you approve it'])assert(ownership.includes(text),text)
+for(const text of ['No vendor lock-in','open-source software','open protocols','self-host','your own server running Cells','until the cutoff'])assert(ownership.includes(text),text)
 for(const anchor of html.matchAll(/<a [^>]*href="#([^"]+)"/g))assert(html.includes('id="'+anchor[1]+'"'),anchor[1])
 console.log('Ownership promise and in-page links passed')
 
-// Handover analysis. Emails can outnumber visitors. Count browser IDs once per arm.
+// Campaign analysis. Emails can outnumber visitors. Count browser IDs once per arm.
 const cohort=db.prepare(readFileSync('scripts/cohort.sql','utf8'))
 const windowUTC={since:'2000-01-01 00:00:00',until:'2100-01-01 00:00:00',source:'newsletter'}
 const aggregate=()=>cohort.all(windowUTC).map(row=>({...row}))

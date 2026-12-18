@@ -1,6 +1,6 @@
 # What we decided and why
 
-**Founder direction, 17 December 2026.** This is a synthesis of the working conversation. The [original vision](founding-vision.md) records earlier thinking. These decisions describe intent. The [research](../research/personas-and-evidence.md) is the check on that intent.
+**Founder direction, 17 December 2026.** The [vision](VISION.md) describes what we want people to be able to do. The [persona review](research/2026-12-17-desk-research/personas-and-evidence.md) compares our assumptions with public accounts.
 
 ## The enduring idea
 
@@ -22,29 +22,32 @@ Start with a small handoff. You share the part someone needs, they put it to wor
 
 ## What the site is trying to communicate
 
-Version 11 uses a four-colour Cell symbol, a dark wordmark and a shared text baseline. Keep the friendly characters and clear spreadsheet references. The primary action is **Get early access**. The illustrated examples below are scenarios. Figures and outcomes are illustrative, including those inspired by 606 and Wildflower. None is a customer endorsement.
+The landing page uses a four-colour Cell symbol, a dark wordmark and a shared text baseline. Keep the friendly characters and clear spreadsheet references. The primary action is **Get early access**. The illustrated examples below are scenarios. Figures and outcomes are illustrative, including those inspired by 606 and Wildflower. None is a customer endorsement.
 
 | Scene | What the visitor should understand | Unanswered question |
 |---|---|---|
 | Daybreak tour | A date updated once reaches the crew, the website and a fan’s calendar. Fees stay private. | Will someone outside the organisation reuse the date and accept future corrections? |
-| Furniture workshop | Keep Sheets for the supplier. Adjust the plan immediately. Approve a customer date separately. | Is the need to change a rigid process stronger than the need to stay connected? |
 | 606 Arts Space | Room rents feed a budget. A board member can explore buying the building without altering agreed figures. | Which inputs must stay live and which assumptions belong only to the person exploring? |
 | Wildflower Ski Days | Families correct their own rental choices. A coordinator controls tickets. The ski hill receives totals. | Does an editable receipt solve everything? Can every party predict who sees what? |
 | Research data | Another researcher can group shared observations differently and discover a pattern. | Does a later correction need to update the analysis, prompt a review or leave a cited version frozen? |
 
 Treat Google Sheets and Calendar as examples of replaceable connections. The ambition is for people to plug in services as they would in Zapier. Public data in a shared vocabulary could feed compatible apps and custom sites. A private approval workflow needs its own access checks. A copy already made public cannot be recalled by hiding a dashboard.
 
-## Product boundaries for the next agent
+## Design choices
 
 - **One domain first.** An entity might be a room. A command asks to assign a share. A rule checks the total. An accepted event changes the history from which a grid can be rebuilt. Keep names, properties, descriptions and worked examples available to maintainers.
-- **Make the default path feel like editing.** A prospective rule might start with a sentence such as “Parents can change rentals until Friday”. Ask for an example only when there is ambiguity. The current demo exposes a Model tab. Its explicit editor is an engineering experiment. H05 tests the quieter approach.
+- **Make the default path feel like editing.** A prospective rule might start with a sentence such as “Parents can change rentals until Friday”. Ask for an example only when there is ambiguity. H05 asks whether people can define rules as they work.
 - **Share deliberately.** Explore spaces for editors, viewers and subsets of records or fields. A recipient must never receive a concealed field in a downloaded payload. The private access design, including revocation, remains open. No production permission system exists here.
 - **Keep behaviour portable.** Open protocols can let compatible apps exchange records. Running the rules requires compatible software and configuration. The founder intends open source, self-hosting and a choice of providers. A software licence, independent hosting guide, authentication, migrations and recovery still need work.
-- **Reserve custom code for what the built-in actions cannot express.** Possible extensions include integrations, specialised calculations and custom views. The current allocation rule runs in JavaScript. No evidence yet says what a general rules language would need to support.
-- **Stay honest about what runs.** The [prototype](../prototype/README.md) is a local event log, grid and MCP server with fictional data. Its transport resembles AT Protocol records. It has no live personal data server, network sync or authenticated roles. The [landing page](../landing-page/README.md) is independent. Its signup service is real when configured with a persistent store.
+- **Reserve custom code for what the built-in actions cannot express.** Possible extensions include integrations, specialised calculations and custom views. We still need to learn which rules people want to express themselves.
+
+The [landing page](../landing-page/README.md) illustrates these ideas. The site implements the tour interaction, early access signup and a messaging experiment.
 
 ## Open decisions
 
-What counts as retiring an old process if one partner stays in Sheets? Who is accountable when a published correction changes another team’s decision? Can the consumer retain an approved version? Which definitions must be shared, and where can teams disagree? Would a buyer need proof of recovery or self-hosting before adoption? Who pays to maintain that option? Which audience gives us the shortest route to observing a second correction?
+- How can someone build on a shared record while keeping their own calculations and assumptions?
+- Which changes should flow automatically, which need approval, and when should someone keep a fixed version?
+- How can people see who will be affected before they change a rule?
+- What would convince a team that it can move its data, history and rules to another host? Who pays to maintain that option?
 
-Use the [hypothesis register](../discovery/hypotheses.csv) to select an experiment. The architecture and the names of these scenarios are choices. They are not findings about market demand.
+The [hypothesis register](discovery/hypotheses.csv) links these questions to proposed experiments.
