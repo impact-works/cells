@@ -11,7 +11,11 @@ function track(event){
 }
 if(document.visibilityState==='visible')track('view')
 else document.addEventListener('visibilitychange',()=>{if(!document.hidden)track('view')})
-// Remember which call to action brought someone to the form. Story CTAs also set a per-story flag.
+if(preview){
+ $('emailNote').textContent='Preview only. Signups are disabled.'
+ $('collection').textContent='This preview has no tracking. Nothing you enter is sent to Cells.'
+}
+// Record the last CTA and a separate click flag for each story.
 let ctaFrom=null
 document.querySelectorAll('a[href="#access"]').forEach(a=>a.addEventListener('click',()=>{
  track('cta')
@@ -53,17 +57,20 @@ function gigOptions(center){
 $('shows').innerHTML=shows.map(([city,day,status,color],i)=>
  '<tr><td>'+city+'</td><td class="cell-date'+(i===1?' active':'')+'"><span class="miniDate" aria-hidden="true">Jul '+day+'</span><select aria-label="'+city+' show date">'+gigOptions(day)+'</select><svg class="ic" aria-hidden="true"><use href="#down"/></svg></td><td><span class="status '+color+'">'+status+'</span></td></tr>'
 ).join('')
+// Anchor the booking agent to the selected cell, even as rows resize or hide.
+const cursor=document.querySelector('.collab')
+document.querySelector('.cell-date.active').append(cursor)
 document.querySelectorAll('.cell-date select').forEach((select,i)=>{
  select.addEventListener('change',()=>{
   document.querySelector('.cell-date.active').classList.remove('active')
   select.parentNode.classList.add('active')
+  select.parentNode.append(cursor)
   select.previousElementSibling.textContent=select.value
   shows[i][1]=Number(select.value.slice(4))
   tourView();reflectDates()
-  $('calendarText').textContent=shows[i][0]+' soundcheck · '+select.value
-  $('hint').textContent='Crew calendar updated'
-  if(!motion.matches&&select.animate){
-    const from=select.getBoundingClientRect(),to=$('crewNote').getBoundingClientRect(),box=stage.getBoundingClientRect()
+  showListing(shows[i])
+  if(shows[i][2]!=='On hold'&&!motion.matches&&select.animate){
+    const from=select.getBoundingClientRect(),to=$('guideNote').getBoundingClientRect(),box=stage.getBoundingClientRect()
     const pulse=document.createElement('i')
     pulse.className='signal'
     stage.append(pulse)
@@ -74,7 +81,7 @@ document.querySelectorAll('.cell-date select').forEach((select,i)=>{
       {transform:'translate('+(x+18)+'px,'+(y+16)+'px) scale(1)',opacity:1,offset:.22},
       {transform:'translate('+dx+'px,'+dy+'px) scale(1.35)',opacity:.15}
     ],{duration:420,easing:'ease-in-out'})
-    fly.onfinish=()=>{pulse.remove();flash($('crewNote'))}
+    fly.onfinish=()=>{pulse.remove();flash($('guideNote'))}
   }
   track('tour')
  })
@@ -89,20 +96,14 @@ function tourView(){
  $('hideHold').setAttribute('aria-pressed',String(filterShows))
  $('hideHold').querySelector('span').textContent=filterShows?'Holds hidden':'Filter'
  $('hideHold').setAttribute('aria-label',filterShows?'Show all tour dates':'Filter out dates on hold')
- document.querySelectorAll('#shows tr').forEach((tr,i)=>tr.hidden=filterShows&&i===2)
- const idx=Array.from($('shows').children).findIndex(r=>r.querySelector('.active'))
- document.querySelector('.collab').hidden=calendarView||(filterShows&&idx===2)
- const chosen=document.querySelector('.cell-date.active')
- if(chosen&&!calendarView&&chosen.offsetHeight){
-  document.querySelector('.collab').style.top=(chosen.closest('tr').offsetTop+chosen.closest('table').offsetTop+chosen.offsetHeight*.4)+'px'
- }
+ document.querySelectorAll('#shows tr').forEach((tr,i)=>tr.hidden=filterShows&&shows[i][2]==='On hold')
  const labels=['Su','Mo','Tu','We','Th','Fr','Sa']
  $('month').innerHTML='<strong>July 2027</strong><div>'+labels.map(t=>'<b>'+t+'</b>').join('')+
  Array.from({length:35},(_,i)=>{
  const day=i-3,show=shows.find(s=>s[1]===day&&(!filterShows||s[2]!=='On hold'))
  return show?'<button data-city="'+shows.indexOf(show)+'" aria-label="'+show[0]+', July '+day+'">'+day+'<span>'+show[0]+'</span></button>':'<span>'+(day>0?day:'')+'</span>'
  }).join('')+'</div>'
- mark('hint',calendarView?'Select a show to see its soundcheck':'Try changing a show date')
+ mark('hint',calendarView?'Choose a show':'Try changing a show date')
 }
 for(const id of ['showGrid','showPlan','hideHold'])$(id).onclick=()=>{
  if(id==='hideHold')filterShows=!filterShows
@@ -112,8 +113,15 @@ for(const id of ['showGrid','showPlan','hideHold'])$(id).onclick=()=>{
 $('month').onclick=e=>{
  const btn=e.target.closest('button[data-city]')
  if(!btn)return
- const s=shows[Number(btn.dataset.city)]
- mark('calendarText',s[0]+' soundcheck · Jul '+s[1]);flash($('crewNote'));track('tour')
+ showListing(shows[Number(btn.dataset.city)])
+ flash($('guideNote'));track('tour')
+}
+
+function showListing([city,day,status]){
+ const held=status==='On hold'
+ $('guideNote').classList.toggle('held',held)
+ mark('guideText',held?'No public listing':'Daybreak · '+city+' · Jul '+day)
+ mark('hint',held?'Holds stay private':calendarView?'Published date':'Gig guide updated')
 }
 
 function reflectDates(){
@@ -138,14 +146,19 @@ for(const panel of artPanels){
 if('IntersectionObserver' in window){
  const read=new IntersectionObserver(entries=>{
   for(const entry of entries){
-   if(!entry.isIntersecting)continue
+   if(!entry.isIntersecting||entry.intersectionRatio<.32||document.hidden)continue
    const item=entry.target
    item.classList.add('inView')
-   if(!document.hidden)track('story_'+item.id)
+   track('story_'+item.id)
    read.unobserve(item)
   }
  },{threshold:.32})
- for(const story of document.querySelectorAll('#demo section[id]'))read.observe(story)
+ function observeStories(){
+  read.disconnect()
+  if(!document.hidden)for(const story of document.querySelectorAll('#demo section[id]:not(.inView)'))read.observe(story)
+ }
+ document.addEventListener('visibilitychange',observeStories)
+ observeStories()
 }
 const form=$('signup'),join=form.querySelector('button'),feedback=$('feedback')
 const requestId=crypto.randomUUID()
@@ -176,10 +189,10 @@ $('sendDetails').onclick=async()=>{
   others:[...form.querySelectorAll('input[name=others]:checked')].map(el=>el.value),
   call:$('call').checked
  }
+ if(preview){mark('opStatus','Preview only. Nothing was sent.');return}
  if(!details.role&&!details.workflow&&!details.others.length&&!details.call){
   mark('opStatus','Choose or type something first, or skip this. Your email is already saved.');return
  }
- if(preview){mark('opStatus','Preview only. Nothing was sent.');return}
  send.disabled=true;mark('opStatus','Sending…')
  try{
   const res=await post('/api/details',{requestId,...details})

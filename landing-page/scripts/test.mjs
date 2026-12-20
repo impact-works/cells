@@ -37,7 +37,7 @@ assert.equal(signup(social).cta_from,'ski')
 const duplicate=visitor('delegate')
 await send('interest',{...duplicate,email:'Test@EXAMPLE.org',ctaFrom:'hero'})
 assert.equal(signup(duplicate),undefined)
-const answers={role:'built',workflow:'  A job tracker our vendors email us updates for  ',others:['Suppliers or clients','Colleagues'],call:true}
+const answers={role:'built',workflow:'  A job tracker our vendors email us updates for  ',others:['Suppliers or clients','Other organisations','Colleagues'],call:true}
 for(const fields of [duplicate,{...social,requestId:duplicate.requestId},{...social,id:direct.id},{...social,group:'delegate'}]){
  await send('details',{...fields,...answers,role:'inherited'})
 }
@@ -45,7 +45,7 @@ assert.equal(signup(social).role,null)
 await send('details',{...social,...answers})
 await send('details',{...social,role:'curious'})
 const saved=signup(social)
-assert.deepEqual([saved.role,saved.workflow,saved.others,saved.call_ok],['built','A job tracker our vendors email us updates for','Colleagues, Suppliers or clients',1])
+assert.deepEqual([saved.role,saved.workflow,saved.others,saved.call_ok],['built','A job tracker our vendors email us updates for','Colleagues, Suppliers or clients, Other organisations',1])
 assert(saved.details_at)
 const delegate=visitor('delegate')
 await send('interest',{...delegate,email:'another@example.org'})
@@ -80,6 +80,7 @@ const storage=new Map(), assignment=(search,rnd)=>{
  const ctx={location:{search},crypto:{randomUUID:()=>crypto.randomUUID(),getRandomValues:()=>[rnd]},URLSearchParams,document:{documentElement:{dataset:{}}},window:{},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)}}
  runInNewContext(pages,ctx);return ctx.window.exposure
 }
+storage.set('cells_interest_v3_trial',JSON.stringify({id:crypto.randomUUID(),group:'delegate',source:'old'}))
 const regular=assignment('',137),first=assignment('?test=switch&utm_source=partners',13)
 assert.equal(regular.group,'direct')
 assert.equal(first.group,'social')
@@ -90,33 +91,45 @@ assert.equal(repeat.group,'social')
 assert.equal(repeat.source,'partners')
 storage.clear()
 assert.equal(assignment('?test=switch',203).group,'delegate')
-assert([...storage.keys()].every(key=>key.startsWith('cells_interest_v3_')))
+assert([...storage.keys()].every(key=>key.startsWith('cells_interest_v4_')))
 assert.equal(assignment('?preview=social',1).preview,'social')
 console.log('Page assembly, assets, campaign randomisation and repeat visits passed')
 
 const stories=html.split('<div id="demo">')[1].split('<section class="wrap split faq"')[0]
 assert(!/<(?:select|button|input|form|table)\b/.test(stories))
 const storyIds = [...stories.matchAll(/<section [^>]*\bid="([^"]+)"/g)].map(match => match[1])
-assert.deepEqual(storyIds, ['ski', 'apps', 'budget', 'research'])
-// Every story offers the same call to action, so differences come from the story itself.
+assert.deepEqual(storyIds, ['ski', 'directory', 'apps', 'research'])
+// Keep CTA wording constant. Position can still affect the results.
 const storyCtas=[...stories.matchAll(/<a href="#access" class="storyCta" data-from="([^"]+)">([^<]+)<\/a>/g)]
 assert.deepEqual(storyCtas.map(m=>m[1]),storyIds)
 assert.equal(new Set(storyCtas.map(m=>m[2])).size,1)
-assert(!html.includes('AI-native'))
+assert(!/AI-native|AI assistant|One shared memory|606 Arts|Google Calendar|No vendor lock-in|#budget/.test(html))
 const hero=html.split('<section class="hero')[1].split('<div class="actions">')[0]
 assert(hero.includes('class="social"')&&hero.includes('class="delegate"')&&!hero.includes('class="general"'))
-assert(hero.includes('Stop copying')&&hero.includes('Stop retyping'))
-for(const marker of ['Google Sheets','Google Calendar','Daybreak','Wildflower','606 Arts Space','Shared readings'])assert(stories.includes(marker),marker)
+assert(hero.includes('For community groups and public research teams'))
+const headlines=[...hero.matchAll(/<h1>(.*?)<\/h1>/g)].map(m=>m[1].replace(/<[^>]+>/g,''))
+assert.deepEqual(headlines,['Update it once. Let others follow.','Share the job, not the whole sheet.'])
+const copy=html.split('<body')[1].split('<script>')[0].replace(/<[^>]+>/g,'')
+for(const marker of ['Cells is in development.','open-source Airtable alternative on AT Protocol','Booking agent','Fees stay private','Other organisations'])assert(copy.includes(marker),marker)
+for(const marker of ['fictional examples','Daybreak','Wildflower','Returning volunteer','Lantern Yard Arts','Lease notes','Neighbourhood directory','Westward Gig Guide','Readings ↔ Sites'])assert(stories.includes(marker),marker)
 const dateSync=new Function('document','shows',html.slice(html.indexOf('function reflectDates()'),html.indexOf("if(location.hash==="))+';reflectDates()')
 const nodes=[{},{},{}]
 dateSync({querySelectorAll:name=>name==='[data-nelson]'?nodes:[]},[['Nelson',17],['Calgary',23]])
 assert(nodes.every(node=>node.textContent==='Jul 17'))
+const listing=new Function('$','mark','calendarView',html.slice(html.indexOf('function showListing'),html.indexOf('function reflectDates'))+';return showListing')
+const labels={}
+const update=listing(()=>({classList:{toggle(){}}}),(id,value)=>labels[id]=value,false)
+update(['Nelson',17,'Booked'])
+assert.equal(labels.guideText,'Daybreak · Nelson · Jul 17')
+update(['Calgary',23,'On hold'])
+assert.equal(labels.guideText,'No public listing')
+assert.equal(labels.hint,'Holds stay private')
 console.log('Illustrated stories, art assets and shared hero date updates passed')
 
 const ownership=html.split('id="ownership"')[1].split('<section class="access"')[0]
-for(const text of ['No vendor lock-in','open-source software','open protocols','self-host','your own server running Cells','until the cutoff'])assert(ownership.includes(text),text)
-const faqs=[...ownership.matchAll(/<details( open)?><summary>([^<]+)<\/summary>/g)]
-assert.equal(faqs[0][2],'Does everyone get to see everything?')
+for(const text of ['Built to be portable','MIT License','self-hosting','haven’t set prices','exploring predictable hosting','Anyone can copy public records','no integration yet'])assert(ownership.includes(text),text)
+const faqs=[...ownership.matchAll(/<details( open)?(?: id="[^"]+")?><summary>([^<]+)<\/summary>/g)]
+assert.equal(faqs[0][2],'What will Cells cost?')
 assert.equal(faqs[0][1],' open')
 assert.equal(faqs.filter(m=>m[1]).length,1)
 for(const anchor of html.matchAll(/<a [^>]*href="#([^"]+)"/g))assert(html.includes('id="'+anchor[1]+'"'),anchor[1])
@@ -142,11 +155,39 @@ db.prepare("UPDATE interest SET details_at='2200-01-01 00:00:00' WHERE visitor=?
 assert.deepEqual(aggregate()[1],{...expected[1],has_system:0,offered_call:0,no_answers:1,has_system_pct:0,call_pct:0})
 console.log('Visitor conversion query, follow-up answers, duplicate visitors and campaign filters passed.')
 
+// Only visible section exposures at or above the threshold count.
+const viewed=[]
+let receive
+const doc={hidden:false,addEventListener(){},querySelectorAll:()=>[]}
+class Observer{
+ constructor(callback,{threshold}){receive=callback;assert.equal(threshold,.32)}
+ disconnect(){}
+ unobserve(){}
+}
+const monitor=html.slice(html.indexOf("if('IntersectionObserver'"),html.indexOf("const form=$('signup')"))
+runInNewContext(monitor,{window:{IntersectionObserver:Observer},IntersectionObserver:Observer,document:doc,track:name=>viewed.push(name)})
+const observe=intersectionRatio=>receive([{target:{id:'directory',classList:{add(){}}},isIntersecting:true,intersectionRatio}])
+observe(.2)
+doc.hidden=true
+observe(.6)
+assert.deepEqual(viewed,[])
+doc.hidden=false
+observe(.32)
+assert.deepEqual(viewed,['story_directory'])
+
+// The visitor who saw the old budget story does not count as a directory viewer.
+const directoryVisitor=visitor('delegate')
+for(const event of ['story_directory','cta_directory'])await send('event',{...directoryVisitor,event})
+await send('interest',{...directoryVisitor,email:'directory@example.org',ctaFrom:'directory'})
+assert.equal(signup(directoryVisitor).cta_from,'directory')
+assert.equal(db.prepare('SELECT story_budget FROM interest_visitors WHERE id=?').get(directoryVisitor.id).story_budget,0)
+await send('event',{...direct,event:'story_directory'})
+await send('event',{...delegate,event:'cta_directory'}) // No observed impression
 const storyQuery=db.prepare(readFileSync('scripts/stories.sql','utf8'))
 assert.deepEqual(storyQuery.all(windowUTC).map(row=>({...row})),[
   {story:'ski',seen:1,clicked:1,signed_up:1,click_pct_of_seen:100},
+  {story:'directory',seen:1,clicked:2,signed_up:1,click_pct_of_seen:100},
   {story:'apps',seen:1,clicked:1,signed_up:0,click_pct_of_seen:100},
-  {story:'budget',seen:1,clicked:1,signed_up:0,click_pct_of_seen:100},
   {story:'research',seen:1,clicked:1,signed_up:0,click_pct_of_seen:100}
 ])
 console.log('Per-story query passed.')

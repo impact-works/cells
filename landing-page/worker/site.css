@@ -22,7 +22,7 @@ button,a,summary{transition:color .16s,background-color .2s,box-shadow .2s,trans
 :focus-visible{outline:3px solid #9a37ed;outline-offset:5px}
 .blue{color:var(--blue)}
 .wrap{width:min(87%,var(--max));margin-inline:auto}
-nav,.links,.identity,.actions,.row,footer,.footlinks,.dbTitle,.crew,summary{display:flex;align-items:center}
+nav,.links,.identity,.actions,.row,footer,.footlinks,.dbTitle,.guide,summary{display:flex;align-items:center}
 nav,.row,summary,footer{justify-content:space-between}
 nav{height:clamp(86px,7.35vw,115px)}
 .identity{align-items:baseline;gap:1.12rem;white-space:nowrap}
@@ -44,14 +44,16 @@ nav .btn{font-size:1rem;min-height:2.95rem;padding:.75rem 1.42rem}
 .miniDate{display:none}
 .hero{position:relative;display:grid;grid-template-columns:48% 52%;align-items:center;padding:1.1vw 0 clamp(3.3rem,5.2vw,5.55rem)}
 .copy{z-index:2;position:relative}
-.copy :is(a,button){pointer-events:auto}
-h1{font-size:min(6.27vw,5.9rem);letter-spacing:-.075em;line-height:.995;margin-left:-.043em}
-h1 span{display:block;white-space:nowrap}
+.audience{font-size:clamp(.96rem,1.18vw,1.12rem);font-weight:700;color:#2344d5;letter-spacing:-.024em;margin-bottom:1.25rem;text-wrap:balance}
+.development{font-size:clamp(.94rem,1.12vw,1.05rem);line-height:1.45;color:#505773;max-width:29em;margin-top:1.4rem;text-wrap:pretty}
+.development strong{color:var(--ink)}
+.development span{white-space:nowrap}
+h1{font-size:min(5.3vw,4.95rem);letter-spacing:-.075em;line-height:.995;margin-left:-.043em}
+.delegate h1{font-size:min(4.6vw,4.29rem)}
+h1>span{display:block;white-space:nowrap}
 .copy p{font-size:clamp(1.16rem,1.55vw,1.5rem);line-height:1.48;letter-spacing:-.032em;max-width:22em;color:var(--muted);margin-top:clamp(1.4rem,2.05vw,2rem);text-wrap:pretty}
 .actions{gap:1.95rem;margin-top:clamp(1.8rem,2.6vw,2.5rem)}
 .watch{display:inline-flex;align-items:center;gap:.6rem;letter-spacing:-.04em;font-size:1.08rem}
-.watch span{border:2px solid;border-radius:50%;width:1.54em;height:1.54em;display:grid;place-items:center}
-.watch span:after{content:'';border-top:.29em solid transparent;border-bottom:.29em solid transparent;border-left:.46em solid currentColor;transform:translateX(.07em)}
 .stage{position:relative;width:106%;margin-left:-2.5%;aspect-ratio:1.075;container-type:inline-size;isolation:isolate;--x:0;--y:0}
 .aura,.artboard,.wire,.artboard>*{position:absolute}
 .aura{inset:-1% -8% 1% -6%;background:radial-gradient(ellipse at 70% 53%,#b3eaffaa 0,transparent 53%),radial-gradient(ellipse at 42% 58%,#d5cbffb8 5%,transparent 61%);border-radius:49%}
@@ -85,13 +87,13 @@ th .ic{width:1.08em;height:1.08em;margin-top:-.18em}
 .status:before{content:'';width:.85cqw;height:.85cqw;border-radius:50%;background:currentColor}
 .status.print{color:#753bc6;background:#f0e5ff}
 .status.hold{color:#8f4d07;background:#ffebc9}
-.collab{position:absolute;left:58%;top:52%;pointer-events:none;z-index:2;color:white;transform:translate(calc(var(--x)*1.6cqw),calc(var(--y)*1.05cqw));transition:top .3s}
-.collab svg{position:absolute;width:3.9cqw;top:0;left:0;filter:drop-shadow(0 .27cqw .27cqw #4a307833)}
-.collab b{display:block;background:#8144ef;box-shadow:0 .6cqw 1.4cqw #6532af29;border-radius:.5cqw 3cqw 3cqw 3cqw;margin:3cqw 0 0 2.3cqw;padding:.79cqw 1.9cqw;font-size:2.07cqw;letter-spacing:0}
-.crew{z-index:3;width:53.5%;background:white;gap:1.6cqw;padding:2.35cqw 2.45cqw;border-radius:2.55cqw;left:36.8%;top:79.5%;line-height:1.33;box-shadow:0 .5cqw 2.7cqw #4a588b1e,0 2.8cqw 6cqw -2.1cqw #333db84d,inset 0 -.32cqw #e6e9f7;transform:translate(calc(var(--x)*1.5cqw),calc(var(--y)*.86cqw)) rotateZ(3.5deg) rotateX(calc(var(--y)*-3deg)) rotateY(calc(var(--x)*4deg))}
-.crew strong,.crew #calendarText{display:block;white-space:nowrap}
-.crew strong{font-size:2.56cqw;letter-spacing:-.04em}
-.crew #calendarText{font-size:2.06cqw;letter-spacing:-.026em;color:#505b79}
+.collab{position:absolute;left:38%;top:100%;translate:0 -50%;pointer-events:none;z-index:2;color:white}
+.collab svg{position:absolute;width:3.5cqw;bottom:66%;left:-.6cqw;filter:drop-shadow(0 .27cqw .27cqw #4a307833)}
+.collab b{display:block;white-space:nowrap;background:#8144ef;box-shadow:0 .6cqw 1.4cqw #6532af29;border-radius:.5cqw 3cqw 3cqw 3cqw;padding:.48cqw 1.35cqw;font-size:2.07cqw;letter-spacing:0}
+.guide{z-index:3;width:53.5%;background:white;gap:1.6cqw;padding:2.35cqw 2.45cqw;border-radius:2.55cqw;left:36.8%;top:79.5%;line-height:1.33;box-shadow:0 .5cqw 2.7cqw #4a588b1e,0 2.8cqw 6cqw -2.1cqw #333db84d,inset 0 -.32cqw #e6e9f7;transform:translate(calc(var(--x)*1.5cqw),calc(var(--y)*.86cqw)) rotateZ(3.5deg) rotateX(calc(var(--y)*-3deg)) rotateY(calc(var(--x)*4deg))}
+.guide strong,.guide #guideText{display:block;white-space:nowrap}
+.guide strong{font-size:2.56cqw;letter-spacing:-.04em}
+.guide #guideText{font-size:2.06cqw;letter-spacing:-.026em;color:#505b79}
 .calendarBlock{width:7.15cqw;height:7.15cqw;flex:none;color:var(--blue);border-radius:1.65cqw;background:#eaf0ff;font-size:3.15cqw}
 .ok{width:3.8cqw;height:3.8cqw;background:#12b680;color:white;border-radius:50%;margin-left:auto;font-size:2.05cqw}
 .ok svg{stroke-width:3}
@@ -152,21 +154,25 @@ dialog button{margin-top:1.6rem}
  nav{height:78px}.logo{font-size:2.22rem}.links{gap:1.25rem;font-size:.98rem}.identity{gap:.8rem}.identity>span{padding-left:.8rem;font-size:.96rem}
  .hero{display:flex;flex-direction:column;text-align:center;padding:2rem 0 3rem}
  .copy p{margin-inline:auto;max-width:25em;font-size:1.17rem}
+ .development{margin-inline:auto;text-wrap:balance}
  .actions{justify-content:center;gap:1.8rem}
- h1{font-size:min(11vw,5.3rem)}
+ h1{font-size:min(10.8vw,4.8rem)}.delegate h1{font-size:min(10vw,4.5rem)}
  .stage{width:min(100%,610px);margin:1rem auto 0}
  .faq,.access .split{grid-template-columns:1fr;gap:2rem;max-width:590px;margin-inline:auto}
  .faq img{display:none}
  .faq,.access .split{padding-block:4.5rem}.access p{max-width:29em}.faq h2,.access h2{font-size:3rem}
  .access h2 br{display:none}.tip{left:10%;right:10%}
 }
+@media(max-width:700px){nav .identity>span{display:none}}
 @media(max-width:580px){
- .links a:not(.btn){display:none}
+ .links a:not(.btn,[href="#pricing"]){display:none}
+ .audience{margin-bottom:.92rem}
+ .development{font-size:.875rem;margin-top:1rem}
  nav .btn{min-height:2.6rem;font-size:.93rem;padding:.67rem 1.12rem}
  .logo{font-size:2.09rem}
  .identity{gap:.66rem}.identity>span{padding-left:.66rem;font-size:.87rem}
  .hero{padding-top:1.45rem;padding-bottom:3.8rem}
- h1{font-size:13.35vw;line-height:1.015}
+ h1{font-size:11.2vw;line-height:1.015}
  .copy p{font-size:1.06rem;margin-top:1.15rem;max-width:22em}
  .actions{gap:1.25rem;margin-top:1.45rem}.actions .btn{font-size:1rem;min-height:3.1rem;padding-inline:1.16rem}
  .watch{font-size:.945rem;gap:.43rem}
@@ -178,19 +184,18 @@ dialog button{margin-top:1.6rem}
  .cell-date:focus-within{outline:2px solid #9446ff}
  .dbTitle{padding-left:3.65cqw}
  .miniDate{display:block!important;padding-left:2.15cqw}
- .collab b{font-size:2.55cqw}
- .crew{width:61%;top:80%;left:30%;padding:2.6cqw}
- .crew strong{font-size:2.95cqw}.crew #calendarText{font-size:2.44cqw}
+ .guide{width:61%;top:80%;left:30%;padding:2.6cqw}
+ .guide strong{font-size:2.95cqw}.guide #guideText{font-size:2.44cqw}
  .cobalt{width:24.6%;left:-4%;top:72%}
  .mint{left:88%;top:58%;width:18%}
  .orange{left:72%;top:1.4%}
- .stage .tip{bottom:-1.24rem}
  .access .split,.faq{padding-block:3.65rem;gap:1.6rem}.faq h2,.access h2{font-size:2.52rem}
  .access p,.answers p{font-size:1.075rem}.answers p{margin-right:1rem}
  .footlinks{gap:1rem;font-size:.93rem}footer .identity>span{display:none}
  #signup{padding:1.35rem}
 }
 @media(max-width:385px){
+ .links{gap:.65rem;font-size:.88rem}
  .actions{gap:.92rem}
  .identity>span{font-size:.81rem}.logo{font-size:1.85rem}.hero{padding-top:1.2rem}
  .actions .btn{padding-inline:1rem}.watch{font-size:.9rem}
@@ -204,14 +209,14 @@ dialog button{margin-top:1.6rem}
  .database{font-size:3.46cqw;top:19.7%;width:90%;left:5%}
  .dbTitle{font-size:4.36cqw}.dbIcon{font-size:2.98cqw}
  .status{font-size:2.83cqw}td{height:10.8cqw}th{font-size:3.03cqw;height:7.8cqw}
- .crew{width:65%;top:80.2%;left:27.9%}
- .crew strong{font-size:3.46cqw}.crew #calendarText{font-size:2.84cqw}
- .mint{left:88%;width:16.5%}.cobalt{top:71.9%}
- .collab b{font-size:2.89cqw}
+ .guide{width:65%;top:80.2%;left:27.9%}
+ .guide strong{font-size:3.46cqw}.guide #guideText{font-size:2.84cqw}
+ .mint{left:88%;width:16.5%}
+ .collab{left:34%}.collab svg{width:4.3cqw;left:1.3cqw}.collab b{font-size:2.55cqw}
 }
 @media(min-width:821px) and (max-width:1050px){
- .database{font-size:2.8cqw}th,.status,.crew #calendarText{font-size:2.5cqw}.status{padding-inline:1.24cqw}
- .crew{width:57%}.crew strong{font-size:2.86cqw}
+ .database{font-size:2.8cqw}th,.status,.guide #guideText{font-size:2.5cqw}.status{padding-inline:1.24cqw}
+ .guide{width:57%}.guide strong{font-size:2.86cqw}
 }
 #fields input[type=email]{width:100%;color:var(--ink);border:1px solid #c8d0e4;background:white;font-size:1rem;border-radius:11px;padding:.8rem 1rem;line-height:1.4}
 #fields small{margin-top:.47rem}

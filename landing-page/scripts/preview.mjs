@@ -27,7 +27,7 @@ let html=source
   .replace(' method="post" action="/api/interest"',' autocomplete="off"')
   .replace('name="email" type="email" autocomplete="email"','type="email" autocomplete="off"')
   .replace('We’ll only email you about Cells and early access.', 'Offline preview. Signups are disabled.')
-  .replace(/<p>We store a random browser ID[\s\S]*?(?=<form method="dialog">)/,
+  .replace(/<div id="collection">[\s\S]*?(?=<form method="dialog">)/,
     '<p>This offline copy has no tracking. Nothing you enter is sent to Cells.</p>')
 
 // Replace only URL references. Fragment links to SVG symbols and page sections stay intact.

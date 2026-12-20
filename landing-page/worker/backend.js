@@ -1,10 +1,10 @@
 const fail=(status=400)=>Response.json({ok:false},{status})
-const stories=['ski','apps','budget','research']
+const stories=['ski','directory','apps','research']
 // Each event names a flag column in interest_visitors. Several older flags are dormant.
-const events=['view','tour','example','delivery','budget','ski','research','remix','scenario','linked','report','answer','cta','start','story_apps','story_delivery','story_budget','story_ski','story_research',...stories.map(s=>'cta_'+s)]
-const ctaSources=['nav','hero',...stories]
+const events=['view','tour','example','delivery','budget','ski','research','remix','scenario','linked','report','answer','cta','start','story_delivery','story_budget','cta_budget',...stories.flatMap(s=>['story_'+s,'cta_'+s])]
+const ctaSources=['nav','hero','faq','budget',...stories]
 const roles=['built','contributor','inherited','curious']
-const others=['Colleagues','Volunteers or members','Suppliers or clients','The public','Nobody yet']
+const others=['Colleagues','Volunteers or members','Suppliers or clients','Other organisations','The public','Nobody yet']
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(v)
 export default {async fetch(req,env){
  const url=new URL(req.url), path=url.pathname

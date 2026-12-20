@@ -28,6 +28,12 @@
 
 **E1 · H02.** Follow one real update in depth. We dropped the hypothetical choice between a copy and a link from the first interview. That loses an early indication of preference, but asking may suggest a solution before we understand the exchange. E3 still tests the choice in use. E1 recruitment and decision thresholds are unchanged. This is a change to the plan, with no new participant evidence.
 
+## Landing page examples revised · 19 December 2026
+
+**E0 · H15 · H03 · H02.** Before launch, we replaced “A spreadsheet with a life of its own” with “Update it once. Let others follow.” The social introduction now describes publishing selected fields for independent tools. “Share the job, not the whole sheet” describes people editing their own details. Both address community groups and public research teams. The shared demo shows a booking agent changing dates, a gig guide following them and fees staying private.
+
+The [page](../../landing-page/README.md) labels the examples as fictional and the product as in development. Predictable group hosting and self-hosting are possibilities. This records a copy change only. E0’s decision criteria are unchanged. Signups measure interest. A change of routine and willingness to pay still need separate tests.
+
 ## Copy one entry per experiment
 
 - **Date, owner, case ID, H and E IDs**
