@@ -34,6 +34,12 @@
 
 The [page](../../landing-page/README.md) labels the examples as fictional and the product as in development. Predictable group hosting and self-hosting are possibilities. This records a copy change only. E0’s decision criteria are unchanged. Signups measure interest. A change of routine and willingness to pay still need separate tests.
 
+## Remix headline and storage pricing · 19 December 2026
+
+**E0 · H15.** The v5 social introduction leads with “One cell. A thousand remixes.” and shows fans building guides, maps and calendars from published dates. The delegation introduction stays the same. Both show the same “First gig free” calculator. The founder chose storage as the pricing unit. The first 1 GB per group free and US$5 per additional GB per month are proposed terms to test.
+
+The public preview collects no signups. E0’s decision criteria are unchanged. A signup on the campaign page would measure interest in the invitation. E5 still needs a real payment decision.
+
 ## Copy one entry per experiment
 
 - **Date, owner, case ID, H and E IDs**

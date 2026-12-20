@@ -80,7 +80,7 @@ const storage=new Map(), assignment=(search,rnd)=>{
  const ctx={location:{search},crypto:{randomUUID:()=>crypto.randomUUID(),getRandomValues:()=>[rnd]},URLSearchParams,document:{documentElement:{dataset:{}}},window:{},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)}}
  runInNewContext(pages,ctx);return ctx.window.exposure
 }
-storage.set('cells_interest_v3_trial',JSON.stringify({id:crypto.randomUUID(),group:'delegate',source:'old'}))
+storage.set('cells_interest_v4_trial',JSON.stringify({id:crypto.randomUUID(),group:'delegate',source:'old'}))
 const regular=assignment('',137),first=assignment('?test=switch&utm_source=partners',13)
 assert.equal(regular.group,'direct')
 assert.equal(first.group,'social')
@@ -91,11 +91,11 @@ assert.equal(repeat.group,'social')
 assert.equal(repeat.source,'partners')
 storage.clear()
 assert.equal(assignment('?test=switch',203).group,'delegate')
-assert([...storage.keys()].every(key=>key.startsWith('cells_interest_v4_')))
+assert([...storage.keys()].every(key=>key.startsWith('cells_interest_v5_')))
 assert.equal(assignment('?preview=social',1).preview,'social')
 console.log('Page assembly, assets, campaign randomisation and repeat visits passed')
 
-const stories=html.split('<div id="demo">')[1].split('<section class="wrap split faq"')[0]
+const stories=html.split('<div id="demo">')[1].split('<section class="wrap rate"')[0]
 assert(!/<(?:select|button|input|form|table)\b/.test(stories))
 const storyIds = [...stories.matchAll(/<section [^>]*\bid="([^"]+)"/g)].map(match => match[1])
 assert.deepEqual(storyIds, ['ski', 'directory', 'apps', 'research'])
@@ -108,7 +108,7 @@ const hero=html.split('<section class="hero')[1].split('<div class="actions">')[
 assert(hero.includes('class="social"')&&hero.includes('class="delegate"')&&!hero.includes('class="general"'))
 assert(hero.includes('For community groups and public research teams'))
 const headlines=[...hero.matchAll(/<h1>(.*?)<\/h1>/g)].map(m=>m[1].replace(/<[^>]+>/g,''))
-assert.deepEqual(headlines,['Update it once. Let others follow.','Share the job, not the whole sheet.'])
+assert.deepEqual(headlines,['One cell. A thousand remixes.','Share the job, not the whole sheet.'])
 const copy=html.split('<body')[1].split('<script>')[0].replace(/<[^>]+>/g,'')
 for(const marker of ['Cells is in development.','open-source Airtable alternative on AT Protocol','Booking agent','Fees stay private','Other organisations'])assert(copy.includes(marker),marker)
 for(const marker of ['fictional examples','Daybreak','Wildflower','Returning volunteer','Lantern Yard Arts','Lease notes','Neighbourhood directory','Westward Gig Guide','Readings ↔ Sites'])assert(stories.includes(marker),marker)
@@ -126,10 +126,25 @@ assert.equal(labels.guideText,'No public listing')
 assert.equal(labels.hint,'Holds stay private')
 console.log('Illustrated stories, art assets and shared hero date updates passed')
 
+const pricing=html.split('id="pricing"')[1].split('id="faq"')[0]
+for(const marker of ['Proposed launch pricing · USD','First gig free.','Each extra GB costs $5','id="storage"'])assert(pricing.includes(marker),marker)
+const slider={addEventListener(event,fn){assert.equal(event,'input');this.update=fn},setAttribute(key,value){this[key]=value},valueAsNumber:4}
+const bill={storage:slider,total:{},volume:{},explain:{}}
+runInNewContext(html.slice(html.indexOf('const mark='),html.indexOf('let calendarView=')),{$:id=>bill[id]})
+assert.equal(bill.total.textContent,'$15')
+for(const [gb,cost] of [[0,'$0'],[1,'$0'],[1.1,'$0.50'],[2.5,'$7.50'],[20,'$95']]){
+ slider.valueAsNumber=gb
+ slider.update()
+ assert.equal(bill.total.textContent,cost)
+ assert.equal(bill.volume.textContent,gb+' GB')
+ assert.equal(slider['aria-valuetext'],gb+' GB, '+cost+' per month')
+}
+console.log('Storage allowance, fractional usage and monthly estimates passed')
+
 const ownership=html.split('id="ownership"')[1].split('<section class="access"')[0]
-for(const text of ['Built to be portable','MIT License','self-hosting','haven’t set prices','exploring predictable hosting','Anyone can copy public records','no integration yet'])assert(ownership.includes(text),text)
+for(const text of ['Built to be portable','MIT License','self-hosting','Anyone can copy public records','no integration yet'])assert(ownership.includes(text),text)
 const faqs=[...ownership.matchAll(/<details( open)?(?: id="[^"]+")?><summary>([^<]+)<\/summary>/g)]
-assert.equal(faqs[0][2],'What will Cells cost?')
+assert.equal(faqs[0][2],'What counts towards storage?')
 assert.equal(faqs[0][1],' open')
 assert.equal(faqs.filter(m=>m[1]).length,1)
 for(const anchor of html.matchAll(/<a [^>]*href="#([^"]+)"/g))assert(html.includes('id="'+anchor[1]+'"'),anchor[1])

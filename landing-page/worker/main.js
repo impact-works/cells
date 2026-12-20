@@ -24,6 +24,7 @@ document.querySelectorAll('a[href="#access"]').forEach(a=>a.addEventListener('cl
 }))
 $('privacy').onclick=()=>$('notice').showModal()
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
+const scrollMotion=matchMedia('(max-width: 820px), (pointer: coarse)')
 const stage=$('scene')
 let tx=0,ty=0,x=0,y=0,raf
 function move() {
@@ -34,6 +35,7 @@ function move() {
  raf=Math.abs(x-tx)+Math.abs(y-ty)>.002?requestAnimationFrame(move):0
 }
 function target(a,b){
+ if(scrollMotion.matches||motion.matches)return
  tx=a;ty=b
  if(!raf)raf=requestAnimationFrame(move)
 }
@@ -46,7 +48,6 @@ document.addEventListener('pointermove',e=>{
 },{passive:true})
 document.documentElement.addEventListener('pointerleave',()=>target(0,0))
 window.addEventListener('blur',()=>target(0,0))
-motion.addEventListener('change',()=>target(0,0))
 function flash(el){
  if(!motion.matches&&el.animate)el.animate([{backgroundColor:'#baffde'},{backgroundColor:'#fff'}],{duration:900})
 }
@@ -87,6 +88,19 @@ document.querySelectorAll('.cell-date select').forEach((select,i)=>{
  })
 })
 const mark=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t}
+const storage=$('storage')
+function updatePrice(){
+ const gb=storage.valueAsNumber
+ const extra=Math.max(0,Math.round(gb*10)-10)/10
+ const price=extra*5
+ mark('volume',gb+' GB')
+ mark('total','$'+price.toFixed(Number.isInteger(price)?0:2))
+ mark('explain',extra?'1 GB free + '+extra+' GB × $5':'Covered by your free gigabyte')
+ storage.setAttribute('aria-valuetext',gb+' GB, '+$('total').textContent+' per month')
+}
+storage.addEventListener('input',updatePrice)
+updatePrice()
+
 let calendarView=false,filterShows=false
 function tourView(){
  $('tourGrid').hidden=calendarView;$('month').hidden=!calendarView
@@ -133,16 +147,63 @@ if(location.hash==='#pilot')$('access').scrollIntoView()
 const artPanels=document.querySelectorAll('.art')
 for(const panel of artPanels){
  panel.addEventListener('pointermove',e=>{
-  if(e.pointerType==='touch'||motion.matches)return
+  if(e.pointerType==='touch'||motion.matches||scrollMotion.matches)return
   const area=panel.getBoundingClientRect()
   panel.style.setProperty('--px',clamp((e.clientX-area.x)/area.width*2-1))
   panel.style.setProperty('--py',clamp((e.clientY-area.y)/area.height*2-1))
  },{passive:true})
  panel.addEventListener('pointerleave',()=>{
+  if(scrollMotion.matches)return
   panel.style.setProperty('--px',0)
   panel.style.setProperty('--py',0)
  })
 }
+
+// Drive the same layers as the pointer, centred when each illustration is mid-screen.
+const scenes=[stage,...artPanels]
+let scrollFrame
+function drawScroll(){
+ scrollFrame=0
+ const height=window.innerHeight
+ const bounds=scenes.map(scene=>scene.getBoundingClientRect())
+ bounds.forEach(({top,bottom},i)=>{
+  if(bottom<0||top>height)return
+  const progress=clamp((height-top-bottom)/height)
+  const style=scenes[i].style
+  if(i===0){
+   style.setProperty('--x',progress*.8)
+   style.setProperty('--y',progress)
+  }else{
+   style.setProperty('--px',i%2?progress:-progress)
+   style.setProperty('--py',progress*1.8)
+  }
+ })
+}
+function scheduleScroll(){
+ if(!scrollFrame)scrollFrame=requestAnimationFrame(drawScroll)
+}
+function syncMotion(){
+ cancelAnimationFrame(raf)
+ cancelAnimationFrame(scrollFrame)
+ raf=scrollFrame=tx=ty=x=y=0
+ stage.style.removeProperty('--x')
+ stage.style.removeProperty('--y')
+ for(const panel of artPanels){
+  panel.style.removeProperty('--px')
+  panel.style.removeProperty('--py')
+ }
+ window.removeEventListener('scroll',scheduleScroll)
+ window.removeEventListener('resize',scheduleScroll)
+ if(scrollMotion.matches&&!motion.matches){
+  window.addEventListener('scroll',scheduleScroll,{passive:true})
+  window.addEventListener('resize',scheduleScroll)
+  scheduleScroll()
+ }
+}
+scrollMotion.addEventListener('change',syncMotion)
+motion.addEventListener('change',syncMotion)
+syncMotion()
+
 if('IntersectionObserver' in window){
  const read=new IntersectionObserver(entries=>{
   for(const entry of entries){

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cells — Social data</title>
-<meta name="description" content="Cells is an open-source Airtable alternative in development for community groups and public research teams. Explore how independent tools could follow your updates over AT Protocol.">
+<title>Cells — Live data, made together</title>
+<meta name="description" content="Cells is an open-source Airtable alternative in development for community groups and public research teams. Publish selected fields over AT Protocol so others can build live guides, maps and calendars.">
 <meta name="theme-color" content="#ffffff">
-<meta property="og:title" content="Cells — Social data">
-<meta property="og:description" content="Cells is an open-source Airtable alternative in development for community groups and public research teams. Explore how independent tools could follow your updates over AT Protocol.">
+<meta property="og:title" content="Cells — Live data, made together">
+<meta property="og:description" content="Cells is an open-source Airtable alternative in development for community groups and public research teams. Publish selected fields over AT Protocol so others can build live guides, maps and calendars.">
 <meta property="og:image" content="/friends.webp">
 <link rel="icon" href="/icon.svg?v=2" type="image/svg+xml">
 <link rel="preload" href="/dm-700.woff" as="font" type="font/woff" crossorigin>
@@ -21,7 +21,7 @@ const preview=['social','delegate'].includes(query.get('preview'))?query.get('pr
 if(preview)group=preview
 else{
 const campaign=query.get('test')==='switch'
-const key='cells_interest_v4_'+(campaign?'trial':'regular')
+const key='cells_interest_v5_'+(campaign?'trial':'regular')
 if(campaign)group=crypto.getRandomValues(new Uint8Array(1))[0]<128?'social':'delegate'
 try{
  const stored=JSON.parse(localStorage.getItem(key))
@@ -61,7 +61,7 @@ window.exposure={id,group,source,preview}
 </svg>
 <header>
 <nav class="wrap" aria-label="Main navigation">
-<div class="identity"><a href="#top" class="logo" aria-label="Cells home"><img src="/icon.svg?v=2" width="38" height="38" alt="">cells</a><span>Social data</span></div>
+<div class="identity"><a href="#top" class="logo" aria-label="Cells home"><img src="/icon.svg?v=2" width="38" height="38" alt="">cells</a><span>Live data, made together</span></div>
 <div class="links"><a href="#demo">Examples</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="#access" class="btn dark" data-from="nav">Get early access</a></div>
 </nav>
 </header>
@@ -70,8 +70,8 @@ window.exposure={id,group,source,preview}
 <div class="copy">
 <div class="audience">For community groups and public research teams</div>
 <div class="social">
-<h1><span>Update it once.</span> <span class="blue">Let others follow.</span></h1>
-<p>Correct a room number or a research record at the source. Independent directories and research tools could follow your updates. You choose which fields to publish and which to keep private.</p>
+<h1><span>One cell.</span> <span>A thousand</span> <span class="blue">remixes.</span></h1>
+<p>Publish tour dates from a spreadsheet. Fans can build gig guides, maps and calendars that follow your changes. You choose exactly what goes public.</p>
 </div>
 <div class="delegate">
 <h1><span>Share the job,</span> <span>not the <span class="blue">whole sheet.</span></span></h1>
@@ -81,7 +81,7 @@ window.exposure={id,group,source,preview}
 <a href="#access" class="btn" data-from="hero">Get early access</a>
 <a href="#demo" class="watch">See examples<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></a>
 </div>
-<div class="development"><strong>Cells is in development.</strong> We’re building an <span>open-source</span> Airtable alternative on AT Protocol.</div>
+<div class="development"><strong>Concept demo · Cells is in development.</strong> We’re building an <span>open-source</span> Airtable alternative on AT Protocol.</div>
 </div>
 <div class="stage" id="scene" role="group" aria-label="Interactive example of a booking agent editing show dates and an independent gig guide following published changes">
 <div class="aura"></div>
@@ -119,16 +119,30 @@ window.exposure={id,group,source,preview}
 </div>
 </section>
 <!-- STORIES -->
+<section class="wrap rate" id="pricing" aria-labelledby="rate-title">
+ <div>
+  <strong>Proposed launch pricing · USD</strong>
+  <h2 id="rate-title">First gig free.</h2>
+  <p>Store up to 1 GB of records and attachments for free. Each extra GB costs $5 a month, prorated down to the MB. Invite as many people as you like.</p>
+ </div>
+ <div class="bill">
+  <label for="storage">Average storage for your group</label>
+  <div class="amount"><output id="volume" for="storage">4 GB</output><span><output id="total" for="storage">$15</output> / month</span></div>
+  <input type="range" id="storage" min="0" max="20" value="4" step="0.1">
+  <div class="ticks" aria-hidden="true"><span>0 GB</span><span>20 GB</span></div>
+  <p id="explain">1 GB free + 3 GB × $5</p>
+ </div>
+</section>
 <section class="wrap split faq" id="faq" aria-labelledby="faqtitle">
 <div id="ownership" class="voice">
  <p class="label"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5.8 5.8 0 0 1 11.4-1M11 15v2"/></svg>Built to be portable</p>
  <h2 id="faqtitle">What you build <span class="blue">stays yours.</span></h2>
- <p>What happens to ten years of records if your host shuts down or changes its prices?</p>
+ <p>Keep the connections between your records intact when you move your work.</p>
  <p>We want you to be able to move your records, their history and your rules to another host, or run Cells yourself. The code is open source under the MIT License. We’re still working out how to make a move reliable.</p>
  <img loading="lazy" width="1254" height="1254" src="/friends.webp" alt="">
 </div>
 <div class="answers" role="group" aria-label="Frequently asked questions">
-<details open id="pricing"><summary>What will Cells cost?</summary><p>We haven’t set prices. Paying by the seat can get expensive when dozens of volunteers help out for just one weekend. We’re exploring predictable hosting costs for a whole group, including occasional contributors. We also plan to support self-hosting.</p></details>
+<details open><summary>What counts towards storage?</summary><p>We’d average the size of your records and attachments over the month. Backups, public views and updates are included in the proposed price. If you prefer self-hosting, the software is free and you cover your own server costs.</p></details>
 <details><summary>Can I use Cells today?</summary><p>Cells is still in development. You can try the <a href="#scene">tour demo</a> with sample data and <a href="#access" data-from="faq">join the early access list</a> to hear when there’s something to test.</p></details>
 <details><summary>How is this different from Airtable?</summary><p>We’re starting with a familiar grid and links between records. We want people to be able to use their own tools to follow the fields you publish. A neighbourhood directory could follow many arts spaces without asking them all to use the same database.</p></details>
 <details><summary>Who could see or change my records?</summary><p>We’re designing separate controls for editing and publishing. A booking agent could change show dates. A gig guide could read the dates you publish without gaining access to fees or permission to edit the tour.</p><p>Anyone can copy public records, so only publish what you want the world to have.</p></details>
@@ -175,7 +189,7 @@ window.exposure={id,group,source,preview}
 </section>
 </main>
 <footer class="wrap">
-<div class="identity"><a href="#top" class="logo" aria-label="Cells home"><img src="/icon.svg?v=2" width="32" height="32" alt="">cells</a><span>Social data</span></div>
+<div class="identity"><a href="#top" class="logo" aria-label="Cells home"><img src="/icon.svg?v=2" width="32" height="32" alt="">cells</a><span>Live data, made together</span></div>
 <div class="footlinks"><button type="button" id="privacy">Privacy</button><a href="#top">Back to top</a></div>
 </footer>
 <dialog id="notice" aria-labelledby="privtitle"><h3 id="privtitle">Privacy</h3><p>The stories use sample data. The examples don’t access your accounts or send updates to other apps.</p><div id="collection"><p>We store a random browser ID to count visits, compare introductions and understand which stories people read. We record the campaign name, which sections you view and whether you sign up. The browser ID helps us avoid counting repeat visits.</p><p>If you sign up, we save your email, any optional answers and the browser ID to understand interest and contact you about Cells. If you offer a call, we’ll email you to arrange one. Only the Cells team can access the signup list.</p></div><form method="dialog"><button class="btn dark">Close</button></form></dialog>

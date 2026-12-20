@@ -1,8 +1,10 @@
 # Cells landing page
 
-**19 December 2026** · Social data · private working copy
+**19 December 2026** · Live data, made together · public preview
 
 Open [preview.html](preview.html) directly in a browser. The file includes all artwork and fonts. Change the Nelson date to update the fictional Westward Gig Guide and matching illustrated listings. Change Calgary’s date to see what happens to a show on hold. Try switching between Grid and Calendar. The offline version disables analytics, local storage and signup submission. It has no connection to the original site. Entering any email shows the follow-up questions without sending anything. To compare the delegation introduction, append `?preview=delegate` to its address.
+
+On narrow screens and devices with a coarse pointer, scroll past the tour and the four stories. The layers should move in both directions as you scroll. Enable reduced motion to check that the illustrations stay still. On wider screens with a mouse, move the pointer over the illustrations.
 
 ## GitHub Pages
 
@@ -37,16 +39,16 @@ The server uses a new in-memory SQLite database on every start. Test with fictio
 
 Both introductions address community groups and public research teams. That’s the audience for this comparison. The [vision](../docs/VISION.md) is broader.
 
-- **Social** leads with “Update it once. Let others follow.” A maintainer chooses which fields to publish so independent tools can follow corrections.
+- **Social** leads with “One cell. A thousand remixes.” Fans can build guides, maps and calendars that follow changes to published tour dates.
 - **Delegation** leads with “Share the job, not the whole sheet.” People update their own details within limits set by the maintainer.
 
-Only the headline and opening paragraph vary. Both arms show the same development status, demo, four fictional examples, portability plans, pricing FAQ, form and follow-up. The comparison measures interest in each invitation. See [E0](../docs/discovery/experiments.md) for the decision rules.
+Only the headline and opening paragraph vary. Both arms show the same development status, demo, four fictional examples, portability plans, storage calculator, form and follow-up. The comparison measures interest in each invitation. See [E0](../docs/discovery/experiments.md) for the decision rules.
 
 Visitors first enter an email. They can then answer four optional questions: their role, a one-line description of the system, who else updates or relies on it, and whether they would spend 30 minutes on a call. The first set of answers for a signup is kept, with a timestamp. A call offer means someone should email them to arrange it. These are candidates for [E1](../docs/discovery/experiments.md). Record that they have seen the page. Stated interest and a call offer are still not a switch. To observe a switch, follow up with a real handoff and check what the team stops doing.
 
 Each story ends with the same “Sound familiar? Get early access” link. Clicking it sets a per-story flag, and a signup records the last call to action clicked, including links in the nav, hero and FAQ. Stories appear in a fixed order, so earlier stories are seen by more people. Compare clicks per visitor who saw each story.
 
-- Assignment is 50/50 on a first campaign visit, stored under `cells_interest_v4_trial`. Direct visits use a separate key. Version 4 separates these introductions from earlier copy. Use a fresh source label and date window too, since the database doesn’t store the key version. A new source label alone does not reassign a previous campaign visitor. Shared devices, multiple browsers, storage resets and repeated campaigns can distort the result. Use a fresh experiment key before a new independent test.
+- Assignment is 50/50 on a first campaign visit, stored under `cells_interest_v5_trial`. Direct visits use a separate key. Version 5 separates these introductions from earlier copy. Use a fresh source label and date window too, since the database doesn’t store the key version. A new source label alone does not reassign a previous campaign visitor. Shared devices, multiple browsers, storage resets and repeated campaigns can distort the result. Use a fresh experiment key before a new independent test.
 - Use one campaign URL for both arms and a non-personal source label of up to 50 ASCII letters, numbers, hyphens or underscores. The browser keeps the first source. The labels do not identify people.
 - `interest_visitors` stores one row per browser ID, including first visit time, source, arm, form activity, story views and story CTA clicks. A story flag means at least 32% of the section intersected the viewport while visible. `tour` records interaction with the sample, without the selected date. Several flags from older versions are dormant.
 - `interest` stores one row per normalised email with the CTA that led to it and any follow-up answers. The workflow description is free text. Treat it as personal data even though the form asks people to leave out names and private details. `switching_from` and `interest_totals` belong to the earlier version and are no longer written.
@@ -68,7 +70,7 @@ Bind `@source`, `@since` and `@until` using the instructions in the files. Late 
 | [drizzle/](drizzle/) | Schema migrations in filename order. The `interest` tables are current, extended by `0005_followup.sql` and `0006_directory.sql`. The directory has its own view and click flags. Budget flags remain historical. Earlier tables preserve schema history. |
 | [scripts/](scripts/) | Build, offline export, local development, validation, tests, cohort and story queries |
 
-The demo changes sample data in the browser. Cross-app publishing, private editing, linked research tools, portability and self-hosting describe product intentions. Pricing is undecided. The landing page does not implement those services. Cells uses the [MIT License](../LICENSE). The DM Sans fonts use the [SIL Open Font License](worker/OFL.txt).
+The demo changes sample data in the browser. Cross-app publishing, private editing, linked research tools, portability and self-hosting describe product intentions. The proposed hosting price includes 1 GB per group, then US$5 per extra GB per month based on average storage. The calculator shows estimates in 0.1 GB steps. The landing page does not implement those services. Cells uses the [MIT License](../LICENSE). The DM Sans fonts use the [SIL Open Font License](worker/OFL.txt).
 
 The build generates `worker/index.js` and `dist/` locally. When changing the site, commit the regenerated `preview.html` alongside the source.
 
