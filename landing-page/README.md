@@ -1,6 +1,6 @@
 # Cells landing page
 
-**19 December 2026** · Live data, made together · public preview
+**20 December 2026** · Social data · public preview
 
 Open [preview.html](preview.html) directly in a browser. The file includes all artwork and fonts. Change the Nelson date to update the fictional Westward Gig Guide and matching illustrated listings. Change Calgary’s date to see what happens to a show on hold. Try switching between Grid and Calendar. The offline version disables analytics, local storage and signup submission. It has no connection to the original site. Entering any email shows the follow-up questions without sending anything. To compare the delegation introduction, append `?preview=delegate` to its address.
 
@@ -37,18 +37,18 @@ The server uses a new in-memory SQLite database on every start. Test with fictio
 
 ## What the page can teach us
 
-Both introductions address community groups and public research teams. That’s the audience for this comparison. The [vision](../docs/VISION.md) is broader.
+This comparison targets community groups and public research teams through outreach. The [vision](../docs/VISION.md) is broader.
 
-- **Social** leads with “One cell. A thousand remixes.” Fans can build guides, maps and calendars that follow changes to published tour dates.
+- **Social** leads with “Spreadsheets with a social life.” The demo shows how another group could use a shared value in its own tool.
 - **Delegation** leads with “Share the job, not the whole sheet.” People update their own details within limits set by the maintainer.
 
-Only the headline and opening paragraph vary. Both arms show the same development status, demo, four fictional examples, portability plans, storage calculator, form and follow-up. The comparison measures interest in each invitation. See [E0](../docs/discovery/experiments.md) for the decision rules.
+Only the headline varies. Both arms show the same development status, demo, four fictional examples, portability plans, storage calculator, form and follow-up. The comparison measures interest in each invitation. See [E0](../docs/discovery/experiments.md) for the decision rules.
 
 Visitors first enter an email. They can then answer four optional questions: their role, a one-line description of the system, who else updates or relies on it, and whether they would spend 30 minutes on a call. The first set of answers for a signup is kept, with a timestamp. A call offer means someone should email them to arrange it. These are candidates for [E1](../docs/discovery/experiments.md). Record that they have seen the page. Stated interest and a call offer are still not a switch. To observe a switch, follow up with a real handoff and check what the team stops doing.
 
 Each story ends with the same “Sound familiar? Get early access” link. Clicking it sets a per-story flag, and a signup records the last call to action clicked, including links in the nav, hero and FAQ. Stories appear in a fixed order, so earlier stories are seen by more people. Compare clicks per visitor who saw each story.
 
-- Assignment is 50/50 on a first campaign visit, stored under `cells_interest_v5_trial`. Direct visits use a separate key. Version 5 separates these introductions from earlier copy. Use a fresh source label and date window too, since the database doesn’t store the key version. A new source label alone does not reassign a previous campaign visitor. Shared devices, multiple browsers, storage resets and repeated campaigns can distort the result. Use a fresh experiment key before a new independent test.
+- Assignment is 50/50 on a first campaign visit, stored under `cells_interest_v6_trial`. Direct visits use a separate key. Version 6 separates these introductions from earlier copy. Use a fresh source label and date window too, since the database doesn’t store the key version. A new source label alone does not reassign a previous campaign visitor. Shared devices, multiple browsers, storage resets and repeated campaigns can distort the result. Use a fresh experiment key before a new independent test.
 - Use one campaign URL for both arms and a non-personal source label of up to 50 ASCII letters, numbers, hyphens or underscores. The browser keeps the first source. The labels do not identify people.
 - `interest_visitors` stores one row per browser ID, including first visit time, source, arm, form activity, story views and story CTA clicks. A story flag means at least 32% of the section intersected the viewport while visible. `tour` records interaction with the sample, without the selected date. Several flags from older versions are dormant.
 - `interest` stores one row per normalised email with the CTA that led to it and any follow-up answers. The workflow description is free text. Treat it as personal data even though the form asks people to leave out names and private details. `switching_from` and `interest_totals` belong to the earlier version and are no longer written.

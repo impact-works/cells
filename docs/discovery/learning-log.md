@@ -40,6 +40,14 @@ The [page](../../landing-page/README.md) labels the examples as fictional and th
 
 The public preview collects no signups. E0’s decision criteria are unchanged. A signup on the campaign page would measure interest in the invitation. E5 still needs a real payment decision.
 
+## Headline review · 20 December 2026
+
+**E0 · H15.** The initial v6 draft paired “Social data” with “Share a single cell. Connect entire organisations.” from the [founding vision](../archive/founding-vision.md). The other headline remains “Share the job, not the whole sheet.” We removed the audience line and opening paragraphs from both versions so the demo can show the idea on a phone. The development notice introduces the examples.
+
+“Remixes” and the tour paragraph together suggested a music product. The original line covers more uses, though “organisations” may sound formal to a small group. This is an editorial judgement. We have no new participant evidence. E0’s decision criteria stay the same.
+
+For the public preview the founder chose **“Spreadsheets with a social life.”** It names the product and lets the demo show what “social” means. The earlier v6 draft stayed local. The tagline, delegation headline and E0 criteria are unchanged.
+
 ## Copy one entry per experiment
 
 - **Date, owner, case ID, H and E IDs**

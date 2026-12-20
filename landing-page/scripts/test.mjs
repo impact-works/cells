@@ -80,7 +80,7 @@ const storage=new Map(), assignment=(search,rnd)=>{
  const ctx={location:{search},crypto:{randomUUID:()=>crypto.randomUUID(),getRandomValues:()=>[rnd]},URLSearchParams,document:{documentElement:{dataset:{}}},window:{},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)}}
  runInNewContext(pages,ctx);return ctx.window.exposure
 }
-storage.set('cells_interest_v4_trial',JSON.stringify({id:crypto.randomUUID(),group:'delegate',source:'old'}))
+storage.set('cells_interest_v5_trial',JSON.stringify({id:crypto.randomUUID(),group:'delegate',source:'old'}))
 const regular=assignment('',137),first=assignment('?test=switch&utm_source=partners',13)
 assert.equal(regular.group,'direct')
 assert.equal(first.group,'social')
@@ -91,7 +91,7 @@ assert.equal(repeat.group,'social')
 assert.equal(repeat.source,'partners')
 storage.clear()
 assert.equal(assignment('?test=switch',203).group,'delegate')
-assert([...storage.keys()].every(key=>key.startsWith('cells_interest_v5_')))
+assert([...storage.keys()].every(key=>key.startsWith('cells_interest_v6_')))
 assert.equal(assignment('?preview=social',1).preview,'social')
 console.log('Page assembly, assets, campaign randomisation and repeat visits passed')
 
@@ -106,9 +106,10 @@ assert.equal(new Set(storyCtas.map(m=>m[2])).size,1)
 assert(!/AI-native|AI assistant|One shared memory|606 Arts|Google Calendar|No vendor lock-in|#budget/.test(html))
 const hero=html.split('<section class="hero')[1].split('<div class="actions">')[0]
 assert(hero.includes('class="social"')&&hero.includes('class="delegate"')&&!hero.includes('class="general"'))
-assert(hero.includes('For community groups and public research teams'))
+assert(html.split('<nav ')[1].split('</nav>')[0].includes('<span>Social data</span>'))
+assert(!/class="audience"|<p>/.test(hero))
 const headlines=[...hero.matchAll(/<h1>(.*?)<\/h1>/g)].map(m=>m[1].replace(/<[^>]+>/g,''))
-assert.deepEqual(headlines,['One cell. A thousand remixes.','Share the job, not the whole sheet.'])
+assert.deepEqual(headlines,['Spreadsheets with a social life.','Share the job, not the whole sheet.'])
 const copy=html.split('<body')[1].split('<script>')[0].replace(/<[^>]+>/g,'')
 for(const marker of ['Cells is in development.','open-source Airtable alternative on AT Protocol','Booking agent','Fees stay private','Other organisations'])assert(copy.includes(marker),marker)
 for(const marker of ['fictional examples','Daybreak','Wildflower','Returning volunteer','Lantern Yard Arts','Lease notes','Neighbourhood directory','Westward Gig Guide','Readings ↔ Sites'])assert(stories.includes(marker),marker)
