@@ -6,6 +6,12 @@
 
 A coordinator tracking about 40 vendor jobs estimated that copying updates from email took hours each week [B1](story-library.html#B1). Elsewhere, a supplier had to upload an invoice and type its contents into a customer’s portal [D1](story-library.html#D1). These are unrelated organisations. Together they suggest a reason to measure the work on both sides. A coordinator can save an hour by giving a supplier an hour of extra work.
 
+## Where to look first · 19 December update
+
+The [Airtable follow-up](../2026-12-19-airtable/personas.md) applies these roles to three audiences. For the next interviews, start with a **community directory editor and a listed organisation**. Ask both about a correction that had to reach a second tool. Find out whether the editor could accept the provider’s update or needed to verify it first.
+
+Also recruit a **public research data steward and an analyst** to distinguish following a correction from preserving a citable version, and a **volunteer coordinator and a returning volunteer** to test whether a simple return link solves the problem. In each pair, ask who can authorise a change and who would pay. The [additional accounts](../2026-12-19-airtable/stories.csv) are separate from the original sample below.
+
 ## How the original five personas changed
 
 These are roles in a particular exchange. One person may play several. The order below is a recommendation for whom to recruit.

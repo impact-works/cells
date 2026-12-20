@@ -3,6 +3,8 @@
 **Product discovery memo · 17 December 2026**  
 34 public accounts from 29 discussions and articles, cross-checked against five studies. A companion to *Cells — Vision, Personas and Benefits*.
 
+**19 December follow-up.** The [persona update](../2026-12-19-airtable/personas.md) recommends starting with a directory editor and a listed organisation. It compares that handoff with public research releases and returning volunteer signups, using eight additional accounts. The original sample and findings below are unchanged.
+
 ## Start with the first handoff
 
 **Recruit the person whose spreadsheet or home-made app has become somebody else’s job.** They built something useful. Now a manager wants twelve colleagues to run it, a volunteer needs to correct their own entry, or a new employee has to explain last month’s numbers. This is the point at which the original builder’s private assumptions start costing other people time.
