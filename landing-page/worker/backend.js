@@ -2,13 +2,13 @@ const fail=(status=400)=>Response.json({ok:false},{status})
 const stories=['ski','directory','apps','research']
 // Each event names a flag column in interest_visitors. Several older flags are dormant.
 const events=['view','tour','example','delivery','budget','ski','research','remix','scenario','linked','report','answer','cta','start','story_delivery','story_budget','cta_budget',...stories.flatMap(s=>['story_'+s,'cta_'+s])]
-const ctaSources=['nav','hero','faq','budget',...stories]
+const ctaSources=['nav','hero','faq','pricing','budget',...stories]
 const roles=['built','contributor','inherited','curious']
 const others=['Colleagues','Volunteers or members','Suppliers or clients','Other organisations','The public','Nobody yet']
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(v)
 export default {async fetch(req,env){
  const url=new URL(req.url), path=url.pathname
- if(req.method==='GET' && path==='/')return new Response(page,{headers:{'content-type':'text/html;charset=utf-8','referrer-policy':'no-referrer','x-content-type-options':'nosniff','cache-control':'no-cache'}})
+ if(req.method==='GET' && (path==='/'||path==='/pricing.html'))return new Response(path==='/'?page:pricing,{headers:{'content-type':'text/html;charset=utf-8','referrer-policy':'no-referrer','x-content-type-options':'nosniff','cache-control':'no-cache'}})
  if(req.method==='GET'&&Object.hasOwn(assets,path)){
   const [type,data]=assets[path]
   return new Response(Uint8Array.from(atob(data),c=>c.charCodeAt(0)),{headers:{'content-type':type,'cache-control':'public,max-age=3600','x-content-type-options':'nosniff'}})

@@ -1,0 +1,73 @@
+<section class="hero wrap" aria-label="Meet Cells">
+<div class="copy">
+<div class="social">
+<h1><span>Spreadsheets</span> <span>with a <span class="blue">social life.</span></span></h1>
+</div>
+<div class="delegate">
+<h1><span>Share the job,</span> <span>not the</span> <span class="blue">whole sheet.</span></h1>
+</div>
+<div class="actions">
+<a href="#access" class="btn" data-from="hero">Get early access</a>
+<a href="#demo" class="watch">See examples<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></a>
+</div>
+</div>
+<div class="stage" id="scene" role="group" aria-label="Interactive example of a booking agent editing show dates and an independent gig guide following published changes">
+<div class="aura"></div>
+<div class="artboard">
+<svg aria-hidden="true" class="wire" viewBox="0 0 660 600" fill="none">
+<defs><linearGradient id="tube" x1="0" x2="0.6" y2="1"><stop stop-color="#5988ff"/><stop offset=".55" stop-color="#143bf9"/><stop offset="1" stop-color="#577fff"/></linearGradient></defs>
+<path id="cable" d="M116 420C-8 339 6 197 111 153C244 97 453 193 484 78C508 -7 397 26 435 83C469 135 590 86 612 192S708 420 496 477C403 501 299 447 205 504C137 545 235 596 250 517C260 459 148 452 116 420" stroke="url(#tube)" stroke-width="8" stroke-linecap="round"/>
+<use href="#cable" stroke="#fff" opacity=".6" stroke-width="2" stroke-dasharray="6 188" class="dash"/>
+</svg>
+<span class="spark s1" aria-hidden="true"><svg><use href="#spark"/></svg></span>
+<span class="spark s2" aria-hidden="true"><svg><use href="#spark"/></svg></span>
+<span class="spark s3" aria-hidden="true"><svg><use href="#spark"/></svg></span>
+<span class="orb orb-one" aria-hidden="true"></span><span class="orb orb-two" aria-hidden="true"></span>
+<div class="tile orange" aria-hidden="true"><i></i></div>
+<div class="tile mint" aria-hidden="true"><i></i></div>
+<div class="database" id="database">
+<div class="dbTitle"><span class="album"><svg class="ic"><use href="#music"/></svg></span>Summer tour <span class="dbIcon"><svg class="ic"><use href="#private"/></svg> Fees stay private</span></div>
+<div class="viewbar"><button id="showGrid" aria-pressed="true"><svg class="ic"><use href="#grid"/></svg>Grid</button><button id="showPlan" aria-pressed="false"><svg class="ic"><use href="#calendar"/></svg>Calendar</button><button id="hideHold" aria-pressed="false" aria-label="Filter out dates on hold"><svg class="ic"><use href="#filter"/></svg><span>Filter</span></button></div>
+<div class="sheetWrap" id="tourGrid">
+<table aria-label="Sample tour dates">
+<thead><tr><th><span>Aa</span>City</th><th><svg class="ic"><use href="#calendar"/></svg>Show date</th><th><span class="ring"></span>Status</th></tr></thead>
+<tbody id="shows"></tbody>
+</table>
+</div>
+<div id="month" hidden></div><div class="collab" aria-hidden="true"><svg viewBox="0 0 25 26"><path d="M2 2L23 13L14 15L10 24Z" fill="#8144ef" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg><b>Booking agent</b></div>
+</div>
+<div class="guide" id="guideNote" aria-live="polite" aria-atomic="true">
+<span class="calendarBlock"><svg class="ic"><use href="#calendar"/></svg></span>
+<div><strong>Westward Gig Guide</strong><span id="guideText">Daybreak · Nelson · Jul 16</span></div>
+<span class="ok"><svg class="ic"><use href="#check"/></svg></span>
+</div>
+<div class="tile cobalt" aria-hidden="true"><i></i></div>
+</div>
+<div class="tip"><span class="click">Concept demo</span> · <span id="hint">Try changing a show date</span></div>
+</div>
+</section>
+<!-- STORIES -->
+<section class="wrap rate" id="pricing" aria-labelledby="rate-title">
+ <div>
+  <h2 id="rate-title">Public data is free.</h2>
+  <p>Invite everyone. Your first 1,000 private records are free too.</p>
+ </div>
+ <a href="pricing.html" class="btn">See pricing <span aria-hidden="true">→</span></a>
+</section>
+<section class="wrap split faq" id="faq" aria-labelledby="faqtitle">
+<div id="ownership" class="voice">
+ <p class="label"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5.8 5.8 0 0 1 11.4-1M11 15v2"/></svg>Built to be portable</p>
+ <h2 id="faqtitle">What you build <span class="blue">stays yours.</span></h2>
+ <p>We’re building Cells so you can move your whole spreadsheet to a new host. That includes the links between records, your edit history and the rules you’ve set.</p>
+ <p>Choose a provider you trust or run Cells yourself. The code is open source under the MIT License.</p>
+ <img loading="lazy" width="1254" height="1254" src="/friends.webp" alt="">
+</div>
+<div class="answers" role="group" aria-label="Frequently asked questions">
+<details open><summary>What does Cells cost?</summary><p>Public records and collaborators are unlimited. Each group gets 1,000 private records free. Paid hosting starts at US$15 a month for up to 25,000 private records. <a href="pricing.html">Check your group’s price</a>.</p><p>With self-hosting, the software is free and you cover your own server costs.</p></details>
+<details><summary>Can I use Cells today?</summary><p>Cells is in development. Try the <a href="#scene">interactive demo</a> with sample data or <a href="#access" data-from="faq">join the early access list</a> to help shape the first release.</p></details>
+<details><summary>How is this different from Airtable?</summary><p>Cells is an open-source Airtable alternative on AT Protocol. You choose which fields to publish from your spreadsheet. Other people use their own tools to follow your updates.</p><p>That’s how a neighbourhood directory brings together listings from dozens of arts spaces while each space looks after its own spreadsheet.</p></details>
+<details><summary>Who sees my records? Who can edit them?</summary><p>You choose what to share and who can change it. Give each volunteer access to their own signup and let the coordinator see the whole roster.</p><p>Anyone can copy public records, so only publish what you want the world to have.</p></details>
+<details><summary>How do other apps follow my updates?</summary><p>Cells uses AT Protocol, an open standard, to publish the fields and links you choose. Compatible apps can combine your data with other sources and run their own calculations. Correct one reading and every chart that follows it gets the update.</p></details>
+<details><summary>Does Cells connect to Google Sheets?</summary><p>There’s no integration yet.</p></details>
+</div>
+</section>

@@ -129,28 +129,48 @@ assert.equal(labels.guideText,'No public listing')
 assert.equal(labels.hint,'Holds stay private')
 console.log('Illustrated stories, art assets and shared hero date updates passed')
 
-const pricing=html.split('id="pricing"')[1].split('id="faq"')[0]
-for(const marker of ['Proposed launch pricing · USD','First gig free.','Each extra GB costs $5','id="storage"'])assert(pricing.includes(marker),marker)
-const slider={addEventListener(event,fn){assert.equal(event,'input');this.update=fn},setAttribute(key,value){this[key]=value},valueAsNumber:4}
-const bill={storage:slider,total:{},volume:{},explain:{}}
-runInNewContext(html.slice(html.indexOf('const mark='),html.indexOf('let calendarView=')),{$:id=>bill[id]})
-assert.equal(bill.total.textContent,'$15')
-for(const [gb,cost] of [[0,'$0'],[1,'$0'],[1.1,'$0.50'],[2.5,'$7.50'],[20,'$95']]){
- slider.valueAsNumber=gb
- slider.update()
- assert.equal(bill.total.textContent,cost)
- assert.equal(bill.volume.textContent,gb+' GB')
- assert.equal(slider['aria-valuetext'],gb+' GB, '+cost+' per month')
+const pricePage=await api.fetch(new Request('https://cells.test/pricing.html'),{DB})
+assert.equal(pricePage.status,200)
+const pricing=await pricePage.text()
+assert(html.includes('href="pricing.html"')&&html.includes('id="pricing"'))
+assert(pricing.includes('<title>Pricing')&&pricing.includes('href="./#demo"'))
+assert(!pricing.includes('id="shows"'))
+for(const page of [html,pricing]){
+ assert(!/First gig free|extra GB|id="storage"/.test(page))
+ assert(page.includes('1,000 private records')&&page.includes('id="signup"'))
+ for(const match of page.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(match[1])
+ for(const anchor of page.matchAll(/<a [^>]*href="#([^"]+)"/g))assert(page.includes('id="'+anchor[1]+'"'),anchor[1])
 }
-console.log('Storage allowance, fractional usage and monthly estimates passed')
+const tiers=[...pricing.matchAll(/<tr data-limit="(\d+)"><th scope="row">Up to ([0-9,]+)<\/th><td>(\$\d+)<\/td><\/tr>/g)]
+assert.deepEqual(tiers.map(([,limit,label,price])=>[Number(limit),label,price]),[
+ [1000,'1,000','$0'],[25000,'25,000','$15'],[250000,'250,000','$35'],[1000000,'1,000,000','$79']
+])
+const rows=tiers.map(([,limit,,price])=>({dataset:{limit},cells:[{}, {textContent:price}],toggleAttribute(_,active){this.active=active}}))
+const count={value:'5000',select(){},setAttribute(key,v){this[key]=v},getAttribute(key){return this[key]},addEventListener(event,fn){this[event]=fn}}
+const bill={records:count,total:{},rates:{rows},countHelp:{}}
+runInNewContext(readFileSync('worker/pricing.js','utf8'),{$:id=>bill[id],mark:(id,t)=>bill[id].textContent=t})
+assert.equal(bill.total.textContent,'$15')
+count.blur()
+assert.equal(count.value,'5,000')
+count.focus()
+assert.equal(count.value,'5000')
+for(const [n,index] of [['0',0],['1000',0],['1001',1],['25,000',1],['25001',2],['250000',2],['250001',3],['1000000',3],['1000001',-1],['',-1],['-5',-1],['10.5',-1],['2,5',-1]]){
+ count.value=n
+ count.input()
+ assert.deepEqual(rows.filter(row=>row.active),index<0?[]:[rows[index]],n)
+ assert.equal(bill.total.textContent,index>=0?tiers[index][3]:n==='1000001'?'Let’s talk':'—',n)
+}
+const priceVisitor={...visitor(),source:'pricing'}
+await send('interest',{...priceVisitor,email:'pricing@example.org',ctaFrom:'pricing'})
+assert.equal(signup(priceVisitor).cta_from,'pricing')
+console.log('Pricing page, private record thresholds, invalid counts and signup attribution passed')
 
 const ownership=html.split('id="ownership"')[1].split('<section class="access"')[0]
 for(const text of ['Built to be portable','MIT License','self-hosting','Anyone can copy public records','no integration yet'])assert(ownership.includes(text),text)
 const faqs=[...ownership.matchAll(/<details( open)?(?: id="[^"]+")?><summary>([^<]+)<\/summary>/g)]
-assert.equal(faqs[0][2],'What counts towards storage?')
+assert.equal(faqs[0][2],'What does Cells cost?')
 assert.equal(faqs[0][1],' open')
 assert.equal(faqs.filter(m=>m[1]).length,1)
-for(const anchor of html.matchAll(/<a [^>]*href="#([^"]+)"/g))assert(html.includes('id="'+anchor[1]+'"'),anchor[1])
 console.log('Ownership promise and in-page links passed')
 
 // Campaign analysis. Emails can outnumber visitors. Count browser IDs once per arm.

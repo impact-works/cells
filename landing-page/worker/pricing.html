@@ -1,0 +1,63 @@
+<section class="priceHero wrap" aria-labelledby="pricing-title">
+ <div class="pitch">
+  <h1 id="pricing-title">Public data<br><span class="blue">is free.</span></h1>
+  <p>Invite everyone. Your group pays only for private records, and the first 1,000 are free.</p>
+  <a href="#access" class="btn" data-from="pricing">Get early access</a>
+ </div>
+ <div class="estimate" id="scene">
+  <div class="aura" aria-hidden="true"></div>
+  <svg class="wire" aria-hidden="true" viewBox="0 0 600 520" preserveAspectRatio="none">
+   <path id="loop" d="M100 423C-42 362 12 110 107 73S318 68 344 31C376 -18 293 -2 324 37S558 45 577 214S464 489 294 456S201 514 152 490S160 432 100 423" fill="none" stroke="#2952ff" stroke-width="7"/>
+   <use href="#loop" stroke="#fff" opacity=".65" stroke-width="2" stroke-dasharray="6 188" class="dash"/>
+  </svg>
+  <span class="spark" aria-hidden="true"><svg><use href="#spark"/></svg></span>
+  <div class="tile orange" aria-hidden="true"><i></i></div>
+  <div class="tile cobalt" aria-hidden="true"><i></i></div>
+  <div class="receipt">
+   <div class="quote">
+    <label for="records">Private records
+     <input id="records" type="text" inputmode="numeric" value="5,000" maxlength="16" autocomplete="off" aria-describedby="countHelp">
+    </label>
+    <div>Per month <output id="total" aria-label="Monthly price in US dollars" for="records">$15</output></div>
+   </div>
+   <p id="countHelp" aria-live="polite">Enter your group’s private record count.</p>
+   <table aria-label="Monthly prices for hosting a group">
+    <thead><tr><th scope="col">Private records</th><th scope="col">USD / month</th></tr></thead>
+    <tbody id="rates">
+     <tr data-limit="1000"><th scope="row">Up to 1,000</th><td>$0</td></tr>
+     <tr data-limit="25000"><th scope="row">Up to 25,000</th><td>$15</td></tr>
+     <tr data-limit="250000"><th scope="row">Up to 250,000</th><td>$35</td></tr>
+     <tr data-limit="1000000"><th scope="row">Up to 1,000,000</th><td>$79</td></tr>
+    </tbody>
+   </table>
+   <p class="terms">Proposed launch pricing per group</p>
+  </div>
+ </div>
+</section>
+<section class="counting" aria-labelledby="count-title">
+ <div class="wrap split">
+  <div>
+   <h2 id="count-title">One row. <span class="blue">One record.</span></h2>
+   <p>A public listing for Studio A is free. Add a note that only staff can read and the row counts as one private record. Extra private fields on that row cost nothing.</p>
+  </div>
+  <div class="sample">
+   <h3><svg class="ic" aria-hidden="true"><use href="#building"/></svg> Room directory</h3>
+   <table aria-label="Example of one private record">
+    <thead><tr><th>Room</th><th>Capacity</th><th><svg class="ic" aria-hidden="true"><use href="#private"/></svg> Private note</th></tr></thead>
+    <tbody><tr><td>Studio A</td><td>30</td><td>Key in office</td></tr></tbody>
+   </table>
+   <p><svg class="ic" aria-hidden="true"><use href="#private"/></svg> 1 private record</p>
+  </div>
+ </div>
+</section>
+<section class="wrap split faq" id="faq" aria-labelledby="faqtitle">
+ <h2 id="faqtitle">Pricing questions</h2>
+ <div class="answers">
+  <details open><summary>Who can see a private record?</summary><p>Records start private. You choose who can see or edit them. Sharing with a group keeps a record private, even if hundreds of people have access.</p><p>Anyone can copy public records, so only publish what you want the world to have.</p></details>
+  <details><summary>How much does it cost to add people?</summary><p>Nothing. Invite as many people as you like to read, edit or contribute. Each record counts once for your group, no matter how many people work on it.</p></details>
+  <details><summary>Is there a limit on public records?</summary><p>You can publish unlimited public records for free. If you keep drafts or internal notes, your group also gets 1,000 private records free.</p></details>
+  <details><summary>What if we have over a million private records?</summary><p><a href="#access" data-from="pricing">Join the early access list</a> and tell us how much data you work with. We haven’t set a price for larger collections yet.</p></details>
+  <details><summary>Can we host Cells ourselves?</summary><p>We’re building Cells to support self-hosting. The software is open source under the MIT License. You cover your own server costs.</p></details>
+  <details><summary>Can we sign up today?</summary><p>Cells is in development. <a href="#access" data-from="pricing">Join the early access list</a> to hear when it’s ready. There’s no payment to join.</p></details>
+ </div>
+</section>

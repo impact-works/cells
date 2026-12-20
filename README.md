@@ -22,7 +22,7 @@ The [founding vision](docs/archive/founding-vision.md) records the original idea
 
 ## Landing page
 
-Try changing a show date in the [hosted preview](https://impact-works.github.io/cells/) or download the [offline preview](landing-page/preview.html). The examples illustrate the product idea with fictional data. The [landing page README](landing-page/README.md) covers local development, tests, signup handling and the proposed messaging experiment.
+Try changing a show date in the [hosted preview](https://impact-works.github.io/cells/) or download the [offline homepage](landing-page/preview.html) and [pricing page](landing-page/pricing.html) into the same folder. The examples illustrate the product idea with fictional data. The [landing page README](landing-page/README.md) covers local development, tests, signup handling and the proposed messaging experiment.
 
 ## Licence
 

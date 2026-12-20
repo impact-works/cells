@@ -48,6 +48,12 @@ The public preview collects no signups. E0’s decision criteria are unchanged. 
 
 For the public preview the founder chose **“Spreadsheets with a social life.”** It names the product and lets the demo show what “social” means. The earlier v6 draft stayed local. The tagline, delegation headline and E0 criteria are unchanged.
 
+## Private record pricing · 20 December 2026
+
+**E0 · E5.** The founder chose to charge only for private records. The [pricing page](../../landing-page/pricing.html) replaces the storage offer in both introductions. Proposed monthly prices per group are US$0 through 1,000 private records, $15 through 25,000, $35 through 250,000 and $79 through one million. A row with any private field counts once. Public records and collaborators are unlimited. The thresholds and counting rule are proposals to test.
+
+The calculator runs in the browser. E0 still measures interest in the invitation and its decision criteria are unchanged. We have no new participant evidence. Public datasets still cost money to serve. Check hosting costs and whether people understand how mixed records count before offering a paid pilot in E5.
+
 ## Copy one entry per experiment
 
 - **Date, owner, case ID, H and E IDs**
