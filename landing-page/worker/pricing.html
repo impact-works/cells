@@ -18,9 +18,11 @@
     <label for="records">Private records
      <input id="records" type="text" inputmode="numeric" value="5,000" maxlength="16" autocomplete="off" aria-describedby="countHelp">
     </label>
-    <div>Per month <output id="total" aria-label="Monthly price in US dollars" for="records">$15</output></div>
+    <div>Per month <output id="total" aria-label="Monthly price in US dollars" for="records recordSlider">$15</output></div>
    </div>
-   <p id="countHelp" aria-live="polite">Enter your group’s private record count.</p>
+   <input id="recordSlider" type="range" min="0" aria-label="Private records" autocomplete="off">
+   <div class="scale" aria-hidden="true">0<div id="recordTicks"><span>1k</span><span>25k</span><span>250k</span><span>1M</span></div></div>
+   <p id="countHelp" aria-live="polite"></p>
    <table aria-label="Monthly prices for hosting a group">
     <thead><tr><th scope="col">Private records</th><th scope="col">USD / month</th></tr></thead>
     <tbody id="rates">

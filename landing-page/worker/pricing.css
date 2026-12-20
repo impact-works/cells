@@ -21,7 +21,18 @@
 .quote output{display:flex;align-items:center;justify-content:end;color:var(--blue);font-size:clamp(2.4rem,8.65cqw,4rem);height:clamp(3rem,10cqw,4.5rem)}
 .receipt:not(:has([data-selected])) output{font-size:clamp(1.35rem,4.8cqw,2.4rem)}
 #countHelp,.terms{color:#545c76;line-height:1.35;font-size:clamp(.875rem,2.47cqw,1rem)}
-#countHelp{margin:.64rem 0 1.34rem}
+#recordSlider{display:block;width:100%;height:44px;margin:.65rem 0 0;padding:0;accent-color:var(--blue);touch-action:pan-y}
+.scale{position:relative;margin:-.32rem 12px .85rem;color:#545c76;font-size:.86rem;font-weight:700}
+#recordTicks span{position:absolute;top:0;transform:translateX(-50%)}
+#recordTicks span:last-child{transform:translateX(-50%)}
+#countHelp:not(:empty){margin:0 0 .8rem}
+@media(forced-colors:none){
+ #recordSlider{appearance:none;--rail:linear-gradient(to right,var(--blue) var(--fill),#dce4fb var(--fill));background:transparent}
+ #recordSlider::-webkit-slider-runnable-track{height:8px;background:var(--rail);border-radius:8px}
+ #recordSlider::-moz-range-track{height:8px;background:var(--rail);border-radius:8px}
+ #recordSlider::-webkit-slider-thumb{appearance:none;margin-top:-8px;width:24px;height:24px;background:var(--blue);border:3px solid white;border-radius:50%;box-shadow:0 1px 6px #162b8870}
+ #recordSlider::-moz-range-thumb{width:18px;height:18px;background:var(--blue);border:3px solid white;border-radius:50%;box-shadow:0 1px 6px #162b8870}
+}
 .terms{text-align:center;margin-top:1.35rem}
 .receipt table{border-collapse:separate;border-spacing:0 .2rem}
 .receipt :is(th,td){border:0;background:none;color:inherit;width:auto;font-size:clamp(1rem,3.18cqw,1.33rem);height:auto;padding:.48em .8em;line-height:1.35}

@@ -338,7 +338,18 @@ dialog button{margin-top:1.6rem}
 .quote output{display:flex;align-items:center;justify-content:end;color:var(--blue);font-size:clamp(2.4rem,8.65cqw,4rem);height:clamp(3rem,10cqw,4.5rem)}
 .receipt:not(:has([data-selected])) output{font-size:clamp(1.35rem,4.8cqw,2.4rem)}
 #countHelp,.terms{color:#545c76;line-height:1.35;font-size:clamp(.875rem,2.47cqw,1rem)}
-#countHelp{margin:.64rem 0 1.34rem}
+#recordSlider{display:block;width:100%;height:44px;margin:.65rem 0 0;padding:0;accent-color:var(--blue);touch-action:pan-y}
+.scale{position:relative;margin:-.32rem 12px .85rem;color:#545c76;font-size:.86rem;font-weight:700}
+#recordTicks span{position:absolute;top:0;transform:translateX(-50%)}
+#recordTicks span:last-child{transform:translateX(-50%)}
+#countHelp:not(:empty){margin:0 0 .8rem}
+@media(forced-colors:none){
+ #recordSlider{appearance:none;--rail:linear-gradient(to right,var(--blue) var(--fill),#dce4fb var(--fill));background:transparent}
+ #recordSlider::-webkit-slider-runnable-track{height:8px;background:var(--rail);border-radius:8px}
+ #recordSlider::-moz-range-track{height:8px;background:var(--rail);border-radius:8px}
+ #recordSlider::-webkit-slider-thumb{appearance:none;margin-top:-8px;width:24px;height:24px;background:var(--blue);border:3px solid white;border-radius:50%;box-shadow:0 1px 6px #162b8870}
+ #recordSlider::-moz-range-thumb{width:18px;height:18px;background:var(--blue);border:3px solid white;border-radius:50%;box-shadow:0 1px 6px #162b8870}
+}
 .terms{text-align:center;margin-top:1.35rem}
 .receipt table{border-collapse:separate;border-spacing:0 .2rem}
 .receipt :is(th,td){border:0;background:none;color:inherit;width:auto;font-size:clamp(1rem,3.18cqw,1.33rem);height:auto;padding:.48em .8em;line-height:1.35}
@@ -445,9 +456,11 @@ dialog button{margin-top:1.6rem}
     <label for="records">Private records
      <input id="records" type="text" inputmode="numeric" value="5,000" maxlength="16" autocomplete="off" aria-describedby="countHelp">
     </label>
-    <div>Per month <output id="total" aria-label="Monthly price in US dollars" for="records">$15</output></div>
+    <div>Per month <output id="total" aria-label="Monthly price in US dollars" for="records recordSlider">$15</output></div>
    </div>
-   <p id="countHelp" aria-live="polite">Enter your group’s private record count.</p>
+   <input id="recordSlider" type="range" min="0" aria-label="Private records" autocomplete="off">
+   <div class="scale" aria-hidden="true">0<div id="recordTicks"><span>1k</span><span>25k</span><span>250k</span><span>1M</span></div></div>
+   <p id="countHelp" aria-live="polite"></p>
    <table aria-label="Monthly prices for hosting a group">
     <thead><tr><th scope="col">Private records</th><th scope="col">USD / month</th></tr></thead>
     <tbody id="rates">
@@ -567,7 +580,21 @@ window.addEventListener('blur',()=>target(0,0))
 const mark=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t}
 // Use the published table as the calculator's source of truth.
 const count=$('records')
+const slider=$('recordSlider')
 const rates=Array.from($('rates').rows)
+// A linear scale would squeeze the entire free tier into less than one pixel.
+const stops=[0]
+const steps=[50,1000,10000,25000]
+const boundaries=rates.map((row,i)=>{
+ const limit=Number(row.dataset.limit),step=steps[i]
+ const first=(Math.floor(stops.at(-1)/step)+1)*step
+ for(let n=first;n<limit;n+=step)stops.push(n)
+ return stops.push(limit)-1
+})
+slider.max=stops.length-1
+boundaries.forEach((position,i)=>{
+ $('recordTicks').children[i].style.left=100*position/slider.max+'%'
+})
 function updatePrice(){
  const value=count.value.trim()
  const valid=/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(value)
@@ -576,9 +603,19 @@ function updatePrice(){
  for(const row of rates)row.toggleAttribute('data-selected',row===rate)
  mark('total',rate?rate.cells[1].textContent:valid?'Let’s talk':'—')
  mark('countHelp',!valid?'Enter a whole number of records, like 5,000.':
-  rate?'Enter your group’s private record count.':'Over a million? Tell us about your group below.')
+  rate?'':'Over a million? Tell us about your group below.')
  count.setAttribute('aria-invalid',String(!valid))
+ if(valid){
+  // Keep typed counts exact, even between stops or beyond the published tiers.
+  slider.value=rate?stops.findIndex(n=>n>=records):slider.max
+  slider.style.setProperty('--fill',100*slider.value/slider.max+'%')
+  slider.setAttribute('aria-valuetext',records.toLocaleString('en-US')+' private records')
+ }
 }
+slider.addEventListener('input',()=>{
+ count.value=stops[slider.value].toLocaleString('en-US')
+ updatePrice()
+})
 // Edit plain digits so deleting a digit never leaves a misplaced comma.
 count.addEventListener('focus',()=>{
  if(count.getAttribute('aria-invalid')==='false')count.value=count.value.replaceAll(',','')

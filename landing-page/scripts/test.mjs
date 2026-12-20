@@ -147,19 +147,45 @@ assert.deepEqual(tiers.map(([,limit,label,price])=>[Number(limit),label,price]),
 ])
 const rows=tiers.map(([,limit,,price])=>({dataset:{limit},cells:[{}, {textContent:price}],toggleAttribute(_,active){this.active=active}}))
 const count={value:'5000',select(){},setAttribute(key,v){this[key]=v},getAttribute(key){return this[key]},addEventListener(event,fn){this[event]=fn}}
-const bill={records:count,total:{},rates:{rows},countHelp:{}}
+assert(pricing.includes('id="recordSlider" type="range"'))
+const slider={...count,style:{setProperty(){}}}
+const ticks=rows.map(()=>({style:{}}))
+const bill={records:count,recordSlider:slider,recordTicks:{children:ticks},total:{},rates:{rows},countHelp:{}}
 runInNewContext(readFileSync('worker/pricing.js','utf8'),{$:id=>bill[id],mark:(id,t)=>bill[id].textContent=t})
 assert.equal(bill.total.textContent,'$15')
 count.blur()
 assert.equal(count.value,'5,000')
 count.focus()
 assert.equal(count.value,'5000')
-for(const [n,index] of [['0',0],['1000',0],['1001',1],['25,000',1],['25001',2],['250000',2],['250001',3],['1000000',3],['1000001',-1],['',-1],['-5',-1],['10.5',-1],['2,5',-1]]){
+const positions=new Map()
+let previous=-1
+for(let i=0;i<=slider.max;i++){
+ slider.value=i
+ slider.input()
+ const n=Number(count.value.replaceAll(',',''))
+ assert(n>previous)
+ previous=n
+ positions.set(n,i)
+ assert.equal(bill.total.textContent,tiers.find(([,limit])=>n<=Number(limit))[3])
+ assert(slider['aria-valuetext'].includes(count.value))
+}
+assert(positions.has(0)&&positions.has(5000))
+for(const [,limit] of tiers)assert(positions.has(Number(limit)),limit)
+assert.equal(previous,1000000)
+for(const [n,index] of [['0',0],['1000',0],['1001',1],['10935',1],['25,000',1],['25001',2],['250000',2],['250001',3],['1000000',3],['1000001',-1],['',-1],['-5',-1],['10.5',-1],['2,5',-1]]){
  count.value=n
  count.input()
  assert.deepEqual(rows.filter(row=>row.active),index<0?[]:[rows[index]],n)
  assert.equal(bill.total.textContent,index>=0?tiers[index][3]:n==='1000001'?'Let’s talk':'—',n)
+ assert.equal(count.value,n)
+ const number=Number(n.replaceAll(',',''))
+ if(index>=0)assert.equal(Number(slider.value),[...positions.keys()].findIndex(n=>n>=number))
 }
+slider.value=positions.get(1000)
+slider.input()
+assert.equal(count.value,'1,000')
+assert.equal(count['aria-invalid'],'false')
+assert.equal(bill.total.textContent,'$0')
 const priceVisitor={...visitor(),source:'pricing'}
 await send('interest',{...priceVisitor,email:'pricing@example.org',ctaFrom:'pricing'})
 assert.equal(signup(priceVisitor).cta_from,'pricing')
