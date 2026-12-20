@@ -112,7 +112,9 @@ const headlines=[...hero.matchAll(/<h1>(.*?)<\/h1>/g)].map(m=>m[1].replace(/<[^>
 assert.deepEqual(headlines,['Spreadsheets with a social life.','Share the job, not the whole sheet.'])
 const copy=html.split('<body')[1].split('<script>')[0].replace(/<[^>]+>/g,'')
 for(const marker of ['Cells is in development.','open-source Airtable alternative on AT Protocol','Booking agent','Fees stay private','Other organisations'])assert(copy.includes(marker),marker)
-for(const marker of ['fictional examples','Daybreak','Wildflower','Returning volunteer','Lantern Yard Arts','Lease notes','Neighbourhood directory','Westward Gig Guide','Readings ↔ Sites'])assert(stories.includes(marker),marker)
+assert(stories.trimStart().startsWith('<section id="ski"'))
+assert(copy.includes('The stories use sample data.'))
+for(const marker of ['Daybreak','Wildflower','Returning volunteer','Lantern Yard Arts','Lease notes','Neighbourhood directory','Westward Gig Guide','Readings ↔ Sites'])assert(stories.includes(marker),marker)
 const dateSync=new Function('document','shows',html.slice(html.indexOf('function reflectDates()'),html.indexOf("if(location.hash==="))+';reflectDates()')
 const nodes=[{},{},{}]
 dateSync({querySelectorAll:name=>name==='[data-nelson]'?nodes:[]},[['Nelson',17],['Calgary',23]])
