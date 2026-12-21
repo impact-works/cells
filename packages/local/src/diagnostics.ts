@@ -1,5 +1,5 @@
 const safeCodes = new Set([
-  "EACCES", "ENOENT", "ENOSPC", "EPERM", "EPIPE",
+  "EACCES", "EADDRINUSE", "ENOENT", "ENOSPC", "EPERM", "EPIPE",
   "SQLITE_BUSY", "SQLITE_CANTOPEN", "SQLITE_CORRUPT", "SQLITE_FULL", "SQLITE_IOERR",
   "SQLITE_LOCKED", "SQLITE_NOTADB", "SQLITE_READONLY",
 ]);
@@ -21,6 +21,6 @@ function errorLabel(error: unknown): string {
   return "Error";
 }
 
-export function reportMcpFailure(operation: string, error: unknown): void {
-  console.error(`Cells MCP ${operation} failed (${errorLabel(error)})`);
+export function reportFailure(transport: "HTTP" | "MCP", operation: string, error: unknown): void {
+  console.error(`Cells ${transport} ${operation} failed (${errorLabel(error)})`);
 }

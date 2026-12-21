@@ -2,7 +2,7 @@ import { commandSchema, querySchema, ConflictingId, Unavailable, type Cells } fr
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { reportMcpFailure } from "./mcp-diagnostics.js";
+import { reportFailure } from "./diagnostics.js";
 
 // The SDK sends validation messages to clients. Zod's default strict-object
 // message includes unrecognized keys supplied by the caller.
@@ -16,7 +16,7 @@ async function reply(operation: string, run: () => Promise<Record<string, unknow
     let text = "Cells request failed";
     if (error instanceof Unavailable) text = "Unavailable";
     else if (error instanceof ConflictingId) text = "ID already used for a different creation";
-    else reportMcpFailure(operation, error);
+    else reportFailure("MCP", operation, error);
     return { isError: true, content: [{ type: "text", text }] };
   }
 }

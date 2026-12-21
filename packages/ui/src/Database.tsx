@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type MouseEvent } from "react";
 import type { DatabasePath } from "@cells/application";
-import mark from "../../../landing-page/worker/icon.svg";
+import mark from "./icon.svg";
 import { CreateDialog } from "./CreateDialog.js";
 import { Grid, type GridHandle } from "./Grid.js";
 import { Notice } from "./Notice.js";
@@ -44,7 +44,7 @@ export function Database({ path, tableId, navigate }: Props) {
   }
 
   const load = useLoad(read, revision);
-  if (unavailable) return <Notice title="Table unavailable" />;
+  if (unavailable) return <Notice title={tableId ? "Table unavailable" : "Database unavailable"} />;
   if (load.state === "loading") return <Notice title={tableId ? "Loading Table…" : "Loading Database…"} loading />;
   if (load.state === "failed") {
     const entity = tableId ? "Table" : "Database";
@@ -83,6 +83,7 @@ export function Database({ path, tableId, navigate }: Props) {
           setCreating(false);
           if (refresh) setRevision((previous) => previous + 1);
         }}
+        onUnavailable={() => setUnavailable(true)}
         created={(id) => navigate(tableHref({ ...path, tableId: id }))} />}
     </div>
   );

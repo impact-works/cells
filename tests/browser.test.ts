@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createConnection } from "node:net";
 import { test, type TestContext } from "node:test";
 import type { Route } from "playwright";
 import type { Command } from "@cells/application";
 import { editorFor, nameCellsFor, openBrowser, screenshot, tablePath } from "./support/browser.js";
+import { createHttpServer } from "../packages/local/src/http-server.js";
 import { openMcpClient } from "./support/mcp.js";
 
 async function session(t: TestContext, viewport?: { width: number; height: number }) {
@@ -371,14 +374,112 @@ test("composition Enter keeps the draft and blur keeps the chosen cell focused",
   const { page } = app;
   await page.getByRole("button", { name: "Add record", exact: true }).click();
   const draft = editorFor(page);
+  await page.locator('input[aria-label="Record name"]:focus').waitFor();
   await draft.fill("Taylor");
   await draft.dispatchEvent("keydown", { key: "Enter", isComposing: true });
   assert.equal(await draft.inputValue(), "Taylor");
   assert.ok(await draft.isEditable());
+  assert.ok(await draft.evaluate((input) => input === document.activeElement));
   assert.deepEqual(await nameCellsFor(page).allInnerTexts(), ["Sam"]);
 
   const chosen = page.getByRole("cell", { name: "Sam", exact: true });
   await chosen.click();
   await page.getByRole("cell", { name: "Taylor", exact: true }).waitFor();
+  // A focus restore queued by the save must have had a chance to run.
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   assert.ok(await chosen.evaluate((cell) => cell === document.activeElement));
+});
+
+test("denied Table creation clears the open private grid", async (t) => {
+  const app = await session(t);
+  const path = await createRoster(app);
+  await app.driver.addRecord(path, "Sam");
+  const { page } = app;
+  assert.ok(await page.getByRole("cell", { name: "Sam" }).isVisible());
+  await app.changeHostAccount("matt");
+
+  await page.getByRole("button", { name: "Create Table", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Create Table", exact: true });
+  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Seasons");
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("heading", { name: "Table unavailable", exact: true }).waitFor();
+  assert.equal(await dialog.count(), 0);
+  assert.equal(await page.getByRole("table").count(), 0);
+  for (const label of ["Wildflower Ski Days", "Kids", "Sam"]) {
+    assert.equal(await page.getByText(label, { exact: true }).count(), 0);
+  }
+});
+
+test("denied Database creation clears the open private Organization", async (t) => {
+  const app = await session(t);
+  const path = await createRoster(app);
+  await app.driver.listDatabases(path);
+  const { page } = app;
+  assert.ok(await page.getByRole("link", { name: "Wildflower Ski Days" }).isVisible());
+  await app.changeHostAccount("matt");
+
+  await page.getByRole("button", { name: "Create Database", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Create Database", exact: true });
+  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Summer");
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("heading", { name: "Organization unavailable", exact: true }).waitFor();
+  assert.equal(await dialog.count(), 0);
+  for (const label of ["Wildflower", "Wildflower Ski Days"]) {
+    assert.equal(await page.getByText(label, { exact: true }).count(), 0);
+  }
+});
+
+test("the HTTP host shuts down with an unused socket", async (t) => {
+  const app = await session(t);
+  assert.ok(app.origin);
+  const origin = new URL(app.origin);
+  const socket = createConnection({ host: origin.hostname, port: Number(origin.port) });
+  t.after(() => { socket.destroy(); });
+  await once(socket, "connect", { signal: AbortSignal.timeout(3_000) });
+  const disconnected = once(socket, "close", { signal: AbortSignal.timeout(5_000) });
+  await Promise.all([app.stopHost(), disconnected]);
+});
+
+test("HTTP logs unexpected errors without disclosing private values", async (t) => {
+  const secret = "fictional-private-kid-name";
+  const server = createHttpServer({
+    async execute() {
+      throw new Error(secret, { cause: Object.assign(new Error(secret), { code: "SQLITE_BUSY" }) });
+    },
+    async query() {
+      throw Object.assign(new TypeError(secret), { code: secret });
+    },
+  }, { index: Buffer.alloc(0), assets: new Map() });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening", { signal: AbortSignal.timeout(3_000) });
+  t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const origin = `http://127.0.0.1:${address.port}`;
+  const stderr: string[] = [];
+  const write = t.mock.method(process.stderr, "write", (chunk: string | Uint8Array) => {
+    stderr.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString());
+    return true;
+  });
+  try {
+    for (const [path, payload] of [
+      ["execute", { type: "CreateOrganization", id: randomUUID(), name: secret }],
+      ["query", { type: "ListOrganizations" }],
+    ] as const) {
+      const response = await fetch(`${origin}/api/${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: origin },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(3_000),
+      });
+      assert.equal(response.status, 500);
+      assert.deepEqual(await response.json(), { error: "Request failed" });
+    }
+    assert.deepEqual(stderr.join("").trim().split("\n"), [
+      "Cells HTTP execute failed (SQLITE_BUSY)",
+      "Cells HTTP query failed (TypeError)",
+    ]);
+  } finally {
+    write.mock.restore();
+  }
 });

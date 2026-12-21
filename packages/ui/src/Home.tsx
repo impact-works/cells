@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import mark from "../../../landing-page/worker/icon.svg";
+import mark from "./icon.svg";
 import { CreateDialog } from "./CreateDialog.js";
 import { databaseHref, homeHref, query, useLoad } from "./client.js";
 import { Notice } from "./Notice.js";
@@ -9,6 +9,7 @@ type Props = { organizationId?: string; navigate(path: string): void };
 export function Home({ organizationId, navigate }: Props) {
   const [creation, setCreation] = useState<"Organization" | "Database">();
   const [revision, setRevision] = useState(0);
+  const [unavailable, setUnavailable] = useState(false);
   const read = useCallback(async (signal: AbortSignal) => {
     const { organizations } = await query({ type: "ListOrganizations" }, signal);
     const selected = organizationId ? organizations.find(({ id }) => id === organizationId) : organizations[0];
@@ -18,6 +19,7 @@ export function Home({ organizationId, navigate }: Props) {
     return { organizations, selected, databases };
   }, [organizationId]);
   const load = useLoad(read, revision);
+  if (unavailable) return <Notice title="Organization unavailable" />;
   if (load.state === "loading") return <Notice title="Loading Cells…" loading />;
   if (load.state === "failed") return <Notice title="Couldn’t open Cells" />;
   const { organizations, selected, databases } = load.data;
@@ -92,6 +94,7 @@ export function Home({ organizationId, navigate }: Props) {
       {creation === "Database" && selected && <CreateDialog entity={creation}
         command={(id, name) => ({ type: "CreateDatabase", organizationId: selected.id, id, name })}
         close={closeCreation}
+        onUnavailable={() => setUnavailable(true)}
         created={() => closeCreation(true)} />}
     </>
   );

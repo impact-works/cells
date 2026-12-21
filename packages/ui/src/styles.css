@@ -1,19 +1,5 @@
-@font-face {
-  font-family: "DM Sans";
-  src: url("../../../landing-page/worker/dm-400.woff") format("woff");
-  font-weight: 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "DM Sans";
-  src: url("../../../landing-page/worker/dm-700.woff") format("woff");
-  font-weight: 700;
-  font-display: swap;
-}
-
 :root {
-  font: 14px/1.4 "DM Sans", system-ui, sans-serif;
+  font: 14px/1.4 system-ui, sans-serif;
   color: #222337;
   background: #fff;
   --muted: #5b5e74;

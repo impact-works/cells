@@ -1,4 +1,4 @@
-import mark from "../../../landing-page/worker/icon.svg";
+import mark from "./icon.svg";
 
 export function Notice({ title, loading = false }: { title: string; loading?: boolean }) {
   return (

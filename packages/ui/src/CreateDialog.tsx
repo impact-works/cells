@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { execute } from "./client.js";
+import { execute, RequestError } from "./client.js";
 import type { Command } from "@cells/application";
 
 type Props = {
@@ -7,9 +7,10 @@ type Props = {
   command(id: string, name: string): Command;
   close(refresh: boolean): void;
   created(id: string): void;
+  onUnavailable?(): void;
 };
 
-export function CreateDialog({ entity, command, close, created }: Props) {
+export function CreateDialog({ entity, command, close, created, onUnavailable }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState("");
   const [state, setState] = useState<"ready" | "pending" | "failed">("ready");
@@ -26,8 +27,9 @@ export function CreateDialog({ entity, command, close, created }: Props) {
     try {
       const { id } = await execute(original);
       created(id);
-    } catch {
-      setState("failed");
+    } catch (error) {
+      if (error instanceof RequestError && error.status === 404 && onUnavailable) onUnavailable();
+      else setState("failed");
     } finally {
       pending.current = false;
     }
