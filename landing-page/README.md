@@ -4,7 +4,7 @@
 
 Open [preview.html](preview.html) or [pricing.html](pricing.html) directly in a browser. Keep the two files together for navigation. Each embeds its own artwork and fonts. On the pricing page, drag the slider or type a private record count to see the monthly estimate and matching tier. The slider uses larger steps at higher counts. Typed counts stay exact. Change the Nelson date to update the fictional Westward Gig Guide and matching illustrated listings. Change Calgary’s date to see what happens to a show on hold. Try switching between Grid and Calendar. The offline version disables analytics, local storage and signup submission. It has no connection to the original site. Entering any email shows the follow-up questions without sending anything. To compare the delegation introduction, append `?preview=delegate` to its address.
 
-On narrow screens and devices with a coarse pointer, scroll past the tour and the four stories. The layers should move in both directions as you scroll. Enable reduced motion to check that the illustrations stay still. On wider screens with a mouse, move the pointer over the illustrations.
+“How it works” takes you to the three benefits below the hero. “Examples” skips to the four stories. On narrow screens and devices with a coarse pointer, scroll past the tour, benefits and stories. The layers should move in both directions as you scroll. Enable reduced motion to check that the illustrations stay still. On wider screens with a mouse, move the pointer over the illustrations.
 
 ## GitHub Pages
 
@@ -43,7 +43,7 @@ This comparison targets community groups and public research teams through outre
 - **Social** leads with “Spreadsheets with a social life.” The demo shows how another group could use a shared value in its own tool.
 - **Delegation** leads with “Share the job, not the whole sheet.” People update their own details within limits set by the maintainer.
 
-Only the headline varies. Both arms show the same development status, demo, four fictional examples, portability plans, pricing page, form and follow-up. The comparison measures interest in each invitation. See [E0](../docs/discovery/experiments.md) for the decision rules.
+Only the headline varies. Both arms show the same development status, demo, three benefits, four fictional examples, portability plans, pricing page, form and follow-up. The comparison measures interest in each invitation. See [E0](../docs/discovery/experiments.md) for the decision rules.
 
 Visitors first enter an email. They can then answer four optional questions: their role, a one-line description of the system, who else updates or relies on it, and whether they would spend 30 minutes on a call. The first set of answers for a signup is kept, with a timestamp. A call offer means someone should email them to arrange it. These are candidates for [E1](../docs/discovery/experiments.md). Record that they have seen the page. Stated interest and a call offer are still not a switch. To observe a switch, follow up with a real handoff and check what the team stops doing.
 
@@ -65,6 +65,7 @@ Bind `@source`, `@since` and `@until` using the instructions in the files. Late 
 | Path | Role |
 | --- | --- |
 | [worker/page.html](worker/page.html), [worker/home.html](worker/home.html), [worker/stories.html](worker/stories.html) | Introductions, four illustrated stories, questions, signup and follow-up copy |
+| [worker/benefits.html](worker/benefits.html), [worker/benefits.css](worker/benefits.css) | Three illustrated benefits shared by both introductions |
 | [worker/pricing.html](worker/pricing.html), [worker/pricing.css](worker/pricing.css), [worker/pricing.js](worker/pricing.js) | Pricing page, sample record and calculator. The table supplies the thresholds and prices. |
 | [worker/site.css](worker/site.css), [worker/examples.css](worker/examples.css), [worker/stories.css](worker/stories.css) | Layout, responsive styling and motion |
 | [worker/icon.svg](worker/icon.svg), [worker/OFL.txt](worker/OFL.txt) | Four-colour symbol and the DM Sans font licence |

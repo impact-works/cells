@@ -70,3 +70,9 @@ The calculator runs in the browser. E0 still measures interest in the invitation
 - **Files changed and previous decision superseded**
 
 Use anonymous case IDs. Keep addresses, names and original working files out of this log. If this entry changes a hypothesis, keep the original wording and record what replaced it.
+
+## Benefits before the stories · 20 December 2026
+
+**E0 · H15 · H03.** The founder wanted visitors to see what they gain before reading the examples. Both introductions now show “Keep everyone up to date with one edit”, “Let people update their own details” and “Let others build on your work” below the demo. The four stories follow in the same order.
+
+This is a copy choice. We have no new visitor evidence. The extra scrolling may affect how many people reach each story, so keep those results separate from earlier versions. E0 still compares the headlines and its criteria are unchanged.

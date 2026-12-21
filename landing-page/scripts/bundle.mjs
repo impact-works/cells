@@ -5,14 +5,14 @@ function render({title,description,content,styles,script,home='',current=''}){
   .replaceAll('{{title}}',title).replaceAll('{{description}}',description)
   .replaceAll('{{home}}',home).replace('{{pricing}}',current?'#top':'pricing.html').replace('{{current}}',current)
   .replace('<!-- CONTENT -->',()=>content)
-  .replace('/* STYLES */',()=>['site.css','examples.css',styles].map(source).join('\n'))
+  .replace('/* STYLES */',()=>['site.css','examples.css'].concat(styles).map(source).join('\n'))
   .replace('/* SCRIPT */',()=>source('main.js').replace('/* INTERACTION */',()=>source(script)))
 }
 const page=render({
  title:'Cells — Social data',
  description:'Cells is an open-source Airtable alternative in development for community groups and public research teams. Share selected fields over AT Protocol so other people can follow your updates in their own tools.',
- content:source('home.html').replace('<!-- STORIES -->',()=>source('stories.html')),
- styles:'stories.css',script:'demo.js'
+ content:source('home.html').replace('<!-- BENEFITS -->',()=>source('benefits.html')).replace('<!-- STORIES -->',()=>source('stories.html')),
+ styles:['benefits.css','stories.css'],script:'demo.js'
 })
 const pricing=render({
  title:'Pricing — Cells',

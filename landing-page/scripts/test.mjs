@@ -95,6 +95,17 @@ assert([...storage.keys()].every(key=>key.startsWith('cells_interest_v6_')))
 assert.equal(assignment('?preview=social',1).preview,'social')
 console.log('Page assembly, assets, campaign randomisation and repeat visits passed')
 
+const intro=html.split('<div id="demo">')[0]
+const benefits=intro.split('<section id="benefits"')[1]
+assert(benefits,'Show benefits above the examples')
+assert(intro.includes('href="#benefits" class="watch"'))
+assert(intro.includes('href="#demo" class="examplesLink"'))
+assert.deepEqual([...benefits.matchAll(/<h2>(.*?)<\/h2>/g)].map(m=>m[1]),[
+ 'Keep everyone up to date with one edit.',
+ 'Let people update their own details.',
+ 'Let others build on your work.'
+])
+assert.equal((benefits.match(/class="benefitArt"[^>]+aria-label="[^"]+"/g)||[]).length,3)
 const stories=html.split('<div id="demo">')[1].split('<section class="wrap rate"')[0]
 assert(!/<(?:select|button|input|form|table)\b/.test(stories))
 const storyIds = [...stories.matchAll(/<section [^>]*\bid="([^"]+)"/g)].map(match => match[1])

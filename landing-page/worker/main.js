@@ -55,7 +55,7 @@ window.addEventListener('blur',()=>target(0,0))
 const mark=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t}
 /* INTERACTION */
 if(location.hash==='#pilot')$('access').scrollIntoView()
-const artPanels=document.querySelectorAll('.art')
+const artPanels=document.querySelectorAll('.art, .benefitArt')
 for(const panel of artPanels){
  panel.addEventListener('pointermove',e=>{
   if(e.pointerType==='touch'||motion.matches||scrollMotion.matches)return

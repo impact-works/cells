@@ -629,7 +629,7 @@ count.addEventListener('input',updatePrice)
 updatePrice()
 
 if(location.hash==='#pilot')$('access').scrollIntoView()
-const artPanels=document.querySelectorAll('.art')
+const artPanels=document.querySelectorAll('.art, .benefitArt')
 for(const panel of artPanels){
  panel.addEventListener('pointermove',e=>{
   if(e.pointerType==='touch'||motion.matches||scrollMotion.matches)return
