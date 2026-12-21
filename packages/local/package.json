@@ -1,0 +1,14 @@
+{
+  "name": "@cells/local",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@cells/application": "0.0.0",
+    "@event-driven-io/dumbo": "1.0.0-rc.3",
+    "@event-driven-io/emmett": "1.0.0-rc.2",
+    "@event-driven-io/emmett-sqlite": "1.0.0-rc.2",
+    "sqlite3": "^6.0.1"
+  }
+}
