@@ -4,7 +4,7 @@
 
 ## Start with one editor in two Tables
 
-Try the same linked-record picker for a Kid’s Seasons and a Room’s occupant. It needs an accessible label, the permitted choices, the selected record IDs and a way to report a selection. Keep IDs distinct from display names. Two records may have the same name. Allow the surrounding Field to determine how many selections it accepts.
+Try the same linked-record picker for a Kid’s Seasons and a Room’s Tenants. It needs an accessible label, the permitted choices, the selected record IDs and a way to report a selection. Keep IDs distinct from display names. Two records may have the same name. Every Linked record Field supports multiple selections in the first iteration.
 
 Use [React’s component hierarchy](https://react.dev/learn/thinking-in-react) to separate the responsibilities. The grid owns cell navigation. The picker owns its search text and highlighted option. The surrounding editor holds a pending selection until the application confirms or rejects it. Derive the saved selection from the application’s result. This gives [each piece of state one owner](https://react.dev/learn/sharing-state-between-components).
 
@@ -22,6 +22,7 @@ Use [Storybook stories](https://storybook.js.org/docs/writing-stories) for the e
 
 - With the grid focused, arrow keys move between cells. Open a picker and use those keys to move among choices while the active cell stays put. Cancel and check that focus returns to the cell with its previous value.
 - Choose a Season and check that the existing selection survives when another Season is added. Use the same picker for the Room example without any code that recognises a particular Table name.
+- Search for a missing Season and dismiss the picker. Check that nothing was created. Repeat the search and choose **Create**. Verify that the new Season is selected alongside the original one and is available to pick for another Kid.
 - Simulate a rejected change. The saved value stays intact, the error is announced and the user can recover without losing their place.
 
 Keep the business outcome in [shared Cucumber features](adrs/0005-share-cucumber-features.md). A driver can check that Sam appears in the Season from either side of the Link. Only the browser needs to know how the picker receives focus.

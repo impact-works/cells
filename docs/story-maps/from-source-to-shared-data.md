@@ -1,6 +1,6 @@
 # From source data to shared data
 
-**Draft story map.** Each card names something a person can do with Cells. The labels show which example uses each story. In the first iteration, both examples cover setting up a Database and entering records by hand. The 606 example continues through publication from prepared Views.
+**Draft story map.** Each card names something a person can do with Cells. The labels show which example uses each story. In the first iteration, Colleen and Matt each build a private Database from scratch, define Tables and Fields, enter and link records, and edit their data. Sharing, publishing and using the data in another application come later.
 
 ![Story map with five activities across the top and stories grouped into the proposed first iteration, follow-ons, and deferred cards. Each card is marked Wildflower, 606, or both.](from-source-to-shared-data.png)
 
@@ -19,15 +19,10 @@
 
 - Define Tables and Fields (Wildflower, 606)
 - Add a record to a Table by hand (Wildflower, 606)
+- Change a Field’s type (Wildflower, 606)
 - Link records across Tables (Wildflower, 606)
-
-#### Choose who sees what
-
-- Publish a View (606)
-
-#### Use the changes
-
-- Use published records in another application (606)
+- Create a record while linking it (Wildflower, 606)
+- Edit a record by hand (Wildflower, 606)
 
 ### Proposed follow-ons
 
@@ -59,15 +54,22 @@
 - Import records from a spreadsheet (Wildflower)
 - Add existing records to a Table (606)
 
+#### Shape the Database
+
+- Choose a non-Text type for the Primary field (Wildflower, 606)
+- Use additional Field types (Wildflower, 606)
+
 #### Choose who sees what
 
 - Configure which records and fields a View shows (Wildflower, 606)
 - Share a View with invited people (Wildflower, 606)
+- Publish a View (606)
 
 #### Use the changes
 
 - Edit a record through a shared View (Wildflower, 606)
 - See changes to a shared record (Wildflower)
+- Use published records in another application (606)
 
 </details>
 
@@ -75,11 +77,17 @@
 
 Wildflower Ski Days is fictional. The 606 Arts Space workflow is an illustrative design for [the 606 website](https://github.com/nclt-ca/606-arts-website).
 
-**Wildflower · First iteration.** Colleen signs up by email, creates Wildflower and sets up the **Wildflower Ski Days** Database. She defines the **Kids** and **Seasons** Tables and their Fields. She enters `2026–2027` as a Season, types a child’s name into a new row in **Kids** and leaves the date of birth blank. When she reopens the View, she can see the new Kid and link them to the Season.
+**Wildflower · First iteration.** Colleen signs up by email, creates Wildflower and sets up the **Wildflower Ski Days** Database. She defines **Kids** and **Seasons**, enters `2026–2027` as a Season and links Sam to it. After entering a few names, she adds a Text Field called **DOB** and renames it **Date of Birth**. The new cells start blank.
 
-**606 · First iteration.** Matt creates NCLT and the **606 Arts Space** Database. He defines the **Rooms** and **Tenants** Tables and enters a sample Room and Tenant by hand. He links them, marks the Room as rented and records whether the Tenant opted in to publication. He previews and publishes the prepared **Rooms** and **Organizations in the building** Views. For the first demonstration, the Views come with the example so Matt can select and publish them. On demand, GitHub reads the public AT Protocol records, regenerates the YAML, and builds the Hugo site.
+Colleen enters `2017-04-09` for Jo, types `Ask parent` for Lee and leaves Sam’s cell blank. When she changes the Field to Date, Cells warns that one value would be cleared. If she cancels, the Field stays Text and all values stay as entered. If she confirms, Jo’s value becomes a date, Lee’s cell clears and Sam’s stays blank. Later, Colleen fills in Sam’s birth date. When she reopens **Kids**, Sam has a birth date and the same Season.
+
+**606 · First iteration.** Matt creates NCLT and starts with an empty **606 Arts Space** Database. He defines the **Rooms** and **Tenants** Tables himself. He renames their **Name** Fields to **Room name** and **Tenant name**, then adds Fields for square footage, rental rate and rental term to **Rooms**. He enters a sample Room and Tenant by hand. He changes **Square footage** from Text to Number. The text `450` becomes the number `450` without a warning. He links the Room and Tenant, then corrects the Tenant’s name in **Tenants**. When he reopens **Rooms**, the Link shows the corrected name.
 
 **Deferred examples.** Colleen invites Bryan as an Organization administrator, imports the ski hill’s Excel workbook and invites parents to **Ski Days Parents 2026–2027**. A parent corrects a record in the shared View, and both coordinators see the update. For 606, Matt brings in the existing room and tenant records from the website, configures what the public Views show and shares a **Tenants** View so each tenant can edit their own profile.
+
+**Deferred Field types.** Colleen could use a Date as the Primary field for a Table of ski days, or Matt could use a Number for room numbers. Separately, candidates for additional Field types include Checkbox, Single select, Multiple select and Currency. For example, Colleen could track returned permission slips with a Checkbox and Matt could enter rental rates as Currency.
+
+**606 · Deferred publication.** Matt records rental status and each Tenant’s publication choice. He previews and publishes the **Rooms** and **Organizations in the building** Views. On demand, GitHub reads the public AT Protocol records, regenerates the YAML and builds the Hugo site.
 
 **Wildflower · Follow-on.** With access from the ski hill, Colleen connects Microsoft Forms. New responses use the agreed field mapping and Season. The resulting Kids appear in the same private season View, where Colleen can see and correct them.
 
@@ -87,7 +95,15 @@ Wildflower Ski Days is fictional. The 606 Arts Space workflow is an illustrative
 
 ## Rules for the examples
 
-- Everyone works through **Views**. Administrators can also add or change Tables, Fields, field types, and Links, and configure Views and access. In the deferred invitation story, Bryan gets access to Wildflower’s Databases when he becomes an Organization administrator, including any Databases created later.
+- The first iteration supports four Field types — **Text**, **Number**, **Date** and **Linked record**. Checkbox, Single select, Multiple select and Currency are out of scope.
+- Every Linked record Field allows multiple Links in both directions. Adding a Link preserves existing Links. The first iteration has no setting to limit a Field to one Link.
+- A person can create a record in the linked Table directly from a Linked record Field. Searching alone leaves both Tables unchanged. Choosing **Create** uses the text they typed as the new record’s Primary field value and links the new record to the one they are editing.
+- At Wildflower, Colleen types `2027–2028` in Sam’s **Seasons** Field. That Season is missing, so she chooses **Create “2027–2028”**. Sam now has both Seasons. The new Season lists Sam in **Kids**. When Colleen links Jo to the same Season, she can pick the existing record.
+- At 606, Matt can use Number for **Rental rate** and Text for **Rental term**. From a shared studio’s **Tenants** Field he creates a second Tenant by name. The studio now shows both Tenants. Each Tenant’s **Rooms** Field includes the studio alongside any other Rooms they rent.
+- Each Table starts with a [Primary field](../domain-model.md#record-identity-and-labels) called **Name**. Administrators can rename it. Its type stays Text throughout the first iteration.
+- Administrators can add and rename Fields after entering records and change the type of any other Field. Adding a Field leaves existing rows intact with a blank cell in the new Field. Renaming keeps the Field’s identity and values.
+- Follow [Airtable’s field conversion model](https://support.airtable.com/articles/2361876459-field-type-overview) for incompatible values. Change the existing Field in place, convert compatible values and leave blanks blank. If any nonblank values cannot convert, warn before applying the change. Confirming clears only those incompatible cells. Cancelling leaves the type and all values unchanged. Apply the same rule through the [UI and MCP](../adrs/0001-share-one-application-package.md). The affected-cell count in the Wildflower example is a proposed detail for Cells.
+- Everyone works through **Views**. Administrators also manage Tables, Fields and Links and configure Views and access. In the deferred invitation story, Bryan gets access to Wildflower’s Databases when he becomes an Organization administrator, including any Databases created later.
 - At Wildflower, coordinators manage Season links and unknown dates of birth can stay blank. In the deferred sharing story, parents can see and edit the allowed fields for any Kid linked to `2026–2027`. Parent access is scoped to the invited group and the season.
 - In 606’s deferred sharing story, invited tenants can see the other tenant profiles and edit their own. The public **Organizations in the building** View includes current tenant organizations that opted in, with the details they agreed to share. The public **Rooms** View includes every room’s name, square footage, rental rate, and short-term or long-term designation. A rented room shows a linked tenant when that tenant opted in, or **Rented** when the tenant stays private. If a tenant withdraws consent, its public entry and room link disappear, and the room still shows **Rented** while occupied.
 - **Import** brings in existing data once. An **Integration** brings in new form responses. **Publish** makes the selected View output available as AT Protocol records. The 606 build reads those public records. It can run from GitHub without a GitHub Integration in Cells.

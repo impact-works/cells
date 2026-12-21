@@ -2,6 +2,14 @@
 
 People build a relational [database](lexicon.md#data) by linking records across tables. Each table defines the fields for its records. A spreadsheet is one way to work with the database. In the grid, a cell shows one record’s value for one field.
 
+## Record identity and labels
+
+Each Table starts with a **Primary field** called **Name**. Its heading can change and its type stays Text. Renaming the heading changes no record values. Editing a record’s name updates its label wherever it is linked.
+
+**Proposed implementation.** Assign each record a permanent UUID when it is created. Keep it in record metadata, outside the editable Fields. Links and commands refer to records by ID. Both the grid and MCP can show the current label for an ID.
+
+**Fictional example.** Two Kids are named Sam. Colleen links the second Sam to a Season, then corrects that Kid’s name to Sammy. The Season now shows Sammy. The first Sam remains unlinked. The picker needs enough context for Colleen to tell the two records apart before she chooses.
+
 ## Example · One link, two ways to edit it
 
 A coordinator can use one ski days database across several seasons. Each year, they can add a record to **Seasons** and reuse the existing student and parent records.

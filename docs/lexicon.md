@@ -9,7 +9,7 @@ People organise data in tables and link records across them. A spreadsheet is on
 - **Record** — An item in a table that keeps its identity when someone edits it or sorts the grid.
 - **Field** — A named part of a table that determines what kind of value each record can hold there.
 - **Cell** — The place where one record meets one field.
-- **Primary field** — The field whose current value labels a linked record.
+- **Primary field** — The Text field whose current value labels a linked record. It starts as **Name** and can be renamed.
 - **Link** — A relationship between records that people can follow or edit from either end through a linked record field.
 - **Unlink** — To remove a link while keeping both records.
 
