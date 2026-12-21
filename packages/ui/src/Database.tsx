@@ -13,6 +13,9 @@ export function Database({ path, tableId, navigate }: Props) {
   const [revision, setRevision] = useState(0);
   const [unavailable, setUnavailable] = useState(false);
   const grid = useRef<GridHandle>(null);
+  const revealActiveTab = useCallback((tab: HTMLAnchorElement | null) => {
+    tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, []);
   const { organizationId, databaseId } = path;
   const read = useCallback(async (signal: AbortSignal) => {
     const [list, tableList, table] = await Promise.all([
@@ -62,7 +65,10 @@ export function Database({ path, tableId, navigate }: Props) {
       <nav className="table-tabs" aria-label="Tables">
         <div className="table-links">
           {tables.map(({ id, name }) => (
-            <a key={id} href={tableHref({ ...path, tableId: id })} aria-current={id === tableId ? "page" : undefined}>{name}</a>
+            <a key={id} href={tableHref({ ...path, tableId: id })}
+              aria-current={id === tableId ? "page" : undefined} ref={id === tableId ? revealActiveTab : undefined}>
+              <span>{name}</span>
+            </a>
           ))}
         </div>
         <button className="table-add" onClick={createTable}>

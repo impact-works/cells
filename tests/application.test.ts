@@ -10,17 +10,17 @@ function asAccount(store: OrganizationStore, accountId = "colleen") {
   return createCells({ store, accountId, newId: randomUUID });
 }
 
-async function prepareRoster(store: OrganizationStore) {
+async function prepareRoster(store: OrganizationStore, padding = "") {
   const cells = asAccount(store);
   const path: TablePath = { organizationId: randomUUID(), databaseId: randomUUID(), tableId: randomUUID() };
-  const organization = { type: "CreateOrganization", id: path.organizationId, name: "Wildflower" } as const;
+  const organization = { type: "CreateOrganization", id: path.organizationId, name: `${padding}Wildflower${padding}` } as const;
   const database = {
-    type: "CreateDatabase", id: path.databaseId, organizationId: path.organizationId, name: "Wildflower Ski Days",
+    type: "CreateDatabase", id: path.databaseId, organizationId: path.organizationId, name: `${padding}Wildflower Ski Days${padding}`,
   } as const;
   const table = {
-    type: "CreateTable", id: path.tableId, organizationId: path.organizationId, databaseId: path.databaseId, name: "Kids",
+    type: "CreateTable", id: path.tableId, organizationId: path.organizationId, databaseId: path.databaseId, name: `${padding}Kids${padding}`,
   } as const;
-  const record = { type: "AddRecord", id: randomUUID(), ...path, name: "Sam" } as const;
+  const record = { type: "AddRecord", id: randomUUID(), ...path, name: `${padding}Sam${padding}` } as const;
   for (const command of [organization, database, table]) await cells.execute(command);
   return { cells, path, organization, database, table, record };
 }
@@ -31,9 +31,9 @@ async function openTable(cells: Cells, path: TablePath) {
   return table;
 }
 
-test("equal names retain distinct identities", async () => {
+test("equal names retain distinct identities and preserve nonblank text verbatim", async () => {
   const store = openMemoryStore();
-  const { cells, path, organization, database, table, record } = await prepareRoster(store);
+  const { cells, path, organization, database, table, record } = await prepareRoster(store, "  ");
   const sameOrganization = { ...organization, id: randomUUID() };
   const sameDatabase = { ...database, id: randomUUID() };
   const sameTable = { ...table, id: randomUUID() };
@@ -42,20 +42,38 @@ test("equal names retain distinct identities", async () => {
 
   const organizations = await cells.query({ type: "ListOrganizations" });
   assert.equal(organizations.type, "ListOrganizations");
-  assert.deepEqual(new Set(organizations.organizations.map(({ id }) => id)), new Set([organization.id, sameOrganization.id]));
+  assert.deepEqual(new Map(organizations.organizations.map(({ id, name }) => [id, name])), new Map([
+    [organization.id, "  Wildflower  "], [sameOrganization.id, "  Wildflower  "],
+  ]));
   assert.deepEqual(await cells.query({ type: "ListDatabases", organizationId: path.organizationId }), {
     type: "ListDatabases", databases: [
-      { id: database.id, name: "Wildflower Ski Days" }, { id: sameDatabase.id, name: "Wildflower Ski Days" },
+      { id: database.id, name: "  Wildflower Ski Days  " }, { id: sameDatabase.id, name: "  Wildflower Ski Days  " },
     ],
   });
   assert.deepEqual(await cells.query({ type: "ListTables", organizationId: path.organizationId, databaseId: path.databaseId }), {
-    type: "ListTables", tables: [{ id: table.id, name: "Kids" }, { id: sameTable.id, name: "Kids" }],
+    type: "ListTables", tables: [{ id: table.id, name: "  Kids  " }, { id: sameTable.id, name: "  Kids  " }],
   });
   const view = await openTable(cells, path);
   const [field] = view.fields;
   assert.ok(field);
-  assert.deepEqual(view.records, [record.id, sameRecord.id].map((id) => ({ id, values: { [field.id]: "Sam" } })));
+  assert.deepEqual(view.records, [record.id, sameRecord.id].map((id) => ({ id, values: { [field.id]: "  Sam  " } })));
 });
+
+for (const type of ["CreateOrganization", "CreateDatabase", "CreateTable", "AddRecord"] as const) {
+  for (const name of ["", " \t\n\u00a0"]) {
+    test(`${type} rejects a ${name ? "whitespace-only" : "zero-length"} Name`, async () => {
+      const store = openMemoryStore();
+      const { cells, path, organization, database, table, record } = await prepareRoster(store);
+      const command = [organization, database, table, record].find((candidate) => candidate.type === type);
+      assert.ok(command);
+      await assert.rejects(cells.execute({ ...command, id: randomUUID(), name }), { name: "ZodError" });
+      assert.equal((await store.read(path.organizationId)).version, 3n);
+      assert.deepEqual(await cells.query({ type: "ListOrganizations" }), {
+        type: "ListOrganizations", organizations: [{ id: organization.id, name: "Wildflower" }],
+      });
+    });
+  }
+}
 
 test("identical creation retries return the original IDs and conflicting reuse fails", async () => {
   const store = openMemoryStore();

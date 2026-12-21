@@ -258,6 +258,102 @@ test("narrow screens keep home and the grid usable", async (t) => {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
 });
 
+test("the empty home shows a full-size Organization icon", async (t) => {
+  const app = await session(t);
+  const { page } = app;
+  await app.go("/");
+  await page.getByRole("heading", { name: "No Organizations yet" }).waitFor();
+  const icon = await page.locator(".home-empty .organization-icon").boundingBox();
+  assert.ok(icon && icon.width >= 24 && icon.height >= 24, JSON.stringify(icon));
+});
+
+test("the browser renders both locally served DM Sans weights", async (t) => {
+  const app = await session(t);
+  const { page } = app;
+  const fontResponses: { origin: string; status: number; type: string | undefined }[] = [];
+  page.on("response", (response) => {
+    if (response.request().resourceType() === "font") {
+      fontResponses.push({
+        origin: new URL(response.url()).origin,
+        status: response.status(),
+        type: response.headers()["content-type"],
+      });
+    }
+  });
+  await app.go("/");
+  await page.getByRole("heading", { name: "No Organizations yet" }).waitFor();
+  await page.evaluate(async () => { await document.fonts.ready; });
+
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("DOM.enable");
+  await cdp.send("CSS.enable");
+  const { root } = await cdp.send("DOM.getDocument");
+  for (const [selector, weight] of [[".home-empty p", "Regular"], [".home-empty h1", "Bold"]] as const) {
+    const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+    const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
+    assert.ok(fonts.some((font) => font.isCustomFont && font.glyphCount > 0
+      && font.postScriptName === `DMSans-${weight}`), JSON.stringify(fonts));
+  }
+  assert.deepEqual(fontResponses, Array.from({ length: 2 }, () => ({
+    origin: app.origin,
+    status: 200,
+    type: "font/woff",
+  })));
+});
+
+test("a narrow Table strip scrolls and reveals each newly selected Table", async (t) => {
+  const app = await session(t, { width: 390, height: 844 });
+  const kids = await createRoster(app);
+  const { page } = app;
+  const strip = page.getByRole("navigation", { name: "Tables", exact: true });
+  const links = strip.locator(".table-links");
+  const create = strip.getByRole("button", { name: "Create Table", exact: true });
+  const activeTab = strip.locator('a[aria-current="page"]');
+  const initialHeight = (await strip.boundingBox())?.height;
+
+  async function addTable(name: string) {
+    await create.click();
+    const dialog = page.getByRole("dialog", { name: "Create Table", exact: true });
+    await dialog.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+    await dialog.getByRole("button", { name: "Create", exact: true }).click();
+    await activeTab.and(strip.getByRole("link", { name, exact: true })).waitFor();
+  }
+
+  async function checkActiveTab() {
+    const tab = await activeTab.boundingBox();
+    const scrollport = await links.boundingBox();
+    assert.ok(tab && scrollport);
+    assert.ok(tab.x >= scrollport.x && tab.x + tab.width <= scrollport.x + scrollport.width + 1,
+      JSON.stringify({ tab, scrollport }));
+    const button = await create.boundingBox();
+    assert.ok(button && button.x >= 0 && button.x + button.width <= 390, JSON.stringify(button));
+    assert.equal((await strip.boundingBox())?.height, initialHeight);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  }
+
+  for (const name of ["Seasons", "Instructors", "Lift passes"]) await addTable(name);
+  assert.equal(await strip.getByRole("link").count(), 4);
+  const overflow = await links.evaluate((element) => element.scrollWidth - element.clientWidth);
+  assert.ok(overflow > 0, `Expected the Table links to overflow horizontally, got ${overflow}px`);
+  assert.ok(await links.evaluate((element) => element.scrollLeft > 0));
+  await checkActiveTab();
+  await screenshot(page, "narrow-multi-table");
+
+  const longName = "Equipment fittings and rental reservations for the winter season";
+  await addTable(longName);
+  await checkActiveTab();
+  const label = activeTab.getByText(longName, { exact: true });
+  assert.ok(await label.evaluate((element) => element.scrollWidth > element.clientWidth
+    && getComputedStyle(element).textOverflow === "ellipsis"));
+
+  await page.goBack();
+  await activeTab.and(strip.getByRole("link", { name: "Lift passes", exact: true })).waitFor();
+  await checkActiveTab();
+  await app.go(tablePath(kids));
+  await activeTab.and(strip.getByRole("link", { name: "Kids", exact: true })).waitFor();
+  await checkActiveTab();
+});
+
 test("access denial clears an already open private Table", async (t) => {
   const app = await session(t);
   const path = await createRoster(app);

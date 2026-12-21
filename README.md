@@ -32,6 +32,8 @@ npm start
 
 Open [Cells on this machine](http://127.0.0.1:4173). For the fictional example, create the Wildflower Organization, the Wildflower Ski Days Database and the Kids Table. Click **Add record**, type **Sam** into **Name**, then press Enter or click out of the draft. Escape cancels a draft. If a save fails, **Retry save** sends the same draft again. Restart Cells and follow the same path from home to reopen the Table.
 
+Using the browser’s Back button or reloading can discard an unsaved draft without warning. Save the draft before using either.
+
 The launcher takes an optional SQLite file, fake Account and loopback port, in that order. The default file is `cells.sqlite`, the default Account is `colleen` and the default port is `4173`. Use only fictional data and open a given file in one host process at a time. For the access example, stop Colleen’s host and run `npm start -- cells.sqlite matt`. Open the same Kids URL to see **Table unavailable**.
 
 To read the same SQLite history from an MCP client, stop the HTTP host and configure the client to launch this command from the repository root:
@@ -53,6 +55,8 @@ npm run test:browser
 
 That command builds the UI, runs the shared scenarios through Chromium, and checks draft recovery and the React-to-MCP restart. The browser tests start isolated hosts on ephemeral loopback ports. Run `npm run typecheck`, `npm run unit`, `npm test`, `npm run test:direct:file` and `npm run test:mcp` for the other checks.
 
+Set `CELLS_CHROMIUM_EXECUTABLE` to the absolute path of an existing Chromium executable to use it for the browser checks.
+
 ## Background
 
 The [December 2026 research memo](docs/research/2026-12-17-desk-research/discovery-memo.md) draws on 34 public accounts and five studies. The [persona review](docs/research/2026-12-17-desk-research/personas-and-evidence.md) suggests who to interview. Browse the [story library](docs/research/2026-12-17-desk-research/story-library.html) or inspect the [source data](docs/research/2026-12-17-desk-research/stories.csv) for each account and its limitations.
@@ -65,4 +69,4 @@ Try changing a show date in the [hosted preview](https://impact-works.github.io/
 
 ## Licence
 
-Cells is available under the [MIT License](LICENSE). The bundled DM Sans fonts use the [SIL Open Font License](landing-page/worker/OFL.txt).
+Cells is available under the [MIT License](LICENSE). The bundled DM Sans fonts use the SIL Open Font License, included with the [demo UI](packages/ui/src/fonts/OFL.txt) and [landing page](landing-page/worker/OFL.txt).

@@ -11,6 +11,7 @@ const types: Record<string, string> = {
   ".js": "text/javascript",
   ".css": "text/css",
   ".svg": "image/svg+xml",
+  ".woff": "font/woff",
 };
 
 class StartupError extends Error {}

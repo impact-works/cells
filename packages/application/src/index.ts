@@ -4,7 +4,7 @@ import { readModel } from "./queries.js";
 import { VersionConflict, type OrganizationStore } from "./store.js";
 
 const id = z.uuid().toLowerCase();
-const name = z.string().min(1);
+const name = z.string().regex(/\S/, "Name must contain a non-whitespace character");
 const organization = { organizationId: id };
 const database = { ...organization, databaseId: id };
 const table = { ...database, tableId: id };
@@ -13,7 +13,7 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("CreateOrganization"), id, name }),
   z.strictObject({ type: z.literal("CreateDatabase"), id, ...organization, name }),
   z.strictObject({ type: z.literal("CreateTable"), id, ...database, name }),
-  z.strictObject({ type: z.literal("AddRecord"), id, ...table, name: z.string() }),
+  z.strictObject({ type: z.literal("AddRecord"), id, ...table, name }),
 ]);
 
 export const querySchema = z.discriminatedUnion("type", [

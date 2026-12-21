@@ -1,5 +1,19 @@
+@font-face {
+  font-family: "DM Sans";
+  src: url("./fonts/dm-400.woff") format("woff");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DM Sans";
+  src: url("./fonts/dm-700.woff") format("woff");
+  font-weight: 700;
+  font-display: swap;
+}
+
 :root {
-  font: 14px/1.4 system-ui, sans-serif;
+  font: 14px/1.4 "DM Sans", system-ui, sans-serif;
   color: #222337;
   background: #fff;
   --muted: #5b5e74;
@@ -64,6 +78,7 @@ h1, h2, a { overflow-wrap: anywhere; }
 .organization-list a:hover, .rail-add:hover { background: #f4f2fa; }
 .organization-list a[aria-current] { background: #eeeafe; color: #362598; font-weight: 700; }
 .organization-icon {
+  display: inline-block;
   width: 15px;
   height: 15px;
   flex: 0 0 auto;
@@ -136,7 +151,8 @@ h1, h2, a { overflow-wrap: anywhere; }
 .database-header a:focus-visible, .table-tabs :focus-visible { outline-color: #b3f3df; outline-offset: -2px; }
 .table-tabs { display: flex; flex: 0 0 36px; align-items: stretch; padding: 4px 12px 0; background: var(--strip); color: white; }
 .table-links { display: flex; align-items: stretch; min-width: 0; overflow: auto; scrollbar-width: thin; }
-.table-links a { display: flex; align-items: center; max-width: 240px; padding: 3px 13px; line-height: 1.2; }
+.table-links a { display: flex; flex: 0 0 auto; align-items: center; max-width: min(240px, 100%); padding: 3px 13px; line-height: 1.2; white-space: nowrap; }
+.table-links a > span { overflow: hidden; text-overflow: ellipsis; }
 .table-links a:hover, .table-add:hover { background: #45329e; }
 .table-links a[aria-current] { background: #fff; color: #28233c; font-weight: 700; border-radius: 5px 5px 0 0; }
 .table-add { flex: 0 0 auto; border: 0; border-radius: 5px 5px 0 0; padding: 0 10px; background: transparent; color: inherit; }

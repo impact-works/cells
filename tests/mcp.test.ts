@@ -226,6 +226,36 @@ test("MCP argument validation does not echo private values or unknown keys", asy
   });
 });
 
+test("MCP creation tools reject blank Names", async (t) => {
+  await withStore(async (connect) => {
+    const client = await connect("colleen");
+    const organizationId = randomUUID();
+    const databaseId = randomUUID();
+    const tableId = randomUUID();
+    const path = { organizationId, databaseId, tableId };
+    try {
+      for (const [tool, args] of [
+        ["create_organization", { id: organizationId, name: "Wildflower" }],
+        ["create_database", { id: databaseId, organizationId, name: "Wildflower Ski Days" }],
+        ["create_table", { id: tableId, organizationId, databaseId, name: "Kids" }],
+        ["add_record", { id: randomUUID(), ...path, name: "Sam" }],
+      ] as const) {
+        const created = await client.callTool({ name: tool, arguments: args });
+        assert.deepEqual(created.structuredContent, { id: args.id });
+        for (const name of ["", " \t\n\u00a0"]) {
+          await t.test(`${tool} rejects a ${name ? "whitespace-only" : "zero-length"} Name`, async () => {
+            const result = await client.callTool({ name: tool, arguments: { ...args, id: randomUUID(), name } });
+            assert.equal(result.isError, true, JSON.stringify(result));
+            assert.equal(result.structuredContent, undefined);
+          });
+        }
+      }
+    } finally {
+      await client.close();
+    }
+  });
+});
+
 function runStdio(file: string, input = "") {
   const script = fileURLToPath(new URL("../packages/local/src/stdio.ts", import.meta.url));
   const result = spawnSync(process.execPath, ["--import", "tsx", script, file, "colleen"], {
