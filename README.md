@@ -14,6 +14,8 @@ The [interview guide](docs/discovery/interview-guide.md) includes an invitation.
 
 Start with the [vision](docs/VISION.md) and [product principles](docs/PRINCIPLES.md). The [decision record](docs/DECISIONS.md) explains our choices. We’ve sketched [three reasons someone might switch](docs/strategy/benefit-ideas.md). The [hypotheses](docs/discovery/hypotheses.csv) and [experiments](docs/discovery/experiments.md) describe how to test those ideas.
 
+The [source-to-shared-data story map](docs/story-maps/from-source-to-shared-data.md) traces how people bring data into Cells, share it, and put it to work in other tools. Wildflower and 606 illustrate two ways through the map.
+
 ## Background
 
 The [December 2026 research memo](docs/research/2026-12-17-desk-research/discovery-memo.md) draws on 34 public accounts and five studies. The [persona review](docs/research/2026-12-17-desk-research/personas-and-evidence.md) suggests who to interview. Browse the [story library](docs/research/2026-12-17-desk-research/story-library.html) or inspect the [source data](docs/research/2026-12-17-desk-research/stories.csv) for each account and its limitations.

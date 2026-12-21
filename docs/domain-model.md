@@ -1,0 +1,25 @@
+# Cells domain model · Draft
+
+People build a relational [database](lexicon.md#data) by linking records across tables. Each table defines the fields for its records. A spreadsheet is one way to work with the database. In the grid, a cell shows one record’s value for one field.
+
+## Example · One link, two ways to edit it
+
+A coordinator can use one ski days database across several seasons. Each year, they can add a record to **Seasons** and reuse the existing student and parent records.
+
+When the coordinator picks a parent in a student’s **Parents** field, the parent’s **Students** field shows that student. Both fields show the same link. Correcting the parent’s name updates the label wherever it appears. Removing the link from either end keeps both records.
+
+When a relationship needs its own fields, give it a table. Each **Pass Orders** record links a parent to a week and holds the quantity ordered. The same parent can order different quantities for different weeks.
+
+## Sharing and publishing
+
+[Sharing](lexicon.md#sharing) grants access. Publishing makes selected data available in a form that other applications can use.
+
+**Example.** A ski days coordinator can share a date with a colleague for editing without publishing anything. The coordinator can also publish dates and locations for a calendar app without giving readers permission to edit the database.
+
+Cells publishes selected data to an [AT Protocol Space](lexicon.md#at-protocol) for an authorised audience or to the public repository for everyone. [Spaces are the foundation for permissioned records](DECISIONS.md#design-choices). Cells still needs to define how it maps selected records and fields to Spaces and handles revocation and deletion.
+
+**Fictional CRM example.** If a partner can see a deal’s stage, the record they can read contains the stage. The contact’s email and private notes stay within the team’s access boundary. Hiding a field in the grid leaves the underlying Space record readable by anyone with access to it.
+
+The editor chooses which fields to publish. Cells maps those fields to [AT Protocol records](lexicon.md#at-protocol). Another application with access can read those records using the published Lexicons, even when Cells is offline. Cells handles schema versioning so the editor can keep working.
+
+Initially, Cells keeps the definitions of tables, fields and relationships local, together with the mappings used for publication. It saves these definitions as data so someone can reuse the structure with fresh records. Publishing that structure is a separate, later capability.
