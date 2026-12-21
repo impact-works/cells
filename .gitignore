@@ -2,3 +2,5 @@ node_modules/
 coverage/
 /cells.sqlite
 /cells.sqlite-*
+
+/packages/ui/dist/

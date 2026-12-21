@@ -6,16 +6,21 @@
   "workspaces": ["packages/*"],
   "scripts": {
     "mcp": "node --import tsx packages/local/src/stdio.ts",
-    "unit": "node --import tsx --test tests/*.test.ts",
+    "build": "npm run build --workspace @cells/ui",
+    "start": "node --import tsx packages/local/src/http.ts",
+    "unit": "node --import tsx --test tests/application.test.ts tests/mcp.test.ts tests/store.test.ts",
     "test": "node --import tsx node_modules/@cucumber/cucumber/bin/cucumber.js",
     "test:direct:file": "npm test -- --world-parameters '{\"storage\":\"file\"}'",
     "test:mcp": "npm test -- --world-parameters '{\"driver\":\"mcp\"}'",
+    "test:browser": "npm run build && npm run test:browser:scenarios && node --import tsx --test tests/browser.test.ts",
+    "test:browser:scenarios": "npm test -- --profile browser",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@cucumber/cucumber": "13.3.0",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@types/node": "^24.0.0",
+    "playwright": "1.62.0",
     "tsx": "^4.20.0",
     "typescript": "~5.9.0"
   },

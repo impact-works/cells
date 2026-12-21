@@ -1,0 +1,98 @@
+import { useCallback, useState } from "react";
+import mark from "../../../landing-page/worker/icon.svg";
+import { CreateDialog } from "./CreateDialog.js";
+import { databaseHref, homeHref, query, useLoad } from "./client.js";
+import { Notice } from "./Notice.js";
+
+type Props = { organizationId?: string; navigate(path: string): void };
+
+export function Home({ organizationId, navigate }: Props) {
+  const [creation, setCreation] = useState<"Organization" | "Database">();
+  const [revision, setRevision] = useState(0);
+  const read = useCallback(async (signal: AbortSignal) => {
+    const { organizations } = await query({ type: "ListOrganizations" }, signal);
+    const selected = organizationId ? organizations.find(({ id }) => id === organizationId) : organizations[0];
+    const databases = selected
+      ? (await query({ type: "ListDatabases", organizationId: selected.id }, signal)).databases
+      : [];
+    return { organizations, selected, databases };
+  }, [organizationId]);
+  const load = useLoad(read, revision);
+  if (load.state === "loading") return <Notice title="Loading Cells…" loading />;
+  if (load.state === "failed") return <Notice title="Couldn’t open Cells" />;
+  const { organizations, selected, databases } = load.data;
+  if (organizationId && !selected) return <Notice title="Organization unavailable" />;
+
+  function closeCreation(refresh: boolean) {
+    setCreation(undefined);
+    if (refresh) setRevision((previous) => previous + 1);
+  }
+
+  return (
+    <>
+      <header className="home-header">
+        <a className="wordmark" href="/"><img src={mark} alt="" />Cells</a>
+      </header>
+      <div className="home-layout">
+        <aside className="organization-rail">
+          <nav aria-label="Organizations" className="organization-list">
+            <h2>Organizations</h2>
+            {organizations.map(({ id, name }) => (
+              <a key={id} href={homeHref(id)} aria-current={selected?.id === id ? "page" : undefined}>
+                <span className="organization-icon" aria-hidden="true" />
+                <span>{name}</span>
+              </a>
+            ))}
+          </nav>
+          {selected && <button className="rail-add" onClick={() => setCreation("Organization")}>
+            <span aria-hidden="true">+</span> Create Organization
+          </button>}
+        </aside>
+        <main className="home-content">
+          {selected ? (
+            <>
+              <h1>{selected.name}</h1>
+              <div className="database-section">
+                <div className="section-heading">
+                  <h2 id="databases-heading">Databases</h2>
+                  <button className="primary-button" onClick={() => setCreation("Database")}>
+                    <span aria-hidden="true">+</span> Create Database
+                  </button>
+                </div>
+                <section className="database-tiles" aria-labelledby="databases-heading">
+                  {databases.length === 0 && <div className="database-empty">
+                    <span className="grid-icon" aria-hidden="true" />
+                    <p>No Databases yet</p>
+                  </div>}
+                  {databases.map(({ id, name }) => (
+                    <a key={id} className="database-tile" href={databaseHref({ organizationId: selected.id, databaseId: id })}>
+                      <span className="tile-icon" aria-hidden="true"><span className="grid-icon" /></span>
+                      <span>{name}</span>
+                    </a>
+                  ))}
+                </section>
+              </div>
+            </>
+          ) : (
+            <div className="home-empty">
+              <span className="organization-icon empty-icon" aria-hidden="true" />
+              <h1>No Organizations yet</h1>
+              <p>Organizations own the Databases you create.</p>
+              <button className="primary-button" onClick={() => setCreation("Organization")}>
+                <span aria-hidden="true">+</span> Create Organization
+              </button>
+            </div>
+          )}
+        </main>
+      </div>
+      {creation === "Organization" && <CreateDialog entity={creation}
+        command={(id, name) => ({ type: "CreateOrganization", id, name })}
+        close={closeCreation}
+        created={(id) => navigate(homeHref(id))} />}
+      {creation === "Database" && selected && <CreateDialog entity={creation}
+        command={(id, name) => ({ type: "CreateDatabase", organizationId: selected.id, id, name })}
+        close={closeCreation}
+        created={() => closeCreation(true)} />}
+    </>
+  );
+}

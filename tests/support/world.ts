@@ -1,4 +1,4 @@
-import { After, Before, World, setWorldConstructor } from "@cucumber/cucumber";
+import { After, Before, World, setDefaultTimeout, setWorldConstructor } from "@cucumber/cucumber";
 import type { DatabasePath, NamedEntity, OrganizationPath, TablePath, TableView } from "@cells/application";
 
 export type TestAccount = "colleen" | "matt";
@@ -18,7 +18,7 @@ export interface PrivateTableDriver {
   close(): Promise<void>;
 }
 
-export class PrivateTableWorld extends World<{ driver?: "mcp"; storage?: "file" }> {
+export class PrivateTableWorld extends World<{ driver?: "mcp" | "browser"; storage?: "file" }> {
   driver!: PrivateTableDriver;
   organizationId!: string;
   databaseId!: string;
@@ -38,9 +38,13 @@ export class PrivateTableWorld extends World<{ driver?: "mcp"; storage?: "file" 
 }
 
 setWorldConstructor(PrivateTableWorld);
+setDefaultTimeout(60_000);
 
-Before(async function (this: PrivateTableWorld) {
-  if (this.parameters.driver === "mcp") {
+Before({ timeout: 75_000 }, async function (this: PrivateTableWorld) {
+  if (this.parameters.driver === "browser") {
+    const { openBrowser } = await import("./browser.js");
+    this.driver = (await openBrowser()).driver;
+  } else if (this.parameters.driver === "mcp") {
     const { mcpDriver } = await import("./mcp.js");
     this.driver = await mcpDriver();
   } else {
