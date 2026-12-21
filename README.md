@@ -16,6 +16,10 @@ Start with the [vision](docs/VISION.md) and [product principles](docs/PRINCIPLES
 
 The [source-to-shared-data story map](docs/story-maps/from-source-to-shared-data.md) traces how people bring data into Cells, share it, and put it to work in other tools. Wildflower and 606 illustrate two ways through the map.
 
+## Building Cells
+
+The [architecture decision records](docs/adrs/README.md) explain how the application, React front end and MCP server fit together and how we’ll test them. The [React component research](docs/react-components.md) proposes a way to reuse editors across Tables.
+
 ## Background
 
 The [December 2026 research memo](docs/research/2026-12-17-desk-research/discovery-memo.md) draws on 34 public accounts and five studies. The [persona review](docs/research/2026-12-17-desk-research/personas-and-evidence.md) suggests who to interview. Browse the [story library](docs/research/2026-12-17-desk-research/story-library.html) or inspect the [source data](docs/research/2026-12-17-desk-research/stories.csv) for each account and its limitations.
