@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="472" viewBox="0 0 880 472" role="img" aria-labelledby="title description">
+  <title id="title">Borrow a library book</title>
+  <desc id="description">The backbone runs left to right: Find a book, Get the book, Return the book. The first release supports searching by title, borrowing an available copy, seeing its due date, and returning it. A later release adds placing a hold under Get the book. Browse by genre remains unassigned under Find a book.</desc>
+  <style>
+    text { font-family: Arial, "Liberation Sans", sans-serif; fill: #142729; }
+    .title { font-size: 32px; font-weight: 700; }
+    .subtitle { font-size: 17px; fill: #43595b; }
+    .label { font-size: 15px; font-weight: 700; }
+    .step text { fill: #ffffff; font-size: 19px; font-weight: 700; }
+    .story { font-size: 16px; font-weight: 600; }
+    .outcome { font-size: 15px; fill: #43595b; }
+    .rule { stroke: #9eb0ae; stroke-width: 1; }
+    .first { fill: #fff1c9; stroke: #d4b673; }
+    .later { fill: #dff0ed; stroke: #a2c3bc; }
+    .unassigned { fill: #ffffff; stroke: #9eb0ae; stroke-dasharray: 4 3; }
+  </style>
+
+  <rect width="880" height="472" rx="18" fill="#f6f8f7"/>
+  <text class="title" x="24" y="56">Borrow a library book</text>
+  <text class="subtitle" x="24" y="84">A library member wants to find, borrow and return a book.</text>
+
+  <text class="label" x="24" y="145">Backbone</text>
+  <g fill="#205552">
+    <rect x="232" y="112" width="200" height="52" rx="6"/>
+    <rect x="444" y="112" width="200" height="52" rx="6"/>
+    <rect x="656" y="112" width="200" height="52" rx="6"/>
+  </g>
+  <g class="step">
+    <text x="248" y="145">Find a book</text>
+    <text x="460" y="145">Get the book</text>
+    <text x="672" y="145">Return the book</text>
+  </g>
+
+  <path class="rule" d="M24 178H856 M24 290H856 M24 382H856"/>
+  <text class="label" x="24" y="209">First release</text>
+  <text class="outcome" x="24" y="231">Borrow and return</text>
+  <text class="outcome" x="24" y="251">an available book</text>
+  <g class="first">
+    <rect x="232" y="188" width="200" height="42" rx="5"/>
+    <rect x="444" y="188" width="200" height="42" rx="5"/>
+    <rect x="444" y="236" width="200" height="42" rx="5"/>
+    <rect x="656" y="188" width="200" height="42" rx="5"/>
+  </g>
+  <g class="story">
+    <text x="248" y="215">Search by title</text>
+    <text x="460" y="206">Borrow an<tspan x="460" dy="17">available copy</tspan></text>
+    <text x="460" y="263">See the due date</text>
+    <text x="672" y="206">Return a<tspan x="672" dy="17">borrowed copy</tspan></text>
+  </g>
+
+  <text class="label" x="24" y="321">Later release</text>
+  <text class="outcome" x="24" y="343">Get a book when</text>
+  <text class="outcome" x="24" y="363">all copies are out</text>
+  <rect class="later" x="444" y="300" width="200" height="42" rx="5"/>
+  <text class="story" x="460" y="327">Place a hold</text>
+
+  <text class="label" x="24" y="419">Unassigned</text>
+  <rect class="unassigned" x="232" y="392" width="200" height="42" rx="5"/>
+  <text class="story" x="248" y="419">Browse by genre</text>
+</svg>
