@@ -2,15 +2,21 @@ import { commandSchema, querySchema, ConflictingId, Unavailable, type Cells } fr
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { reportMcpFailure } from "./mcp-diagnostics.js";
 
-async function reply(run: () => Promise<Record<string, unknown>>): Promise<CallToolResult> {
+// The SDK sends validation messages to clients. Zod's default strict-object
+// message includes unrecognized keys supplied by the caller.
+const toolInputOptions = { error: "Invalid tool arguments" };
+
+async function reply(operation: string, run: () => Promise<Record<string, unknown>>): Promise<CallToolResult> {
   try {
     const result = await run();
     return { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] };
   } catch (error) {
-    const text = error instanceof Unavailable || error instanceof ConflictingId
-      ? error.message
-      : "Cells request failed";
+    let text = "Cells request failed";
+    if (error instanceof Unavailable) text = "Unavailable";
+    else if (error instanceof ConflictingId) text = "ID already used for a different creation";
+    else reportMcpFailure(operation, error);
     return { isError: true, content: [{ type: "text", text }] };
   }
 }
@@ -30,8 +36,8 @@ export function createMcpServer(cells: Cells): McpServer {
     const [name, description] = commands[type];
     server.registerTool(name, {
       description: `${description} Reuse the ID when retrying the same creation.`,
-      inputSchema: z.strictObject(fields),
-    }, (args) => reply(() => cells.execute(commandSchema.parse({ ...args, type }))));
+      inputSchema: z.strictObject(fields, toolInputOptions),
+    }, (args) => reply(name, () => cells.execute(commandSchema.parse({ ...args, type }))));
   }
 
   const queries = {
@@ -44,8 +50,8 @@ export function createMcpServer(cells: Cells): McpServer {
     const { type: kind, ...fields } = schema.shape;
     const type = kind.value;
     const [name, description] = queries[type];
-    server.registerTool(name, { description, inputSchema: z.strictObject(fields) }, (args) =>
-      reply(() => cells.query(querySchema.parse({ ...args, type }))));
+    server.registerTool(name, { description, inputSchema: z.strictObject(fields, toolInputOptions) }, (args) =>
+      reply(name, () => cells.query(querySchema.parse({ ...args, type }))));
   }
 
   return server;

@@ -1,6 +1,7 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { openCells } from "./index.js";
 import { createMcpServer } from "./mcp.js";
+import { reportMcpFailure } from "./mcp-diagnostics.js";
 
 const [file = "cells.sqlite", accountId = "colleen"] = process.argv.slice(2);
 
@@ -12,7 +13,7 @@ try {
       process.stdin.once("end", resolve);
       server.server.onclose = resolve;
     });
-    server.server.onerror = () => console.error("Cells MCP transport error");
+    server.server.onerror = (error) => reportMcpFailure("transport", error);
 
     try {
       await server.connect(new StdioServerTransport());
@@ -23,7 +24,7 @@ try {
   } finally {
     await cells.close();
   }
-} catch {
-  console.error("Cells MCP server failed");
+} catch (error) {
+  reportMcpFailure("startup", error);
   process.exitCode = 1;
 }

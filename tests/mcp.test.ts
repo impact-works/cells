@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import type { TableView } from "@cells/application";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { createMcpServer } from "../packages/local/src/mcp.js";
 import { openMcpClient } from "./support/mcp.js";
 import type { TestAccount } from "./support/world.js";
 
@@ -157,4 +162,110 @@ test("MCP uses the host Account", async () => {
       await reopened.close();
     }
   });
+});
+
+test("MCP reports unexpected tool failures without disclosing private values", async (t) => {
+  const secret = "fictional-private-kid-name";
+  const server = createMcpServer({
+    async execute() {
+      throw Object.assign(new Error(secret), { code: "SQLITE_BUSY" });
+    },
+    async query() {
+      throw Object.assign(new TypeError(secret), { code: secret, name: secret, cause: new Error(secret) });
+    },
+  });
+  const client = new Client({ name: "cells-diagnostics-test", version: "0.0.0" });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const stderr: string[] = [];
+  const write = t.mock.method(process.stderr, "write", (chunk: string | Uint8Array) => {
+    stderr.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString());
+    return true;
+  });
+  try {
+    await server.connect(serverTransport);
+    await client.connect(clientTransport);
+    const failedWrite = await client.callTool({
+      name: "create_organization", arguments: { id: randomUUID(), name: secret },
+    });
+    const failedRead = await client.callTool({ name: "list_organizations" });
+    const genericError = { isError: true, content: [{ type: "text", text: "Cells request failed" }] };
+    assert.deepEqual(failedWrite, genericError);
+    assert.deepEqual(failedRead, genericError);
+    assert.doesNotMatch(JSON.stringify([failedWrite, failedRead]) + stderr.join(""), new RegExp(secret));
+    assert.deepEqual(stderr.join("").trim().split("\n"), [
+      "Cells MCP create_organization failed (SQLITE_BUSY)",
+      "Cells MCP list_organizations failed (TypeError)",
+    ]);
+  } finally {
+    write.mock.restore();
+    await client.close();
+    await server.close();
+  }
+});
+
+test("MCP argument validation does not echo private values or unknown keys", async () => {
+  const secret = "fictional-private-kid-name";
+  await withStore(async (connect) => {
+    const client = await connect("colleen");
+    try {
+      for (const args of [
+        { id: secret, name: secret },
+        { id: randomUUID(), name: { label: secret } },
+        { id: randomUUID(), name: secret, [secret]: "unexpected field" },
+      ]) {
+        const result = await client.callTool({ name: "create_organization", arguments: args });
+        assert.equal(result.isError, true);
+        assert.doesNotMatch(JSON.stringify(result), new RegExp(secret));
+      }
+      assert.deepEqual((await client.callTool({ name: "list_organizations" })).structuredContent, {
+        type: "ListOrganizations", organizations: [],
+      });
+    } finally {
+      await client.close();
+    }
+  });
+});
+
+function runStdio(file: string, input = "") {
+  const script = fileURLToPath(new URL("../packages/local/src/stdio.ts", import.meta.url));
+  const result = spawnSync(process.execPath, ["--import", "tsx", script, file, "colleen"], {
+    input, encoding: "utf8", timeout: 5_000,
+  });
+  assert.ifError(result.error);
+  return result;
+}
+
+test("MCP stdio reports startup failures by SQLite code without disclosing private values", async () => {
+  const secret = "fictional-private-kid-name";
+  const directory = await mkdtemp(join(tmpdir(), "cells-mcp-startup-"));
+  try {
+    const corruptFile = join(directory, `${secret}.sqlite`);
+    await writeFile(corruptFile, secret);
+    for (const [file, code] of [
+      [join(directory, secret, "cells.sqlite"), "SQLITE_CANTOPEN"],
+      [corruptFile, "SQLITE_NOTADB"],
+    ] as const) {
+      const result = runStdio(file);
+      assert.equal(result.status, 1);
+      assert.equal(result.stdout, "");
+      assert.doesNotMatch(result.stderr, new RegExp(secret));
+      assert.equal(result.stderr.trim(), `Cells MCP startup failed (${code})`);
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("MCP stdio reports malformed transport input without disclosing private values", async () => {
+  const secret = "fictional-private-kid-name";
+  const directory = await mkdtemp(join(tmpdir(), "cells-mcp-transport-"));
+  try {
+    const result = runStdio(join(directory, "cells.sqlite"), `${secret}\n`);
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout, "");
+    assert.doesNotMatch(result.stderr, new RegExp(secret));
+    assert.equal(result.stderr.trim(), "Cells MCP transport failed (SyntaxError)");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
