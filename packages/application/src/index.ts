@@ -3,7 +3,7 @@ import { decide, replay } from "./organization.js";
 import { readModel } from "./queries.js";
 import { VersionConflict, type OrganizationStore } from "./store.js";
 
-const id = z.uuid();
+const id = z.uuid().toLowerCase();
 const name = z.string().min(1);
 const organization = { organizationId: id };
 const database = { ...organization, databaseId: id };

@@ -9,6 +9,9 @@
     "@event-driven-io/dumbo": "1.0.0-rc.3",
     "@event-driven-io/emmett": "1.0.0-rc.2",
     "@event-driven-io/emmett-sqlite": "1.0.0-rc.2",
-    "sqlite3": "^6.0.1"
+    "@event-driven-io/pongo": "1.0.0-rc.3",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "sqlite3": "^6.0.1",
+    "zod": "^4.0.0"
   }
 }

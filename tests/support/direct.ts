@@ -1,5 +1,3 @@
-import { After, Before } from "@cucumber/cucumber";
-import "./world.js";
 import assert from "node:assert/strict";
 import { fork } from "node:child_process";
 import { on, once } from "node:events";
@@ -12,7 +10,7 @@ import { createCells, Unavailable, type Command, type Query, type ReadModel } fr
 import { openCells } from "@cells/local";
 import { openMemoryStore } from "../../packages/local/src/memory.js";
 import type { Reply, Request } from "./child.js";
-import type { PrivateTableDriver, PrivateTableWorld, TestAccount } from "./world.js";
+import type { PrivateTableDriver, TestAccount } from "./world.js";
 
 type Host = Awaited<ReturnType<typeof openCells>>;
 
@@ -118,11 +116,3 @@ export async function directDriver(storage?: "file"): Promise<PrivateTableDriver
     },
   };
 }
-
-Before(async function (this: PrivateTableWorld) {
-  this.driver = await directDriver(this.parameters.storage);
-});
-
-After(async function (this: PrivateTableWorld) {
-  await this.driver?.close();
-});

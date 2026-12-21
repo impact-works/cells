@@ -5,15 +5,22 @@
   "engines": { "node": ">=24" },
   "workspaces": ["packages/*"],
   "scripts": {
+    "mcp": "node --import tsx packages/local/src/stdio.ts",
     "unit": "node --import tsx --test tests/*.test.ts",
     "test": "node --import tsx node_modules/@cucumber/cucumber/bin/cucumber.js",
     "test:direct:file": "npm test -- --world-parameters '{\"storage\":\"file\"}'",
+    "test:mcp": "npm test -- --world-parameters '{\"driver\":\"mcp\"}'",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@cucumber/cucumber": "13.3.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@types/node": "^24.0.0",
     "tsx": "^4.20.0",
     "typescript": "~5.9.0"
+  },
+  "overrides": {
+    "@cucumber/cucumber": { "semver": "7.8.6" },
+    "tar": "8.1.12"
   }
 }

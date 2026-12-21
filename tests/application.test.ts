@@ -79,6 +79,48 @@ test("identical creation retries return the original IDs and conflicting reuse f
   assert.equal((await store.read(path.organizationId)).version, 5n);
 });
 
+test("UUID case variants preserve one creation intent and resolve the full path", async () => {
+  const store = openMemoryStore();
+  const cells = asAccount(store);
+  const organizationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const databaseId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const tableId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const recordId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const path = { organizationId, databaseId, tableId };
+  const uppercasePath = {
+    organizationId: organizationId.toUpperCase(),
+    databaseId: databaseId.toUpperCase(),
+    tableId: tableId.toUpperCase(),
+  };
+  const commands = [
+    { type: "CreateOrganization", id: organizationId, name: "Wildflower" },
+    { type: "CreateDatabase", id: databaseId, organizationId, name: "Wildflower Ski Days" },
+    { type: "CreateTable", id: tableId, organizationId, databaseId, name: "Kids" },
+    { type: "AddRecord", id: recordId, ...path, name: "Sam" },
+  ] as const;
+  const uppercaseCommands = [
+    { ...commands[0], id: uppercasePath.organizationId },
+    { ...commands[1], id: uppercasePath.databaseId, organizationId: uppercasePath.organizationId },
+    { ...commands[2], id: uppercasePath.tableId, organizationId: uppercasePath.organizationId, databaseId: uppercasePath.databaseId },
+    { ...commands[3], id: recordId.toUpperCase(), ...uppercasePath },
+  ] as const;
+
+  for (const command of commands) assert.deepEqual(await cells.execute(command), { id: command.id });
+  for (const command of uppercaseCommands) {
+    assert.deepEqual(await cells.execute(command), { id: command.id.toLowerCase() });
+    await assert.rejects(cells.execute({ ...command, name: "Changed" }), /already used/i);
+  }
+
+  const view = await openTable(cells, uppercasePath);
+  const [field] = view.fields;
+  assert.ok(field);
+  assert.deepEqual(view.records, [{ id: recordId, values: { [field.id]: "Sam" } }]);
+  assert.deepEqual(await cells.query({ type: "ListOrganizations" }), {
+    type: "ListOrganizations", organizations: [{ id: organizationId, name: "Wildflower" }],
+  });
+  assert.equal((await store.read(organizationId)).version, 4n);
+});
+
 test("invalid ancestry is unavailable even for an existing ID and original value", async () => {
   const store = openMemoryStore();
   const { cells, path, database, table, record } = await prepareRoster(store);
