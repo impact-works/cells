@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { VersionConflict } from "@cells/application";
+import { atprotoConfigFromEnv, openAtprotoOrganizationStore } from "../packages/local/src/atproto.js";
 import { openMemoryStore } from "../packages/local/src/memory.js";
 import { openSQLiteStore } from "../packages/local/src/sqlite.js";
 
@@ -41,12 +43,18 @@ test("reopens and discovers the creator's Organization", async (t) => {
   }
 });
 
-for (const storage of ["memory", "SQLite"]) {
+const backends = process.env.CELLS_ATPROTO_TEST === "1" ? ["memory", "SQLite", "AT Protocol"] : ["memory", "SQLite"];
+for (const storage of backends) {
   test(`${storage} discovers committed Organizations and accepts a current version after a stale append`, async (t) => {
     const directory = storage === "SQLite" ? await mkdtemp(join(tmpdir(), "cells-store-")) : undefined;
     if (directory) t.after(() => rm(directory, { recursive: true, force: true }));
     const sqlite = directory ? await openSQLiteStore(join(directory, "cells.sqlite")) : undefined;
-    const store = sqlite ?? openMemoryStore();
+    const store = storage === "AT Protocol"
+      ? openAtprotoOrganizationStore({
+        ...atprotoConfigFromEnv(),
+        collection: `com.example.run${randomUUID().replaceAll("-", "")}.event`,
+      })
+      : sqlite ?? openMemoryStore();
     try {
       assert.deepEqual(await store.organizationIds(), []);
       assert.deepEqual(await store.read(wildflowerId), { version: 0n, events: [] });

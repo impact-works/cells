@@ -24,6 +24,11 @@ async function start() {
 
   const dist = await realpath(fileURLToPath(new URL("../../ui/dist/", import.meta.url)))
     .catch(() => { throw new StartupError("Build the UI with npm run build before starting Cells."); });
+  if (process.env.CELLS_STORAGE === "atproto") {
+    const { atprotoConfigFromEnv } = await import("./atproto.js");
+    return serve(port, dist, () => openCells({ atproto: atprotoConfigFromEnv(), accountId }));
+  }
+
   const storePath = resolve(file);
   const location = await realpath(storePath).catch(async (error: NodeJS.ErrnoException) => {
     if (error.code !== "ENOENT") throw error;
@@ -34,6 +39,10 @@ async function start() {
     throw new StartupError("Keep the SQLite file outside the built UI directory.");
   }
 
+  return serve(port, dist, () => openCells({ file: location, accountId }));
+}
+
+async function serve(port: number, dist: string, open: () => ReturnType<typeof openCells>) {
   const index = await readFile(resolve(dist, "index.html"));
   const assets = new Map<string, { type: string; bytes: Buffer }>();
   for (const entry of await readdir(resolve(dist, "assets"), { withFileTypes: true })) {
@@ -42,7 +51,7 @@ async function start() {
       assets.set("/assets/" + entry.name, { type, bytes: await readFile(resolve(dist, "assets", entry.name)) });
     }
   }
-  const cells = await openCells({ file: location, accountId });
+  const cells = await open();
 
   const server = createHttpServer(cells, { index, assets });
   let forceClose: ReturnType<typeof setTimeout> | undefined;

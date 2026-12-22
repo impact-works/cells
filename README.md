@@ -57,6 +57,10 @@ That command builds the UI, runs the shared scenarios through Chromium, and chec
 
 Set `CELLS_CHROMIUM_EXECUTABLE` to the absolute path of an existing Chromium executable to use it for the browser checks.
 
+### Run the private AT Protocol storage experiment
+
+The optional [emmett-atproto adapter](packages/emmett-atproto/README.md) stores Cells history in a private AT Protocol Space. The [iteration 002 runbook](docs/iterations/002-emmett-atproto/reproduce.md) provisions a disposable local reference PDS and runs the same four application scenarios plus protocol and cold-replay checks. Use fictional data only.
+
 ## Background
 
 The [December 2026 research memo](docs/research/2026-12-17-desk-research/discovery-memo.md) draws on 34 public accounts and five studies. The [persona review](docs/research/2026-12-17-desk-research/personas-and-evidence.md) suggests who to interview. Browse the [story library](docs/research/2026-12-17-desk-research/story-library.html) or inspect the [source data](docs/research/2026-12-17-desk-research/stories.csv) for each account and its limitations.
