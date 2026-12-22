@@ -4,3 +4,4 @@ coverage/
 /cells.sqlite-*
 
 /packages/ui/dist/
+/.verification/

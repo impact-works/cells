@@ -5,6 +5,7 @@
   "engines": { "node": ">=24" },
   "workspaces": ["packages/*"],
   "scripts": {
+    "verify": "node scripts/verify.mjs",
     "mcp": "node --import tsx packages/local/src/stdio.ts",
     "build": "npm run build --workspace @cells/ui",
     "start": "node --import tsx packages/local/src/http.ts",
@@ -12,8 +13,9 @@
     "test": "node --import tsx node_modules/@cucumber/cucumber/bin/cucumber.js",
     "test:direct:file": "npm test -- --world-parameters '{\"storage\":\"file\"}'",
     "test:mcp": "npm test -- --world-parameters '{\"driver\":\"mcp\"}'",
-    "test:browser": "npm run build && npm run test:browser:scenarios && node --import tsx --test tests/browser.test.ts",
+    "test:browser": "npm run build && npm run test:browser:scenarios && npm run test:browser:unit",
     "test:browser:scenarios": "npm test -- --profile browser",
+    "test:browser:unit": "node --import tsx --test tests/browser.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
