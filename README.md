@@ -18,6 +18,8 @@ The [source-to-shared-data story map](docs/story-maps/from-source-to-shared-data
 
 ## Building Cells
 
+Iteration 001 covers the first private Table. Its [design](docs/iterations/001-first-private-table/design.md) and [implementation plan](docs/iterations/001-first-private-table/plan.md) live together.
+
 The [architecture decision records](docs/adrs/README.md) explain how the application, React front end and MCP server fit together and how we’ll test them. The [React component research](docs/react-components.md) proposes a way to reuse editors across Tables.
 
 ### Run the local private Table demo

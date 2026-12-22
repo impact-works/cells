@@ -13,8 +13,10 @@ Write implementation plans for an engineer who has not seen this codebase or thi
 
 **Context:** If working in an isolated worktree, it should have been created via the `using-git-worktrees` skill at execution time.
 
-**Save plans to:** `docs/superpowers/plans/YYYY-MM-DD-<feature-name>.md`
-- (User preferences for plan location override this default)
+**Where it goes.** Save `plan.md` beside `design.md` in the
+[numbered iteration folder](../brainstorming/iteration-design.md#files-for-a-numbered-iteration).
+Use the same iteration number and title, and link to `design.md` from the
+plan's **Spec** field. Follow any location the user requests.
 
 ## Plan by behaviour
 
@@ -35,7 +37,7 @@ before splitting the work into tasks. Include checks against prior event
 history when an existing stream or event changes.
 
 Order tasks by demonstrable outcomes. Keep the changes across layers needed
-for one example together. Split independent stories into separate plans
+for one example together. Split independent work into separate iterations
 when each can deliver value on its own. Keep deferred stories out of scope.
 For technical work without a domain change, use the relevant technical
 contract and omit the story and scenario fields.
@@ -74,7 +76,7 @@ independently testable deliverable.
 **Every plan MUST start with this header:**
 
 ```markdown
-# [Feature Name] Implementation Plan
+# Iteration NNN · [Title] implementation plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use subagent-driven-development or executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -84,8 +86,7 @@ independently testable deliverable.
 
 **Tech Stack:** [Key technologies/libraries]
 
-**Spec:** [path to the spec/design doc this plan implements — the plan
-argues from the spec, so the spec travels with it; executors read both]
+**Spec:** [Iteration design](design.md)
 
 **Iteration:** [Story and outcome, context, scenario source, deferred stories and owners of remaining questions]
 
@@ -225,7 +226,7 @@ delegation is unavailable, use inline execution with a separate self-review.
 
 **When no execution method has already been supplied:**
 
-**"Plan complete and saved to `docs/superpowers/plans/<filename>.md`. Please review the plan. Which execution approach would you prefer?**
+**"The iteration plan is ready for review. Which execution approach would you prefer?**
 
 - **Subagent-driven** - A fresh subagent implements each task and a fresh reviewer checks it before the next one starts, then a whole-branch review at the end. Most thorough; costs a fresh context per task and per review.
 - **Native** - I implement every task myself in this session, the way this harness runs work, then one fresh reviewer on the most capable model checks the whole branch. Cheapest and fastest; no independent review until the end. Runs well with a mid-tier session model, since the plan carries the design.
@@ -234,7 +235,7 @@ delegation is unavailable, use inline execution with a separate self-review.
 
 **When an execution method has already been supplied:**
 
-**"Plan complete and saved to `docs/superpowers/plans/<filename>.md`. Please review the plan. Does it capture what you want?"**
+**"The iteration plan is ready for review. Does it capture what you want?"**
 
 **If Subagent-driven chosen:**
 - **REQUIRED SUB-SKILL:** Use subagent-driven-development

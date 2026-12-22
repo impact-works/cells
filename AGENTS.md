@@ -14,6 +14,8 @@ Read the [vision](docs/VISION.md), [principles](docs/PRINCIPLES.md) and [decisio
 
 Start with [story mapping](.agents/skills/story-mapping/SKILL.md) to find or build the map for the relevant user journey. Use [brainstorming](.agents/skills/brainstorming/SKILL.md) to choose an iteration from that map, add any new candidate stories, and flesh out the selected stories before [BDD discovery](.agents/skills/bdd-discovery/SKILL.md). Use [domain modelling](.agents/skills/domain-modelling/SKILL.md) when the examples call for changes to commands, events or aggregates. The [iteration guide](.agents/skills/brainstorming/iteration-design.md) describes the handoffs.
 
+Keep each product or technical iteration's design and plan in its [numbered iteration folder](.agents/skills/brainstorming/iteration-design.md#files-for-a-numbered-iteration).
+
 ## Landing page
 
 Follow the [local instructions](landing-page/README.md). Edit source files in `landing-page/worker/`. Run `npm test` from `landing-page/` to check the site and regenerate its offline preview. Check the preview into Git with the source changes.

@@ -1,4 +1,4 @@
-# Reopen a private Table Implementation Plan
+# Iteration 001 · First private Table implementation plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use subagent-driven-development or executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -8,9 +8,9 @@
 
 **Tech Stack:** Node 24, npm workspaces, TypeScript, tsx, Emmett, SQLite, Cucumber.js, MCP TypeScript SDK, React, Vite and Playwright.
 
-**Spec:** [Approved first working example](../../iterations/first-private-table.md) and [ADRs](../../adrs/README.md).
+**Spec:** [Iteration design](design.md) and [ADRs](../../adrs/README.md).
 
-**Iteration:** The first four creation steps of [iteration one](../../story-maps/from-source-to-shared-data.md#proposed-first-iteration). Use all four [examples](../../iterations/first-private-table.md#behaviour) below in every driver. Matt owns later decisions on production storage and Space delivery.
+**Iteration:** The first four creation steps of [iteration 001](../../story-maps/from-source-to-shared-data.md#proposed-first-iteration). Use all four [examples](design.md#behaviour) below in every driver. Matt owns later decisions on production storage and Space delivery.
 
 ## Global Constraints
 
@@ -62,7 +62,7 @@ assert.equal(versionAfterDenial, versionBeforeDenial)
 - [ ] **Step 3.** Verify write, close, reopen and Account discovery with matching Emmett and SQLite packages (start with 0.42.5). Implement the storage port in store.ts and both adapters. Use an inline transactional index or derive Organization IDs from stored streams. Exercise the same observable contract on both.
 - [ ] **Step 4.** Implement `openCells` and the shared commands and queries in the two index files. Decide and evolve OrganizationCreated, DatabaseCreated, TableCreated and RecordAdded in organization.ts. Project from committed events in queries.ts. Validate ancestry, reject conflicting ID reuse, re-evaluate on version conflicts and read back the original ID after uncertain writes.
 - [ ] **Step 5.** Run `npm run unit`, `npm test`, `npm run test:direct:file` and `npm run typecheck`. Check distinct IDs with equal labels, repeat and conflicting commands, incorrect parent paths, denied direct access and writes, definite failure leaving history unchanged, commit with lost reply yielding one row and stale version preserving both valid changes. Verify all four scenarios in memory and via an isolated file with a new child process on return. Compare all IDs and values and verify replay has no external effects.
-- [ ] **Step 6.** Commit with `git add .gitignore package*.json tsconfig.json cucumber.mjs packages/application packages/local tests docs/iterations/first-private-table.md && git commit -m "Keep a private Table across restarts with Emmett"`.
+- [ ] **Step 6.** Commit with `git add .gitignore package*.json tsconfig.json cucumber.mjs packages/application packages/local tests docs/iterations/001-first-private-table/design.md && git commit -m "Keep a private Table across restarts with Emmett"`.
 
 ### Task 2: Create and reopen the same roster from an MCP client
 

@@ -4,6 +4,21 @@ Use this during brainstorming for product behaviour and when a plan comes
 directly from a spec. Reuse decisions, maps and scenarios people already
 agreed. Keep small changes small. Skip this for purely mechanical work.
 
+## Files for a numbered iteration
+
+Keep a Cells iteration's design and implementation plan together in
+`docs/iterations/NNN-short-title/`. Start at `001` and use the next number
+after the highest assigned one for each new iteration. Use at least three
+digits and keep the number and folder path stable as the work evolves.
+
+- `design.md` records the scope, agreed behaviour or technical contract,
+  and design decisions. Use the iteration number in the title.
+- `plan.md` links to `design.md` and describes the tasks and verification
+  for delivering it. Use the same number and title.
+
+Use the same layout for technical iterations. When work continues an
+existing iteration, reuse its folder and update the relevant document.
+
 ## Start from the story map
 
 Before brainstorming, look for a map that covers the user journey. Reuse it
@@ -25,7 +40,7 @@ what the slice can deliver. Keep unselected stories on the map.
 For each selected story, describe who needs it, the situation that starts
 it, what they do, the outcome they can observe, and where the story stops.
 Record known examples, assumptions and open questions. Reuse a linked
-story file or an existing proposal in `docs/iterations/` and carry forward
+story file or the existing iteration design and carry forward
 its first working example, demonstration criteria and stopping point.
 Preserve its status until it is agreed. Use the capture instructions in
 [story-mapping](../story-mapping/SKILL.md) when the user asks for story files.

@@ -297,10 +297,9 @@ For a small change, the short design covers the same points in a line
 or two each and goes straight to your human partner, without the
 builder check.
 
-**Where it goes.** Use the existing iteration document when it is the
-design. For a new Cells iteration use `docs/iterations/<topic>.md`. Include a
-first working example, what to demonstrate and where to stop. For other
-designs use `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`.
+**Where it goes.** Use `design.md` in the [numbered iteration folder](iteration-design.md#files-for-a-numbered-iteration).
+Reuse the folder for an existing iteration. Include a first working
+example, what to demonstrate and where to stop.
 Follow the user's location and commit preferences. When committing, scope
 the commit to the design file.
 

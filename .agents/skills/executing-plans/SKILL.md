@@ -110,7 +110,8 @@ partner's explicit consent.
 **Branch before your first edit.** Run `git branch --show-current`. If it
 prints `main` or `master`, create a branch for this plan before touching
 any file (a worktree via using-git-worktrees, or at least
-`git switch -c <plan-file-basename>`), and make every commit there. This
+`git switch -c <branch-name>`), and make every commit there. Use the
+numbered iteration folder's name for a new Cells iteration branch. This
 is not a stop: it needs no permission, so do it and keep going. Commit on
 main only when your human partner has said in so many words to work on
 main. "Execute the plan", "implement it" and "go ahead" are requests to do
@@ -131,7 +132,7 @@ and the new one resumes from the same ledger.
   `bash ../subagent-driven-development/scripts/sdd-workspace PLAN_FILE` by
   its absolute path, from the working tree you're executing in — it
   prints the plan's git-ignored directory
-  (`<repo-root>/.superpowers/sdd/<plan-basename>/`), home to every
+  under `<repo-root>/.superpowers/sdd/`, home to every
   artifact for THIS plan: ledger, briefs, review packages. Another plan's
   directory is never yours to read or write.
 - Check for this plan's ledger at `<workspace>/progress.md`. If its first
