@@ -49,9 +49,10 @@ export function openAtprotoEventStore({
     throw new TypeError("Expected an HTTPS PDS origin or a local loopback HTTP origin");
   }
   if (!space || !repo.startsWith("did:") || !collection) throw new TypeError("Incomplete Space connection");
+  const baseUrl = origin.origin;
 
   async function request(method: string, params: URLSearchParams, body?: string) {
-    const url = new URL(`/xrpc/${method}`, origin);
+    const url = new URL(`/xrpc/${method}`, baseUrl);
     url.search = params.toString();
     const response = await authenticatedFetch(url, {
       redirect: "error",

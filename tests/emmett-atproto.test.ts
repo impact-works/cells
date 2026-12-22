@@ -111,7 +111,8 @@ test("rejects ahead and stale versions and a concurrent loser without assigning 
   ]);
   assert.equal(pair.filter(({ status }) => status === "fulfilled").length, 1);
   const rejected = pair.find(({ status }) => status === "rejected");
-  assert.ok(rejected && conflict(2n, 0n)(rejected.reason));
+  assert.ok(rejected?.status === "rejected");
+  assert.ok(conflict(2n, 0n)(rejected.reason));
   await assert.rejects(store.appendToStream(stream, [event(7)], { expectedStreamVersion: 1n }), conflict(2n, 1n));
   await assert.rejects(store.appendToStream(stream, [event(7)], { expectedStreamVersion: 3n }), conflict(2n, 3n));
   assert.equal(records.size, 2);
