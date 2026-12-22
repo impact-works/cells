@@ -259,6 +259,7 @@ test("MCP creation tools reject blank Names", async (t) => {
 function runStdio(file: string, input = "") {
   const script = fileURLToPath(new URL("../packages/local/src/stdio.ts", import.meta.url));
   const result = spawnSync(process.execPath, ["--import", "tsx", script, file, "colleen"], {
+    env: { ...process.env, CELLS_STORAGE: "sqlite" },
     input, encoding: "utf8", timeout: 5_000,
   });
   assert.ifError(result.error);

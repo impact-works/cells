@@ -2,42 +2,42 @@
 
 ## Disposable reference PDS
 
-Run inside an admitted managed scratch job. Use a Node 24 host with Corepack and the build prerequisites of the [reference atproto checkout](https://github.com/bluesky-social/atproto/tree/3cacbcf2f13de246d727586d9dd5f89976b14e0c). From the Cells worktree, start the wrapper with the checkout path and exact revision.
+The verified setup uses Node.js 24, npm, Python 3, and the published `@atproto/dev-env@0.10.2` and `@atproto/pds@0.7.2` packages. From the Cells worktree, run the following in managed scratch.
 
 ```sh
-sudo /usr/local/sbin/pa-scratch run --keep -- bash -s -- "$PWD" "$(git rev-parse HEAD)" <<'SH'
+sudo /usr/local/sbin/pa-scratch run -- bash -s -- "$PWD" "$(git rev-parse HEAD)" <<'SH'
 set -euo pipefail
-source_checkout=$1
-source_revision=$2
-mkdir cells
-git -C "$source_checkout" archive "$source_revision" | tar -x -C cells
-git clone --no-checkout https://github.com/bluesky-social/atproto.git atproto
-git -C atproto checkout --detach 3cacbcf2f13de246d727586d9dd5f89976b14e0c
-(
-  cd atproto
-  # Bind both upstream development fixture services to loopback.
-  python3 - <<'PY'
+mkdir cells upstream
+git -C "$1" archive "$2" | tar -x -C cells
+printf 'Cells archive %s, %s\n' "$2" "$(node --version)"
+cd upstream
+printf '{"private":true}\n' > package.json
+npm install --no-audit --no-fund --save-exact @atproto/dev-env@0.10.2 @atproto/pds@0.7.2
+npm ls @atproto/dev-env @atproto/pds
+ln -s node_modules/@atproto packages
+
+# Bind both disposable fixture listeners to loopback.
+python3 - <<'PYTHON'
 from pathlib import Path
 
 for file, old, new in [
-    ("packages/dev-env/src/reserve-port.ts", "server.listen(port)", "server.listen(port, '127.0.0.1')"),
-    ("packages/dev-env/src/plc.ts", "app.listen(cfg.port ?? 0)", "app.listen(cfg.port ?? 0, '127.0.0.1')"),
+    ("packages/dev-env/dist/reserve-port.js", "server.listen(port)", "server.listen(port, '127.0.0.1')"),
+    ("packages/dev-env/dist/plc.js", "app.listen(cfg.port ?? 0)", "app.listen(cfg.port ?? 0, '127.0.0.1')"),
 ]:
     path = Path(file)
     text = path.read_text()
     assert text.count(old) == 1, file
     path.write_text(text.replace(old, new))
-PY
-  corepack pnpm install --frozen-lockfile
-  corepack pnpm run build
-)
-cd cells
-npm ci
-node scripts/atproto-local.mjs ../atproto 2>&1 | tee ../atproto-checks.log
+PYTHON
+
+cd ../cells
+npm ci --no-audit --no-fund
+timeout 200 node scripts/atproto-local.mjs ../upstream 2>&1 |
+  sed -E '/[Aa]uthorization|[Tt]oken|[Jj]wt|[Pp]assword|Bearer |eyJ[A-Za-z0-9_-]+[.]/d'
 SH
 ```
 
-The launcher starts the upstream `TestNetworkNoAppView` fixture with one reference PDS and its local DID directory. It creates two fictional PDS Accounts through XRPC and provisions one Space with `com.atproto.personalspace.policy`. It gives the test subprocess the full Access session of the repository owner and a second Account session for the denial check. The launcher keeps these credentials in process memory and passes them in the child environment. The bootstrap and tests do not print the credentials. The job ends with the server closed. Protect retained scratch evidence as it also contains disposable server state. Preserve the sanitized `atproto-checks.log` and dispose of the job through the managed scratch workflow after recording the result.
+The launcher starts one disposable PDS and its local DID directory. It creates two fictional Accounts and one personal Space, then passes the owner and unrelated Account access tokens in the test subprocess environment. Tokens stay in memory and the disposable scratch job removes the server state. Retain only the sanitized command output for evidence.
 
 The run expects three live Node tests, the shared store contract for memory, SQLite and AT Protocol, and four application scenarios. Each scenario uses a separate collection in the same Space. The demo checks a clean reader process that receives only the connection settings and the fixture identity. It discovers Wildflower → Wildflower Ski Days → Kids and verifies Sam, Jo and Alex, the original IDs, and the six ordered events from the PDS. The writer's observed state stays in the test parent for comparison.
 

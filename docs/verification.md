@@ -40,21 +40,17 @@ On hosts with a managed scratch workflow, follow the host instructions for dispo
 
 ## Iteration 002 · Emmett AT Protocol adapter
 
-The implementation under review is `8fa6666`. See the [design](iterations/002-emmett-atproto/design.md) and [disposable PDS runbook](iterations/002-emmett-atproto/reproduce.md).
+On 22 December 2026, both managed scratch jobs passed using clean archives of Cells commit `f2395eb477a87e2529a5581c30a05ca533bcc2cc` and Node.js v24.21.0. See the [design](iterations/002-emmett-atproto/design.md) and [disposable PDS runbook](iterations/002-emmett-atproto/reproduce.md).
 
-| Check | Result |
+| Check | Observed result |
 | --- | --- |
-| Emmett 1.0.0-rc.2 contract | Read pinned declarations, in-memory implementation and both Cells adapters. Confirmed the required subset uses full replay, exact bigint versions, and Emmett's expected-version error. |
-| AT Protocol contract and reference source | Reviewed the pinned [applyWrites lexicon](https://github.com/bluesky-social/atproto/blob/3cacbcf2f13de246d727586d9dd5f89976b14e0c/lexicons/com/atproto/space/applyWrites.json), [write handler](https://github.com/bluesky-social/atproto/blob/3cacbcf2f13de246d727586d9dd5f89976b14e0c/packages/pds/src/api/com/atproto/space/applyWrites.ts), [transactor](https://github.com/bluesky-social/atproto/blob/3cacbcf2f13de246d727586d9dd5f89976b14e0c/packages/pds/src/actor-store/space/transactor.ts), and [list handler](https://github.com/bluesky-social/atproto/blob/3cacbcf2f13de246d727586d9dd5f89976b14e0c/packages/pds/src/api/com/atproto/space/listRecords.ts). The source runs the batch in an actor-store transaction and throws `RecordAlreadyExists` on a duplicate create. The listing code reads a descending cursor range for the requested collection. This is source evidence. |
-| Adapter red run | Managed scratch refused the test command before it started. The contract tests were written before adapter implementation. A failing test result and a subsequent passing result remain unobserved. |
-| Live PDS, shared stores, four AT Protocol scenarios, and fresh-process replay | Managed scratch refused the bootstrap job before it started. No live server was provisioned and no XRPC was sent to a PDS. Atomic rollback, concurrent writers, private reads, lost replies, and the cold replay are unverified. |
-| Regression, typecheck and lockfile installation | Managed scratch refused before dependency installation. These checks remain unverified. |
-| Source review | Author review, with no delegated reviewer. `git diff --check fc0ee23 HEAD` passed. The existing Gherkin and application package had no diff. |
+| Live private Space | Three tests passed on published `@atproto/pds@0.7.2` and `@atproto/dev-env@0.10.2`, with one loopback PDS, one personal Space and one event repository. Verified duplicate-create rollback, denied anonymous and unrelated Account reads, absence from public reads and repo export, concurrent batches, stale and ahead-of-head rejection, and ordering over 53 events across pages. |
+| Wildflower replay | The committed-reply-loss case recovered without duplication. A process started in an empty directory rediscovered the same Organization, Database, Table, Field and three row IDs from the PDS and replayed all six events in order. |
+| Shared store and application checks | Four store tests and all four AT Protocol Cucumber scenarios passed. |
+| Full Cells regression suite | `npm run verify` exited 0. It passed clean install, runner checks, typecheck, 40 unit tests, four scenarios each on memory, SQLite, MCP and Chromium, the UI build, 20 browser tests on Chromium 156.0.8078.4, landing-page checks and audit. |
 
-The preflight, red run request, live run request, and regression run request each ended with exit 125 and the same host message:
+The published packages match the versions at the upstream revision cited in the design. The live run used the published distributions. Byte equivalence to that source revision remains unverified.
 
-```text
-pa-scratch refused: block use at or above 85%: /
-```
+The adapter contract tests were written before implementation. Managed scratch refused the initial pre-implementation test command with exit 125 at the root filesystem capacity threshold. The initial failing result was never observed. The later passing results above are from `f2395eb`.
 
-The filesystem report showed 87% use on `/`. Resume with the [runbook](iterations/002-emmett-atproto/reproduce.md) once the managed wrapper admits a job. Record the exact PDS revision and test outputs before treating the storage experiment as proven.
+The SQLite test hosts initially inherited `CELLS_STORAGE=atproto` and both targeted tests failed without Space connection details. With the SQLite backend set explicitly in those child processes, a fresh managed scratch install and UI build passed. Under the same ambient setting, `browser to MCP restart` and `MCP stdio reports startup failures by SQLite code without disclosing private values` both passed.

@@ -25,6 +25,7 @@ async function within<T>(work: Promise<T>, milliseconds: number, action: string)
 
 async function startHost(file: string, account: TestAccount, port = "0") {
   const child = spawn(process.execPath, ["--import", "tsx", launcher, file, account, port], {
+    env: { ...process.env, CELLS_STORAGE: "sqlite" },
     stdio: ["ignore", "pipe", "inherit"],
   });
   const exited = once(child, "exit");
