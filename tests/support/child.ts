@@ -1,5 +1,6 @@
 import { on } from "node:events";
 import { commandSchema, querySchema, Unavailable, type Command, type Query, type ReadModel } from "@cells/application";
+import { atprotoConfigFromEnv } from "../../packages/local/src/atproto.js";
 import { openCells } from "@cells/local";
 
 export type Request = { execute: Command } | { query: Query };
@@ -7,11 +8,15 @@ export type Reply =
   | { result: { id: string } | ReadModel }
   | { error: "unavailable" | "request failed" };
 
-const [file, accountId] = process.argv.slice(2);
-if (!process.send || !file || !accountId) throw new Error("Expected a file, Account and IPC channel");
+const [storage, accountId, file] = process.argv.slice(2);
+if (!process.send || !accountId || (storage !== "atproto" && !(storage === "file" && file))) {
+  throw new Error("Expected storage, Account and IPC channel");
+}
 
 const requests = on(process, "message", { close: ["disconnect"] });
-const cells = await openCells({ file, accountId });
+const cells = await (storage === "atproto"
+  ? openCells({ atproto: atprotoConfigFromEnv(), accountId })
+  : openCells({ file, accountId }));
 try {
   for await (const [request] of requests) {
     let reply: Reply;

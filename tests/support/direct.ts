@@ -9,13 +9,15 @@ import { fileURLToPath } from "node:url";
 import { createCells, Unavailable, type Command, type Query, type ReadModel } from "@cells/application";
 import { openCells } from "@cells/local";
 import { openMemoryStore } from "../../packages/local/src/memory.js";
+import { atprotoTestConfig } from "./atproto.js";
 import type { Reply, Request } from "./child.js";
 import type { PrivateTableDriver, TestAccount } from "./world.js";
 
 type Host = Awaited<ReturnType<typeof openCells>>;
 
-function startChild(file: string, accountId: string): Host {
-  const child = fork(fileURLToPath(new URL("./child.ts", import.meta.url)), [file, accountId], {
+function startChild(storage: "file" | "atproto", accountId: string, file: string | undefined, collection: string | undefined): Host {
+  const child = fork(fileURLToPath(new URL("./child.ts", import.meta.url)), [storage, accountId, file ?? ""], {
+    env: collection ? { ...process.env, CELLS_ATPROTO_COLLECTION: collection } : process.env,
     execArgv: ["--import", "tsx"],
   });
   const replies = on(child, "message", { close: ["exit", "disconnect"] });
@@ -48,14 +50,16 @@ function startChild(file: string, accountId: string): Host {
   };
 }
 
-export async function directDriver(storage?: "file"): Promise<PrivateTableDriver> {
+export async function directDriver(storage?: "file" | "atproto"): Promise<PrivateTableDriver> {
   const directory = storage === "file" ? await mkdtemp(join(tmpdir(), "cells-direct-")) : undefined;
   const file = directory && join(directory, "cells.sqlite");
   let accountId: TestAccount = "colleen";
-  const memory = file === undefined ? openMemoryStore() : undefined;
-  const open = async (): Promise<Host> => memory
-    ? { ...createCells({ accountId, store: memory, newId: randomUUID }), async close() {} }
-    : openCells({ accountId, file });
+  const memory = storage === undefined ? openMemoryStore() : undefined;
+  const atproto = storage === "atproto" ? atprotoTestConfig() : undefined;
+  const open = async (): Promise<Host> => {
+    if (memory) return { ...createCells({ accountId, store: memory, newId: randomUUID }), async close() {} };
+    return atproto ? openCells({ accountId, atproto }) : openCells({ accountId, file });
+  };
   let host: Host;
   try {
     host = await open();
@@ -105,7 +109,7 @@ export async function directDriver(storage?: "file"): Promise<PrivateTableDriver
     },
     async restart() {
       await host.close();
-      host = file ? startChild(file, accountId) : await open();
+      host = storage ? startChild(storage, accountId, file, atproto?.collection) : await open();
     },
     async close() {
       try {

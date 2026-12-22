@@ -18,7 +18,7 @@ export interface PrivateTableDriver {
   close(): Promise<void>;
 }
 
-export class PrivateTableWorld extends World<{ driver?: "mcp" | "browser"; storage?: "file" }> {
+export class PrivateTableWorld extends World<{ driver?: "mcp" | "browser"; storage?: "file" | "atproto" }> {
   driver!: PrivateTableDriver;
   organizationId!: string;
   databaseId!: string;

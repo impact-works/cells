@@ -6,7 +6,9 @@ import { reportFailure } from "./diagnostics.js";
 const [file = "cells.sqlite", accountId = "colleen"] = process.argv.slice(2);
 
 try {
-  const cells = await openCells({ file, accountId });
+  const cells = await (process.env.CELLS_STORAGE === "atproto"
+    ? openCells({ atproto: (await import("./atproto.js")).atprotoConfigFromEnv(), accountId })
+    : openCells({ file, accountId }));
   try {
     const server = createMcpServer(cells);
     const closed = new Promise<void>((resolve) => {

@@ -5,3 +5,4 @@ const shared = {
 
 export default shared;
 export const browser = { ...shared, worldParameters: { driver: "browser" } };
+export const atproto = { ...shared, worldParameters: { storage: "atproto" } };
