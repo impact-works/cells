@@ -10,17 +10,11 @@ import { promisify } from "node:util";
 import { ExpectedVersionConflictError } from "@event-driven-io/emmett";
 import { openCells } from "@cells/local";
 import { openAtprotoEventStore } from "emmett-atproto";
-import { atprotoConfigFromEnv } from "../packages/local/src/atproto.js";
+import { atprotoTestConfig } from "./support/atproto.js";
 import { observeWildflower } from "./support/atproto-demo.js";
 
-function configuration() {
-  const config = atprotoConfigFromEnv();
-  assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(new URL(config.pds).hostname), "Live tests require a disposable loopback PDS");
-  return { ...config, collection: `com.example.run${randomUUID().replaceAll("-", "")}.event` };
-}
-
 test("real Space XRPC commits a batch atomically and keeps records out of anonymous, unrelated and public reads", async () => {
-  const { pds, repo, space, collection, authenticatedFetch } = configuration();
+  const { pds, repo, space, collection, authenticatedFetch } = atprotoTestConfig();
   const unrelated = process.env.CELLS_ATPROTO_UNRELATED_TOKEN;
   assert.ok(unrelated, "Expected a separate local PDS Account token");
   const target = { space, repo, collection };
@@ -71,7 +65,7 @@ test("real Space XRPC commits a batch atomically and keeps records out of anonym
 });
 
 test("real adapter rejects holes, arbitrates concurrent batches and reads multiple pages in numeric order", async () => {
-  const config = configuration();
+  const config = atprotoTestConfig();
   const store = openAtprotoEventStore(config);
   const stream = "fictional-feed";
   const event = (number: number) => ({ type: "EntryAdded", data: { number } });
@@ -131,7 +125,7 @@ test("real adapter rejects holes, arbitrates concurrent batches and reads multip
 });
 
 test("Colleen recovers a lost reply and a clean process rediscovers all Wildflower IDs and rows", async (t) => {
-  const config = configuration();
+  const config = atprotoTestConfig();
   const folder = await mkdtemp(join(tmpdir(), "cells-pds-reader-"));
   t.after(() => rm(folder, { recursive: true, force: true }));
   let discardNextReply = false;

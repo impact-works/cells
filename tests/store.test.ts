@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { VersionConflict } from "@cells/application";
-import { atprotoConfigFromEnv, openAtprotoOrganizationStore } from "../packages/local/src/atproto.js";
+import { openAtprotoOrganizationStore } from "../packages/local/src/atproto.js";
 import { openMemoryStore } from "../packages/local/src/memory.js";
 import { openSQLiteStore } from "../packages/local/src/sqlite.js";
+import { atprotoTestConfig } from "./support/atproto.js";
 
 const wildflowerId = "8e45e017-6811-4e93-90c6-29dc44b0424b";
 const created = {
@@ -50,10 +50,7 @@ for (const storage of backends) {
     if (directory) t.after(() => rm(directory, { recursive: true, force: true }));
     const sqlite = directory ? await openSQLiteStore(join(directory, "cells.sqlite")) : undefined;
     const store = storage === "AT Protocol"
-      ? openAtprotoOrganizationStore({
-        ...atprotoConfigFromEnv(),
-        collection: `com.example.run${randomUUID().replaceAll("-", "")}.event`,
-      })
+      ? openAtprotoOrganizationStore(atprotoTestConfig())
       : sqlite ?? openMemoryStore();
     try {
       assert.deepEqual(await store.organizationIds(), []);

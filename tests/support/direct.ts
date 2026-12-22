@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCells, Unavailable, type Command, type Query, type ReadModel } from "@cells/application";
 import { openCells } from "@cells/local";
-import { atprotoConfigFromEnv } from "../../packages/local/src/atproto.js";
 import { openMemoryStore } from "../../packages/local/src/memory.js";
+import { atprotoTestConfig } from "./atproto.js";
 import type { Reply, Request } from "./child.js";
 import type { PrivateTableDriver, TestAccount } from "./world.js";
 
@@ -55,9 +55,7 @@ export async function directDriver(storage?: "file" | "atproto"): Promise<Privat
   const file = directory && join(directory, "cells.sqlite");
   let accountId: TestAccount = "colleen";
   const memory = storage === undefined ? openMemoryStore() : undefined;
-  const atproto = storage === "atproto" ? {
-    ...atprotoConfigFromEnv(), collection: `com.example.run${randomUUID().replaceAll("-", "")}.event`,
-  } : undefined;
+  const atproto = storage === "atproto" ? atprotoTestConfig() : undefined;
   const open = async (): Promise<Host> => {
     if (memory) return { ...createCells({ accountId, store: memory, newId: randomUUID }), async close() {} };
     return atproto ? openCells({ accountId, atproto }) : openCells({ accountId, file });
