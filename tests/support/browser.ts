@@ -288,5 +288,9 @@ export async function screenshot(page: Page, name: string) {
   const directory = process.env.CELLS_SCREENSHOTS;
   if (!directory) return;
   await mkdir(directory, { recursive: true });
-  await page.screenshot({ path: join(directory, name + ".png") });
+  await page.screenshot({
+    path: join(directory, name + ".png"),
+    animations: "disabled",
+    scale: "css",
+  });
 }

@@ -61,6 +61,7 @@ test("draft saves once and retains its identity on retry", async (t) => {
 
   await add.click();
   await draft.fill("Sam");
+  await screenshot(page, "desktop-editing-draft");
   await draft.press("Enter");
   try {
     await page.getByText("Saving…", { exact: true }).waitFor();
@@ -108,6 +109,7 @@ test("private link unavailable", async (t) => {
   const page = app.page;
   await page.getByText("Table unavailable").waitFor();
   assert.equal(await page.getByText("Table unavailable").count(), 1);
+  await screenshot(page, "desktop-table-unavailable");
   const denied = await page.locator("main").innerText();
   for (const privateName of ["Wildflower", "Wildflower Ski Days", "Kids", "Sam"]) {
     assert.equal(await page.getByText(privateName, { exact: true }).count(), 0);
@@ -146,7 +148,6 @@ test("creation dialogs retry the original name and ID once", async (t) => {
   const { page } = app;
   await app.go("/");
   await page.getByText("No Organizations yet").waitFor();
-  await screenshot(page, "desktop-initial-empty-home");
 
   const attempts: Command[] = [];
   const failed = new Set<string>();
@@ -267,14 +268,14 @@ test("the empty home shows a full-size Organization icon", async (t) => {
   assert.ok(icon && icon.width >= 24 && icon.height >= 24, JSON.stringify(icon));
 });
 
-test("the browser renders both locally served DM Sans weights", async (t) => {
+test("the empty home renders both locally served DM Sans weights", async (t) => {
   const app = await session(t);
   const { page } = app;
-  const fontResponses: { origin: string; status: number; type: string | undefined }[] = [];
+  const fontResponses: { sameOrigin: boolean; status: number; type: string | undefined }[] = [];
   page.on("response", (response) => {
     if (response.request().resourceType() === "font") {
       fontResponses.push({
-        origin: new URL(response.url()).origin,
+        sameOrigin: new URL(response.url()).origin === app.origin,
         status: response.status(),
         type: response.headers()["content-type"],
       });
@@ -288,14 +289,23 @@ test("the browser renders both locally served DM Sans weights", async (t) => {
   await cdp.send("DOM.enable");
   await cdp.send("CSS.enable");
   const { root } = await cdp.send("DOM.getDocument");
-  for (const [selector, weight] of [[".home-empty p", "Regular"], [".home-empty h1", "Bold"]] as const) {
+  const renderedFonts = [];
+  for (const [selector, sample] of [[".home-empty p", "description"], [".home-empty h1", "heading"]] as const) {
     const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector });
     const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
-    assert.ok(fonts.some((font) => font.isCustomFont && font.glyphCount > 0
-      && font.postScriptName === `DMSans-${weight}`), JSON.stringify(fonts));
+    const usedFonts = fonts.filter(({ glyphCount }) => glyphCount > 0);
+    t.diagnostic(`Empty home ${sample} rendered fonts: ${JSON.stringify(usedFonts)}`);
+    renderedFonts.push(usedFonts.map(({ postScriptName, isCustomFont }) => ({ postScriptName, isCustomFont })));
   }
+  t.diagnostic(`Empty home font responses: ${JSON.stringify(fontResponses)}`);
+  await screenshot(page, "desktop-initial-empty-home");
+
+  assert.deepEqual(renderedFonts, [
+    [{ postScriptName: "DMSans-Regular", isCustomFont: true }],
+    [{ postScriptName: "DMSans-Bold", isCustomFont: true }],
+  ]);
   assert.deepEqual(fontResponses, Array.from({ length: 2 }, () => ({
-    origin: app.origin,
+    sameOrigin: true,
     status: 200,
     type: "font/woff",
   })));
@@ -332,15 +342,16 @@ test("a narrow Table strip scrolls and reveals each newly selected Table", async
   }
 
   for (const name of ["Seasons", "Instructors", "Lift passes"]) await addTable(name);
+  await screenshot(page, "narrow-multi-table");
   assert.equal(await strip.getByRole("link").count(), 4);
   const overflow = await links.evaluate((element) => element.scrollWidth - element.clientWidth);
   assert.ok(overflow > 0, `Expected the Table links to overflow horizontally, got ${overflow}px`);
   assert.ok(await links.evaluate((element) => element.scrollLeft > 0));
   await checkActiveTab();
-  await screenshot(page, "narrow-multi-table");
 
   const longName = "Equipment fittings and rental reservations for the winter season";
   await addTable(longName);
+  await screenshot(page, "narrow-long-table-label");
   await checkActiveTab();
   const label = activeTab.getByText(longName, { exact: true });
   assert.ok(await label.evaluate((element) => element.scrollWidth > element.clientWidth
