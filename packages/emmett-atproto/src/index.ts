@@ -107,8 +107,6 @@ export function openAtprotoEventStore({
     async appendToStream(name, events, { expectedStreamVersion: expected }) {
       if (typeof expected !== "bigint" || expected < 0n) throw new TypeError("Expected a non-negative bigint stream version");
       if (events.length === 0 || events.length > 200) throw new RangeError("Expected 1 to 200 events");
-      const { currentStreamVersion: current } = await readStream(name);
-      if (current !== expected) throw new ExpectedVersionConflictError(current, expected);
       const writes = events.map((event, i) => {
         const position = expected + BigInt(i + 1);
         return {
@@ -119,6 +117,8 @@ export function openAtprotoEventStore({
       });
       const body = JSON.stringify({ space, repo, validate: false, writes });
       if (Buffer.byteLength(body) > 1_000_000) throw new RangeError("AT Protocol Space batch exceeds 1,000,000 bytes");
+      const { currentStreamVersion: current } = await readStream(name);
+      if (current !== expected) throw new ExpectedVersionConflictError(current, expected);
       try {
         await request(applyWrites, new URLSearchParams(), body);
       } catch (error) {
@@ -128,7 +128,7 @@ export function openAtprotoEventStore({
         }
         throw error;
       }
-      return { nextExpectedStreamVersion: expected + BigInt(events.length), createdNewStream: expected === 0n };
+      return { nextExpectedStreamVersion: expected + BigInt(writes.length), createdNewStream: expected === 0n };
     },
     async listStreams() {
       const groups = await scan();

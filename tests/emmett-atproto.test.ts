@@ -118,6 +118,21 @@ test("rejects ahead and stale versions and a concurrent loser without assigning 
   assert.equal(records.size, 2);
 });
 
+test("snapshots a mutable batch before reading the head", async () => {
+  const { store } = fixture();
+  const entry = event(1);
+  const batch = [entry];
+  const pending = store.appendToStream(stream, batch, { expectedStreamVersion: 0n });
+  entry.data.number = 2;
+  batch.length = 0;
+
+  const { nextExpectedStreamVersion } = await pending;
+  const { events } = await store.readStream<Example>(stream);
+  assert.deepEqual({ nextExpectedStreamVersion, values: events.map(({ data }) => data.number) }, {
+    nextExpectedStreamVersion: 1n, values: [1],
+  });
+});
+
 test("surfaces uncertainty and an exact-version retry cannot duplicate a committed append", async () => {
   const { store, dropReply, records } = fixture();
   dropReply();
