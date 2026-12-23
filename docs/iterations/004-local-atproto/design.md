@@ -9,10 +9,9 @@ Setup automatically authorises Cells to act for the fictional NCLT. **Only Matt'
 These are proposed commands. Start from a clean checkout with Node 24, npm and Docker Compose available.
 
 1. Run `npm ci`, then `npm run demo`. The command starts the services, prepares the example, builds the UI and starts Cells. Follow the printed loopback link directly to **NCLT → 606 Arts Space → Rooms**. The private grid contains Metal studio, Wood studio and Gallery. There is no setup screen.
-2. Review the publication summary and cancel. An anonymous reader still finds neither the Rooms Lexicon nor any Rooms. Confirm **Publish** on a second preview and wait for **Public · Published**.
-3. Stop Cells with Ctrl+C. Run `npm run --silent demo:yaml`. The [independent reader](../../../scripts/rooms-yaml.mjs) prints YAML containing only three stable IDs and Names. It needs only the public origin, NCLT DID and collection. It works without access to the private configuration.
-4. Run `npm run demo` again. Reopen the same public View with the same records and no new approval. Add **Pottery studio**. Once Published, read the YAML again. It lists four Rooms exactly once and preserves the first three IDs.
-5. Stop Cells and run `npm run demo:reset` to remove just this disposable network, its data and its credentials. The next start opens a fresh private example.
+2. Review the publication summary, confirm **Publish** and wait for **Public · Published**.
+3. Leave Cells open. In a second terminal, run `npm run --silent demo:yaml`. The [independent reader](../../../scripts/rooms-yaml.mjs) reads directly from Group Host using only the public origin, NCLT DID and collection. The YAML lists each Room's stable ID and Name.
+4. Add **Pottery studio** in the open grid. Once Published, rerun the YAML command. It lists all four Rooms exactly once and preserves the first three IDs.
 
 ## Approaches
 
@@ -50,13 +49,13 @@ I propose these defaults for startup and recovery.
 - Run setup alongside the services. Keep the personal PDS and PLC internal. [Publish only the Group Host port to 127.0.0.1](https://docs.docker.com/engine/network/port-publishing/). Keep Cells on laptop loopback, default port 4173. Prove that the Group Host origin used during authorisation also works for requests signed on the laptop. Sharing a network namespace inside Compose is one option for consistent loopback addresses.
 - Wait for readiness with a deadline. Report the failing service or occupied port and a recovery step. Never fall back to live identities or a remote service. Use fictional data only.
 - Keep the rotating refresh token and proof key in an owner-only file outside the checkout and served assets. Preserve atomic replacement and one Cells process per grant. Keep credentials out of arguments, logs and YAML. Give the reader separate public connection details.
-- Ctrl+C stops Cells alone. With the network running, reuse the same NCLT, Space, grant and [seeded IDs](../../../scripts/nclt-demo.ts). A restart must preserve additions, pending work and publication history without duplicating events. If an existing demo has missing or inconsistent state, explain how to reset and what will be lost. Never silently recreate a published example. Recovery after losing the disposable network is outside this iteration.
+- For optional cleanup, `npm run demo:reset` removes only this disposable network, its data and its credentials. If an existing demo has missing or inconsistent state, explain how to reset and what will be lost. Never silently recreate a published example.
 
 ## Evidence and stopping point
 
 Check the connection between Docker and native Cells early. Start the pinned images, authenticate Matt through the local PDS, obtain NCLT's grant from Group Host, then read and append through the native Cells process. Check image architecture, any required emulation, port bindings, proof URLs and the ability to rotate the credential file. Demonstrate the example on an Apple Silicon Mac and Linux. Record what actually ran on each platform.
 
-Reuse the [Rooms scenarios](../../../tests/features/publish-rooms.feature) and [live Group Host tests](../../../tests/group-host-live.test.ts). Give live tests a disposable instance isolated from the interactive demo. Add focused coverage for the new setup and restart boundary where existing checks fall short. Explore a second launch with the port occupied and verify the first demo remains intact. Save evidence using the [verification guide](../../verification.md).
+Reuse the [Rooms scenarios](../../../tests/features/publish-rooms.feature) and [live Group Host tests](../../../tests/group-host-live.test.ts). The existing tests cover cancellation, reading YAML while Cells is stopped and catching up after a restart. Keep those checks in automation. Give live tests a disposable instance isolated from the interactive demo. Add focused coverage only for gaps in the new setup. Explore a second launch with the port occupied and verify the first demo remains intact. Save evidence using the [verification guide](../../verification.md).
 
 Once the replacement passes, retire the 003 custom identity server, binary extraction, C bind override and demo dependency on a managed scratch job. Keep host-specific resource controls outside the portable demo. Preserve the SQLite workflow, the standalone 002 experiment and the ordinary test suite without Docker.
 
