@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { execFile, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createInterface } from "node:readline";
+import { test } from "node:test";
+import { promisify } from "node:util";
+import { chromium } from "playwright";
+
+test("Matt publishes three Rooms and adds a fourth without leaving the demo", { timeout: 840_000 }, async (t) => {
+  const env = { ...process.env, CELLS_DEMO_TEST_ID: randomUUID() };
+  const args = ["--import", "tsx", "scripts/demo.ts"];
+  const invoke = (...more: string[]) => promisify(execFile)(process.execPath, [...args, ...more], { env, timeout: 70_000 });
+  const demo = spawn(process.execPath, args, { env, stdio: ["ignore", "pipe", "inherit"] });
+  const exited = once(demo, "exit");
+  t.after(async () => {
+    if (demo.kill("SIGTERM")) await exited;
+    await invoke("reset");
+  });
+  let link: string | undefined;
+  for await (const line of createInterface({ input: demo.stdout })) {
+    link = line.match(/http:\/\/127\.0\.0\.1:4174\/organizations\/\S+/)?.[0];
+    if (link) break;
+  }
+  assert.ok(link, "The launcher should print the direct Rooms link");
+  await assert.rejects(invoke(), /already running/);
+
+  const browser = await chromium.launch({ executablePath: process.env.CELLS_CHROMIUM_EXECUTABLE });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(link);
+  await page.getByRole("cell", { name: "Gallery" }).waitFor();
+  const names = ["Metal studio", "Wood studio", "Gallery"];
+  assert.deepEqual(await page.locator("td[data-field-id]").allTextContents(), names);
+  await assert.rejects(invoke("yaml"), /No public Rooms/);
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Publish", exact: true }).click();
+  const published = page.getByText("Published", { exact: true });
+  await published.waitFor();
+  const first = (await invoke("yaml")).stdout;
+  const entries = (text: string) => text.trimEnd().split(/\n(?=- id: )/);
+  assert.equal(entries(first).length, 3);
+  for (const name of names) assert.ok(first.includes(`name: "${name}"`));
+
+  await page.getByRole("button", { name: "Add record" }).click();
+  const draft = page.getByRole("textbox", { name: "Record name" });
+  await draft.fill("Pottery studio");
+  await draft.press("Enter");
+  await page.getByRole("cell", { name: "Pottery studio" }).waitFor();
+  await published.waitFor();
+  const updated = entries((await invoke("yaml")).stdout);
+  assert.equal(updated.length, 4);
+  for (const entry of entries(first)) assert.ok(updated.includes(entry));
+  assert.ok(updated.some(entry => entry.endsWith('name: "Pottery studio"')));
+});

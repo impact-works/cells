@@ -15,7 +15,7 @@ const types: Record<string, string> = {
 
 class StartupError extends Error {}
 
-export async function runHttp(file: string, portValue: string, open: (location: string) => ReturnType<typeof openLocalCells>) {
+export async function runHttp(file: string, portValue: string, open: (location: string) => ReturnType<typeof openLocalCells>, path = "") {
   const port = Number(portValue);
   if (!/^\d+$/.test(portValue) || !Number.isInteger(port) || port > 65535) {
     throw new StartupError("Expected a port from 0 to 65535.");
@@ -39,10 +39,10 @@ export async function runHttp(file: string, portValue: string, open: (location: 
     throw new StartupError(`Keep the ${fileType} outside the built UI directory.`);
   }
 
-  return serve(port, dist, () => open(groupHost ? file : location));
+  return serve(port, dist, () => open(groupHost ? file : location), path);
 }
 
-async function serve(port: number, dist: string, open: () => ReturnType<typeof openLocalCells>) {
+async function serve(port: number, dist: string, open: () => ReturnType<typeof openLocalCells>, path = "") {
   const index = await readFile(resolve(dist, "index.html"));
   const assets = new Map<string, { type: string; bytes: Buffer }>();
   for (const entry of await readdir(resolve(dist, "assets"), { withFileTypes: true })) {
@@ -67,7 +67,7 @@ async function serve(port: number, dist: string, open: () => ReturnType<typeof o
     await once(server, "listening");
     const bound = server.address();
     if (!bound || typeof bound === "string") throw new StartupError("Expected a loopback address.");
-    console.log(`Cells is listening at http://${loopback}:${bound.port}`);
+    console.log(`Cells is listening at http://${loopback}:${bound.port}${path}`);
     await once(server, "close");
   } finally {
     clearTimeout(forceClose);
