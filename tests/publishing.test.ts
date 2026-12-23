@@ -233,3 +233,30 @@ test("a personal AT Protocol connection cannot be promoted to a public publishin
     publishing: { ...publishing, writeFetch: mustNotConnect },
   }), /requires a Group Host configuration/);
 });
+
+test("empty and one-Room previews state the count and the effect on future Rooms", async () => {
+  const f = await setup();
+  const empty = await f.preview();
+  assert.match(empty.message, /no Rooms yet/);
+  assert.match(empty.message, /read and copy the Names of Rooms you add later/);
+  await f.add("Gallery");
+  const one = await f.preview();
+  assert.match(one.message, /read and copy the Name of the one Room/);
+  assert.match(one.message, /Names of Rooms you add later/);
+});
+
+test("competing confirmations recover a committed approval whose reply was lost", async () => {
+  const committed = openMemoryStore();
+  const store = {
+    ...committed,
+    async append(...args: Parameters<typeof committed.append>) {
+      await committed.append(...args);
+      if (args[2].type === "ViewMadePublic") throw new Error("Lost reply");
+    },
+  };
+  const f = await setup(store);
+  const { field, revision, destination } = await f.preview();
+  const confirm = () => f.cells.publishView({ type: "PublishView", ...roomsPath, fieldId: field.id, revision, destination });
+  assert.deepEqual(await Promise.all([confirm(), confirm()]), [{ type: "ViewMadePublic" }, { type: "ViewMadePublic" }]);
+  assert.deepEqual((await store.read(publishingStream(roomsPath))).events.map(({ type }) => type), ["ViewMadePublic"]);
+});

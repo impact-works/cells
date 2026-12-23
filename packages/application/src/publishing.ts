@@ -102,11 +102,16 @@ export function createPublishing({ store, accountId, preconfiguredOrganization, 
   function summarize({ path, view, field, revision, organizationName, databaseName, destination }: Awaited<ReturnType<typeof inspect>>): PublicationPreview {
     if (!destination) throw new Unavailable();
     const recordCount = view.records.length;
-    const scope = recordCount === 1 ? "the 1 Room" : `all ${recordCount} Rooms`;
+    let disclosure = `Anyone will be able to read and copy the Name of all ${recordCount} Rooms, including the Names of Rooms you add later.`;
+    if (recordCount === 0) {
+      disclosure = "There are no Rooms yet. Anyone will be able to read and copy the Names of Rooms you add later.";
+    } else if (recordCount === 1) {
+      disclosure = "Anyone will be able to read and copy the Name of the one Room and the Names of Rooms you add later.";
+    }
     return {
       type: "PreviewPublication", path: { organizationId: path.organizationId, databaseId: path.databaseId, tableId: path.tableId },
       field, revision: String(revision), recordCount, organizationName, databaseName, tableName: view.table.name, destination: { ...destination },
-      message: `Anyone will be able to read and copy the Name of ${scope}, including the Names of Rooms you add later. Others can keep copies.`,
+      message: `${disclosure} Others can keep copies.`,
     };
   }
 
