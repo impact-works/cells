@@ -3,6 +3,8 @@ import { createCells, type Cells } from "@cells/application";
 import type { AtprotoEventStoreOptions } from "emmett-atproto";
 import { openMemoryStore } from "./memory.js";
 
+export { openGroupHost } from "./group-host.js";
+
 type CellsOptions = { accountId: string } & (
   { file?: string; atproto?: never } | { atproto: AtprotoEventStoreOptions; file?: never }
 );
