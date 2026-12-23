@@ -80,7 +80,7 @@ export async function publicRepoFixture() {
     }
     if (endpoint === "com.atproto.repo.listRecords") {
       const values = [...records.values()].filter(({ uri }) => uri.startsWith(`at://${repo}/${collection}/`))
-        .sort((a, b) => a.uri.localeCompare(b.uri));
+        .sort((a, b) => b.uri.localeCompare(a.uri));
       const offset = Number(params.get("cursor") ?? "0");
       if (controls.incomplete && offset > 0) return send(503, { error: "Unavailable" });
       return send(200, { records: values.slice(offset, offset + 1),

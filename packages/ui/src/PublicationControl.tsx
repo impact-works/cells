@@ -95,7 +95,7 @@ export function PublicationControl({ path, initialStatus, disabled, onUnavailabl
           : "New Rooms become public automatically."}</span>
       </> : <span className="publication-hint">{checkMessage}</span>}
     </div>}
-    {review && <PublicationReview preview={review} reviewAgain={setReview} close={closeReview} onUnavailable={onUnavailable} />}
+    {!isPublic && review && <PublicationReview preview={review} reviewAgain={setReview} close={closeReview} onUnavailable={onUnavailable} />}
   </>;
 }
 

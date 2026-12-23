@@ -132,10 +132,7 @@ export function createPublishing({ store, accountId, preconfiguredOrganization, 
       const state = await inspect(command);
       if (!state.destination || state.field.id !== command.fieldId) throw new Unavailable();
       if (!sameDestination(state.destination, command.destination)) return { type: "ReviewRequired", preview: summarize(state) };
-      if (state.publicView) {
-        if (state.publicView.revision !== command.revision) return { type: "ReviewRequired", preview: summarize(state) };
-        return { type: "ViewMadePublic" };
-      }
+      if (state.publicView) return { type: "ViewMadePublic" };
       if (String(state.revision) !== command.revision) return { type: "ReviewRequired", preview: summarize(state) };
       const { path, field, destination, revision } = summarize(state);
       try {
@@ -144,7 +141,7 @@ export function createPublishing({ store, accountId, preconfiguredOrganization, 
         });
       } catch (error) {
         const committed = await inspect(command).catch(() => undefined);
-        if (committed?.publicView?.revision !== command.revision) throw error;
+        if (!committed?.publicView) throw error;
       }
       return { type: "ViewMadePublic" };
     },

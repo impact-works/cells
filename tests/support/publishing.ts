@@ -50,8 +50,7 @@ async function waitForStatus(world: PrivateTableWorld, phase: PublicationStatus[
   assert.fail(`Rooms did not reach ${phase}`);
 }
 
-async function yamlRooms(world: PrivateTableWorld) {
-  const yaml = await fixture(world).yaml();
+function parseRooms(yaml: string) {
   if (yaml === "[]\n") return [];
   const lines = yaml.trimEnd().split("\n");
   assert.equal(lines.length % 2, 0);
@@ -60,11 +59,18 @@ async function yamlRooms(world: PrivateTableWorld) {
     const id = lines[i]?.match(/^- id: (".*")$/)?.[1];
     const name = lines[i + 1]?.match(/^  name: (".*")$/)?.[1];
     assert.ok(id && name);
-    rooms.push({ id: JSON.parse(id), name: JSON.parse(name) });
+    const key: unknown = JSON.parse(id);
+    const value: unknown = JSON.parse(name);
+    assert.ok(typeof key === "string" && typeof value === "string");
+    rooms.push({ id: key, name: value });
   }
   assert.deepEqual(rooms.map(({ id }) => id), rooms.map(({ id }) => id).sort());
   assert.equal(new Set(rooms.map(({ id }) => id)).size, rooms.length);
   return rooms;
+}
+
+async function yamlRooms(world: PrivateTableWorld) {
+  return parseRooms(await fixture(world).yaml());
 }
 
 async function checkRooms(world: PrivateTableWorld, names: string[]) {
@@ -339,6 +345,11 @@ Then("both YAML files are identical", function (this: PrivateTableWorld) {
   assert.equal(this.yaml[0], this.yaml[1]);
 });
 
-Then("each contains only two entries named {string} with different stable IDs", async function (this: PrivateTableWorld, name: string) {
-  assert.deepEqual(await checkRooms(this, [name, name]), this.publicRooms);
+Then("each contains only two entries named {string} with different stable IDs", function (this: PrivateTableWorld, name: string) {
+  assert.equal(this.yaml.length, 2);
+  for (const yaml of this.yaml) {
+    const rooms = parseRooms(yaml);
+    assert.deepEqual(rooms.map((room) => room.name), [name, name]);
+    assert.deepEqual(rooms, this.publicRooms);
+  }
 });

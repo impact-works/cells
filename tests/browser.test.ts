@@ -637,10 +637,19 @@ for (const [size, width, height] of [["desktop", 1440, 900], ["narrow", 390, 844
       if (attempts.length === 1) await loseCommittedReply(route, app.origin);
       else await route.continue();
     });
-    await review.getByRole("button", { name: "Publish", exact: true }).click();
-    const retry = review.getByRole("button", { name: "Retry", exact: true });
-    await retry.click();
-    await review.waitFor({ state: "hidden" });
+    // Keep the last private status until Matt explicitly retries the lost reply.
+    const privateStatus = await driver.publicationStatus(roomsPath);
+    const holdStatus = (route: Route) => route.request().postDataJSON().type === "GetPublicationStatus"
+      ? route.fulfill({ json: privateStatus }) : route.continue();
+    await active.route("**/api/query", holdStatus);
+    try {
+      await driver.publicationStatus(roomsPath);
+      await review.getByRole("button", { name: "Publish", exact: true }).click();
+      await review.getByRole("button", { name: "Retry", exact: true }).click();
+      await review.waitFor({ state: "hidden" });
+    } finally {
+      await active.unroute("**/api/query", holdStatus);
+    }
     assert.equal(attempts.length, 2);
     assert.deepEqual(attempts[0], attempts[1]);
     const status = active.getByRole("status", { name: "Publication status" });
@@ -715,6 +724,23 @@ async function roomsSession(t: TestContext) {
   await app.driver.addRecord(roomsPath, "Gallery");
   return app;
 }
+
+test("Rooms review closes when another tab makes the View public", async (t) => {
+  const { page, origin } = await roomsSession(t);
+  assert.ok(origin);
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  const review = page.getByRole("dialog", { name: "Publish the Rooms Default View?" });
+  await review.getByText(/Name of the one Room/).waitFor();
+
+  const tab = await page.context().newPage();
+  await tab.goto(origin + tablePath(roomsPath));
+  await tab.getByRole("button", { name: "Publish", exact: true }).click();
+  await tab.getByRole("dialog").getByRole("button", { name: "Publish", exact: true }).click();
+
+  const status = page.getByRole("status", { name: "Publication status" });
+  await status.getByText("Public", { exact: true }).waitFor();
+  await review.waitFor({ state: "hidden", timeout: 3_000 });
+});
 
 for (const outcome of ["failed write", "changed preview"] as const) {
   test(`Rooms review recovers from two Escapes during a delayed ${outcome}`, async (t) => {

@@ -64,6 +64,19 @@ test("a matching lost-reply retry survives later Rooms; wrong Field, path or Acc
   assert.deepEqual((await f.store.read(streams[0]!)).events.map(({ type }) => type), ["ViewMadePublic"]);
 });
 
+test("an older review resolves a publication already approved for the same View", async () => {
+  const f = await setup();
+  await f.add("Gallery");
+  const original = await f.preview();
+  await f.add("Pottery studio");
+  const approved = await approve(f);
+  await f.add("Wood studio");
+
+  assert.equal((await f.cells.publishView({ ...approved, revision: original.revision })).type, "ViewMadePublic");
+  assert.equal((await f.status()).initialRevision, approved.revision);
+  assert.deepEqual((await f.store.read(publishingStream(roomsPath))).events.map(({ type }) => type), ["ViewMadePublic"]);
+});
+
 test("the independent reader preserves string Names and sorts by stable keys over public HTTP pages", async (t) => {
   const repo = await publicRepoFixture();
   t.after(() => repo.close());
@@ -193,6 +206,34 @@ test("a lost public reply is recovered by anonymous reads, and confirmed history
   await delivery.whenCaughtUp();
   assert.equal(repo.controls.writeRequests, 2);
   assert.equal((await f.store.read(publishingStream(roomsPath))).events.length, 2);
+});
+
+test("restarting after public writes but before verification records one completion without more creates", async (t) => {
+  const repo = await publicRepoFixture();
+  const f = await setup(openMemoryStore(), bindings(repo.destination));
+  let delivery: Awaited<ReturnType<typeof openPublicationConsumer>> | undefined;
+  t.after(async () => {
+    await delivery?.close();
+    await repo.close();
+  });
+  await f.add("Gallery");
+  await f.add("Pottery studio");
+  const approved = await approve(f);
+  repo.controls.incomplete = true;
+  delivery = await openPublicationConsumer({ ...f.options, writeFetch: repo.writeFetch });
+  await waitFor(async () => delivery!.retrying());
+  assert.equal(repo.controls.writeRequests, 3, "The Lexicon and both Rooms were created");
+  const stream = publishingStream(roomsPath);
+  assert.deepEqual((await f.store.read(stream)).events.map(({ type }) => type), ["ViewMadePublic"]);
+
+  await delivery.close();
+  repo.controls.incomplete = false;
+  delivery = await openPublicationConsumer({ ...f.options, writeFetch: repo.writeFetch });
+  await delivery.whenCaughtUp();
+  const history = (await f.store.read(stream)).events;
+  assert.deepEqual(history.map(({ type }) => type), ["ViewMadePublic", "PublicationCompleted"]);
+  assert.equal((await f.status()).completedRevision, approved.revision);
+  assert.equal(repo.controls.writeRequests, 3);
 });
 
 test("unexpected or partially readable public records cannot advance progress", async (t) => {

@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import type { DatabasePath, NamedEntity, PublicationPreview, PublicationStatus, PublishViewResult, TablePath } from "@cells/application";
+import type { DatabasePath, NamedEntity, PublicationPreview, PublicationStatus, PublishView, PublishViewResult, TablePath } from "@cells/application";
 import { chromium, type Browser, type BrowserContext, type BrowserServer, type Locator, type Page, type ViewportSize } from "playwright";
 import type { PrivateTableDriver, TableResult, TestAccount } from "./world.js";
 
@@ -214,6 +215,15 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
   const progress = () => page.getByRole("status", { name: "Publication status" });
   const unavailable = () => page.getByText("Table unavailable", { exact: true });
 
+  function submitPublication(command: PublishView) {
+    return page.evaluate(async (body) => {
+      const response = await fetch("/api/execute", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      return { status: response.status, body: await response.json() as unknown };
+    }, command);
+  }
+
   async function assertSummary(preview: PublicationPreview) {
     await review().getByRole("heading", { name: `Publish the ${preview.tableName} Default View?` }).waitFor();
     await review().getByText(`${preview.organizationName} · ${preview.databaseName}`, { exact: true }).waitFor();
@@ -245,16 +255,18 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
       await review().waitFor({ state: "hidden" });
     },
     async publishView(command) {
-      if (await unavailable().isVisible()) return { type: "Unavailable" };
+      if (await unavailable().isVisible()) {
+        const denied = await submitPublication(command);
+        const missing = await submitPublication({ ...command, tableId: randomUUID() });
+        assert.deepEqual(denied, missing);
+        assert.deepEqual(denied, { status: 404, body: { error: "Unavailable" } });
+        return { type: "Unavailable" };
+      }
       if (!(await review().isVisible())) {
         // Re-send the confirmed request after losing the reply.
-        return page.evaluate(async (body) => {
-          const response = await fetch("/api/execute", {
-            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-          });
-          if (!response.ok) throw new Error("Publication retry failed");
-          return response.json() as Promise<PublishViewResult>;
-        }, command);
+        const response = await submitPublication(command);
+        assert.equal(response.status, 200);
+        return response.body as PublishViewResult;
       }
       const result = page.waitForResponse((response) => response.url().endsWith("/api/execute")
         && response.request().postDataJSON().type === "PublishView");

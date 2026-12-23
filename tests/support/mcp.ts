@@ -43,8 +43,18 @@ export async function mcpDriver(repo?: PublicRepoFixture): Promise<PublishingDri
   let accountId: TestAccount = "colleen";
   let client: Client;
   let review: { answer: ReturnType<typeof Promise.withResolvers<ElicitResult>>; result: Promise<Record<string, unknown>> } | undefined;
-  let onPrompt: NonNullable<NonNullable<Parameters<typeof openMcpClient>[2]>["elicit"]>;
-  const connect = (as: TestAccount) => openMcpClient(file, as, { repo, elicit: (params) => onPrompt(params) });
+  let onPrompt: NonNullable<Parameters<typeof openMcpClient>[2]>["elicit"];
+  let promptCount = 0;
+  const connect = (as: TestAccount) => openMcpClient(file, as, {
+    repo,
+    async elicit(params) {
+      promptCount++;
+      const prompt = onPrompt;
+      onPrompt = undefined;
+      assert.ok(prompt, "Unexpected publication confirmation");
+      return prompt(params);
+    },
+  });
   try {
     client = await connect(accountId);
   } catch (error) {
@@ -113,7 +123,11 @@ export async function mcpDriver(repo?: PublicRepoFixture): Promise<PublishingDri
             throw error;
           }
         };
-        const result = call("publish_view", path);
+        const priorPrompts = promptCount;
+        const result = call("publish_view", path).then((outcome) => {
+          assert.equal(promptCount, priorPrompts + 1, "One confirmation for the reviewed summary");
+          return outcome;
+        });
         await Promise.race([shown.promise, result.then(() => assert.fail("Expected a publication confirmation"))]);
         review = { answer, result };
         return preview;
@@ -133,8 +147,16 @@ export async function mcpDriver(repo?: PublicRepoFixture): Promise<PublishingDri
       try {
         const pending = review;
         review = undefined;
-        pending?.answer.resolve({ action: "accept", content: { publish: true } });
-        return await (pending?.result ?? call("publish_view", { organizationId, databaseId, tableId })) as PublishViewResult;
+        if (pending) {
+          pending.answer.resolve({ action: "accept", content: { publish: true } });
+          return await pending.result as PublishViewResult;
+        }
+        const priorPrompts = promptCount;
+        try {
+          return await call("publish_view", { organizationId, databaseId, tableId }) as PublishViewResult;
+        } finally {
+          assert.equal(promptCount, priorPrompts, "No confirmation for an unavailable or already public View");
+        }
       } catch (error) {
         if (error instanceof Unavailable) return { type: "Unavailable" };
         throw error;
