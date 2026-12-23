@@ -23,7 +23,7 @@ Matt chose automatic setup. Manual sign-in and consent would exercise a future o
 
 ## Who does what
 
-Use the [upstream development network](https://github.com/bluesky-social/group-host/blob/538c4f5cf3e0977852679e29f6ca2b3e53e52b13/harness/pds.mjs#L110) as the reference. Pin the service versions. Reuse the development PDS and PLC setup from [002](../../../scripts/atproto-local.mjs) where practical.
+Use the [upstream development network](https://github.com/bluesky-social/group-host/blob/538c4f5cf3e0977852679e29f6ca2b3e53e52b13/harness/pds.mjs#L110) as the reference. Run the PDS and PLC together using a pinned npm release of [`@atproto/dev-env`](https://github.com/bluesky-social/group-host/blob/538c4f5cf3e0977852679e29f6ca2b3e53e52b13/harness/package.json). A developer needs only the Cells checkout.
 
 ```mermaid
 flowchart TD
@@ -46,10 +46,12 @@ flowchart TD
 
 I propose these defaults for startup and recovery.
 
-- Run setup alongside the services. Keep the personal PDS and PLC internal. [Publish only the Group Host port to 127.0.0.1](https://docs.docker.com/engine/network/port-publishing/). Keep Cells on laptop loopback, default port 4173. Prove that the Group Host origin used during authorisation also works for requests signed on the laptop. Sharing a network namespace inside Compose is one option for consistent loopback addresses.
+- Pin Group Host 0.15.0 and specify `platform: linux/amd64` for that service. The [release image](https://github.com/bluesky-social/group-host/blob/538c4f5cf3e0977852679e29f6ca2b3e53e52b13/.knotless/image.sh#L107) needs emulation on Apple Silicon. Verify it on a Mac before claiming support.
+- Keep the personal PDS and PLC internal. [Publish only the Group Host port to 127.0.0.1](https://docs.docker.com/engine/network/port-publishing/). Set `PUBLIC_URL` to the same loopback origin and fixed port that setup and native Cells use for signed requests. Sharing a network namespace inside Compose is one option. Keep Cells on laptop loopback, default port 4173.
+- Only on this disposable host, use [upstream's test setting](https://github.com/bluesky-social/group-host/blob/538c4f5cf3e0977852679e29f6ca2b3e53e52b13/harness/world.mjs#L126-L150) `INVITE_REQUIRED=false` so the newly created Matt account can create NCLT. Keep NCLT membership invite-only and the Space private. Point the PLC directory, handle resolution, actor search and signup at local services. Disable public crawlers and external DNS lookups for the fixture.
 - Wait for readiness with a deadline. Report the failing service or occupied port and a recovery step. Never fall back to live identities or a remote service. Use fictional data only.
 - Keep the rotating refresh token and proof key in an owner-only file outside the checkout and served assets. Preserve atomic replacement and one Cells process per grant. Keep credentials out of arguments, logs and YAML. Give the reader separate public connection details.
-- For optional cleanup, `npm run demo:reset` removes only this disposable network, its data and its credentials. If an existing demo has missing or inconsistent state, explain how to reset and what will be lost. Never silently recreate a published example.
+- Seed once per fresh network. If Cells is launched again against a healthy demo with a valid grant, reuse it without provisioning or seeding. If another Cells process owns the grant, stop the new launch before it can rotate credentials. If state is inconsistent, explain how to reset and what will be lost. The optional `npm run demo:reset` removes only this demo's network, data and credentials.
 
 ## Evidence and stopping point
 
@@ -57,6 +59,6 @@ Check the connection between Docker and native Cells early. Start the pinned ima
 
 Reuse the [Rooms scenarios](../../../tests/features/publish-rooms.feature) and [live Group Host tests](../../../tests/group-host-live.test.ts). The existing tests cover cancellation, reading YAML while Cells is stopped and catching up after a restart. Keep those checks in automation. Give live tests a disposable instance isolated from the interactive demo. Add focused coverage only for gaps in the new setup. Explore a second launch with the port occupied and verify the first demo remains intact. Save evidence using the [verification guide](../../verification.md).
 
-Once the replacement passes, retire the 003 custom identity server, binary extraction, C bind override and demo dependency on a managed scratch job. Keep host-specific resource controls outside the portable demo. Preserve the SQLite workflow, the standalone 002 experiment and the ordinary test suite without Docker.
+Proposed verification hosts are Matt's Mac and a Docker-enabled Linux runner such as [GitHub's Ubuntu 24.04 image](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md). PA currently has no Docker. Keep the existing 003 fixture until the opt-in `npm run test:group-host` passes on its Compose replacement. Then retire the custom identity server, binary extraction and C bind override. The live Group Host suite will require Compose. Preserve the SQLite workflow, the standalone 002 experiment and the ordinary test suite without Docker. Keep PA's scratch controls outside the portable demo.
 
 Stop at the independent YAML output. No new product controls, domain commands, events, real sign-in, administrator handover, internet deployment or website build. The builder owns the Compose layout, compatible version pins and readiness checks.
