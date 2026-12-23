@@ -7,5 +7,5 @@
     "skipLibCheck": true,
     "noUncheckedIndexedAccess": true
   },
-  "include": ["packages/**/*.ts", "packages/**/*.tsx", "tests/**/*.ts"]
+  "include": ["packages/**/*.ts", "packages/**/*.tsx", "tests/**/*.ts", "scripts/demo.ts"]
 }

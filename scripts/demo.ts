@@ -32,7 +32,7 @@ async function launch() {
   const fresh = freshDemo(await networkId(project, port), previous?.network);
   if (fresh === existsSync(config)) throw new Error(`Inconsistent demo credentials. ${recovery}`);
   console.log("Building Cells…");
-  await run("npm", ["run", "build"]);
+  await run("npm", ["run", "build"], { timeout: 120_000 });
   if (fresh) {
     console.log("Starting Group Host and the local PDS. The first image build may take several minutes…");
     await startNetwork(project, port, config);

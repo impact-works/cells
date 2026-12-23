@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
+import { rm, rmdir } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { chromium } from "playwright";
 
@@ -16,6 +20,9 @@ test("Matt publishes three Rooms and adds a fourth without leaving the demo", { 
   t.after(async () => {
     if (demo.kill("SIGTERM")) await exited;
     await invoke("reset");
+    const dir = join(homedir(), ".cells", `cells-demo-test-${env.CELLS_DEMO_TEST_ID}`);
+    await rm(join(dir, "running.sqlite"));
+    await rmdir(dir);
   });
   let link: string | undefined;
   for await (const line of createInterface({ input: demo.stdout })) {
@@ -47,8 +54,14 @@ test("Matt publishes three Rooms and adds a fourth without leaving the demo", { 
   await draft.fill("Pottery studio");
   await draft.press("Enter");
   await page.getByRole("cell", { name: "Pottery studio" }).waitFor();
+  // The previous revision may still say Published until the next status poll.
+  const deadline = Date.now() + 30_000;
+  let updated = entries((await invoke("yaml")).stdout);
+  while (updated.length === 3 && Date.now() < deadline) {
+    await delay(250);
+    updated = entries((await invoke("yaml")).stdout);
+  }
   await published.waitFor();
-  const updated = entries((await invoke("yaml")).stdout);
   assert.equal(updated.length, 4);
   for (const entry of entries(first)) assert.ok(updated.includes(entry));
   assert.ok(updated.some(entry => entry.endsWith('name: "Pottery studio"')));

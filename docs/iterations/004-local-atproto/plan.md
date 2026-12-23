@@ -30,9 +30,9 @@ Check the actual proof audience, rotation, startup deadline, isolation of repeat
 
 **Interfaces:** `startNetwork(project: string, port: number, config: string): Promise<void>` writes the 003 config once. `stopNetwork(project: string, port: number): Promise<void>` tears down only that project.
 
-- [ ] Point the existing live fixture at a unique project and port. Run `npm run test:group-host` and distinguish setup failures from assertions.
-- [ ] Run the pinned upstream services and get a fresh PDS proof for each member operation. Reuse 003's OAuth setup and revoke the temporary grant.
-- [ ] Check Compose configuration and run the unchanged live assertions for privacy, concurrent appends, refresh and independent YAML. Commit the harness.
+- [x] Point the existing live fixture at a unique project and port. Run `npm run test:group-host` and distinguish setup failures from assertions.
+- [x] Run the pinned upstream services and get a fresh PDS proof for each member operation. Reuse 003's OAuth setup and revoke the temporary grant.
+- [x] Check Compose configuration and run the unchanged live assertions for privacy, concurrent appends, refresh and independent YAML. Commit the harness.
 
 ### Task 2: Open Rooms and read YAML while Cells runs
 
@@ -42,9 +42,9 @@ Check the actual proof audience, rotation, startup deadline, isolation of repeat
 
 **Interfaces:** Use Task 1's network functions. Expose `npm run demo`, `npm run --silent demo:yaml` and `npm run demo:reset`.
 
-- [ ] Exercise exclusive ownership and stale state locally. Assert a concurrent launch cannot reach the callback and a partial setup cannot seed again. Run `node --import tsx --test tests/demo.test.ts`.
-- [ ] Build and serve the native grid as Matt, seed only a fresh demo, hand public coordinates to the existing YAML script and scope reset to demo state. Repeat the focused checks.
-- [ ] Use Playwright to check the private seed, confirmation, three public Names, Pottery studio and unchanged IDs against the real host. Exercise a conflicting launch. Commit.
+- [x] Exercise exclusive ownership and stale state locally. Assert a concurrent launch cannot reach the callback and a partial setup cannot seed again. Run `node --import tsx --test tests/demo.test.ts`.
+- [x] Build and serve the native grid as Matt, seed only a fresh demo, hand public coordinates to the existing YAML script and scope reset to demo state. Repeat the focused checks.
+- [x] Use Playwright to check the private seed, confirmation, three public Names, Pottery studio and unchanged IDs against the real host. Exercise a conflicting launch. Commit.
 
 ### Task 3: Verify on Linux and document the Mac run
 
@@ -54,6 +54,6 @@ Check the actual proof audience, rotation, startup deadline, isolation of repeat
 
 **Interfaces:** Use the Task 2 commands, `npm run test:group-host` and `npm run test:demo`.
 
-- [ ] Validate Compose on Ubuntu 24.04, install Chromium, run the two live suites with a time limit and clean up disposable projects.
-- [ ] Document setup, expected output, emulation, reset and recovery. Check links and run `npm run verify` separately without Docker.
-- [ ] Review the changes and check actual CI results. Record unverified boundaries, including Matt's Mac run. Commit on 004.
+- [x] Validate Compose on Ubuntu 24.04, install Chromium, run the two live suites with a time limit and clean up disposable projects.
+- [x] Document setup, expected output, emulation, reset and recovery. Check links and run `npm run verify` separately without Docker.
+- [x] Review the changes and check actual CI results. Record unverified boundaries, including Matt's Mac run. Commit on 004.

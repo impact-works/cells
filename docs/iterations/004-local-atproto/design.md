@@ -6,7 +6,7 @@ Setup automatically authorises Cells to act for the fictional NCLT. **Only Matt'
 
 ## First working example
 
-These are proposed commands. Start from a clean checkout with Node 24, npm and Docker Compose available.
+Start from a clean checkout with Node 24, npm and Docker Compose available.
 
 1. Run `npm ci`, then `npm run demo`. The command starts the services, prepares the example, builds the UI and starts Cells. Follow the printed loopback link directly to **NCLT → 606 Arts Space → Rooms**. The private grid contains Metal studio, Wood studio and Gallery. There is no setup screen.
 2. Review the publication summary, confirm **Publish** and wait for **Public · Published**.
@@ -15,7 +15,7 @@ These are proposed commands. Start from a clean checkout with Node 24, npm and D
 
 ## Approaches
 
-- **Docker Compose for AT Protocol services, native Cells** is the proposed default. Docker supplies the Linux runtime and controls which ports reach the laptop. The normal editor, Node tools, browser and YAML script stay on the laptop.
+- **Docker Compose for AT Protocol services, native Cells** is the chosen approach. Docker supplies the Linux runtime and controls which ports reach the laptop. The normal editor, Node tools, browser and YAML script stay on the laptop.
 - **Native services with devenv** could manage dependencies and startup. We would still need a portable way to restrict the [Group Host listener](https://github.com/bluesky-social/group-host/blob/538c4f5cf3e0977852679e29f6ca2b3e53e52b13/crates/group-host/src/lib.rs#L902) to the laptop.
 - **A Dev Container** could also package Node and developer tools. It would add another environment for editing and running Cells. Leave that optional.
 
@@ -44,10 +44,8 @@ flowchart TD
 
 ## Startup and recovery
 
-I propose these defaults for startup and recovery.
-
 - Pin Group Host 0.15.0 and specify `platform: linux/amd64` for that service. The [release image](https://github.com/bluesky-social/group-host/blob/538c4f5cf3e0977852679e29f6ca2b3e53e52b13/.knotless/image.sh#L107) needs emulation on Apple Silicon. Verify it on a Mac before claiming support.
-- Keep the personal PDS and PLC internal. [Publish only the Group Host port to 127.0.0.1](https://docs.docker.com/engine/network/port-publishing/). Set `PUBLIC_URL` to the same loopback origin and fixed port that setup and native Cells use for signed requests. Sharing a network namespace inside Compose is one option. Keep Cells on laptop loopback, default port 4173.
+- Keep the personal PDS and PLC internal. [Publish only the Group Host port to 127.0.0.1](https://docs.docker.com/engine/network/port-publishing/). Set `PUBLIC_URL` to the same loopback origin and fixed port that setup and native Cells use for signed requests. The services share a network namespace. The PDS signs service proofs for `did:web:localhost%3A42600`, matching Group Host’s service DID. Keep Cells on laptop loopback, default port 4173.
 - Only on this disposable host, use [upstream's test setting](https://github.com/bluesky-social/group-host/blob/538c4f5cf3e0977852679e29f6ca2b3e53e52b13/harness/world.mjs#L126-L150) `INVITE_REQUIRED=false` so the newly created Matt account can create NCLT. Keep NCLT membership invite-only and the Space private. Point the PLC directory, handle resolution, actor search and signup at local services. Disable public crawlers and external DNS lookups for the fixture.
 - Wait for readiness with a deadline. Report the failing service or occupied port and a recovery step. Never fall back to live identities or a remote service. Use fictional data only.
 - Keep the rotating refresh token and proof key in an owner-only file outside the checkout and served assets. Preserve atomic replacement and one Cells process per grant. Keep credentials out of arguments, logs and YAML. Give the reader separate public connection details.
@@ -59,6 +57,6 @@ Check the connection between Docker and native Cells early. Start the pinned ima
 
 Reuse the [Rooms scenarios](../../../tests/features/publish-rooms.feature) and [live Group Host tests](../../../tests/group-host-live.test.ts). The existing tests cover cancellation, reading YAML while Cells is stopped and catching up after a restart. Keep those checks in automation. Give live tests a disposable instance isolated from the interactive demo. Add focused coverage only for gaps in the new setup. Explore a second launch with the port occupied and verify the first demo remains intact. Save evidence using the [verification guide](../../verification.md).
 
-Proposed verification hosts are Matt's Mac and a Docker-enabled Linux runner such as [GitHub's Ubuntu 24.04 image](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md). PA currently has no Docker. Keep the existing 003 fixture until the opt-in `npm run test:group-host` passes on its Compose replacement. Then retire the custom identity server, binary extraction and C bind override. The live Group Host suite will require Compose. Preserve the SQLite workflow, the standalone 002 experiment and the ordinary test suite without Docker. Keep PA's scratch controls outside the portable demo.
+Matt checks Apple Silicon on his Mac. GitHub Actions runs on [GitHub's Ubuntu 24.04 image](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md). PA currently has no Docker. Keep the existing 003 fixture until the opt-in `npm run test:group-host` passes on its Compose replacement. Then retire the custom identity server, binary extraction and C bind override. The live Group Host suite will require Compose. Preserve the SQLite workflow, the standalone 002 experiment and the ordinary test suite without Docker. Keep PA's scratch controls outside the portable demo.
 
 Stop at the independent YAML output. No new product controls, domain commands, events, real sign-in, administrator handover, internet deployment or website build. The builder owns the Compose layout, compatible version pins and readiness checks.

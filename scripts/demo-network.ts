@@ -26,7 +26,8 @@ async function compose(project: string, port: number, ...args: string[]) {
 }
 
 export async function networkId(project: string, port: number) {
-  return (await compose(project, port, "ps", "--all", "--quiet")).split("\n").sort().join("\n");
+  const services = await compose(project, port, "ps", "--all", "--format", "{{.ID}} {{.State}}");
+  return services.split("\n").sort().join("\n");
 }
 
 export async function startNetwork(project: string, port: number, config: string) {

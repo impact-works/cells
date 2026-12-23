@@ -72,3 +72,13 @@ The live checks use fictional data and disposable loopback hosts. The browser su
 At `56002d6` the browser also recovered from two Escape presses while confirmation was pending. If status checks fail, the grid pauses editing and preserves drafts. A draft interrupted by a status failure or a change to Public needs an explicit save. The client can only act on changes it has observed. A concurrent publication can still occur between two status checks.
 
 An additional manual verification used Chromium with the real seeded Group Host. The anonymous script produced three entries with Cells stopped, then four after a fresh grid process added Pottery studio and stopped. The original entries stayed byte-identical. In a separate SDK check using the loopback repository fixture, a late affirmative answer after the full 60-second timeout left the View private with zero public writes. The late reply generated a generic transport diagnostic. The walkthrough outputs are under `$BB_THREAD_STORAGE/003/56002d65acdf3648eefa35b89fe6de16f9235a74/grid/`.
+
+## Iteration 004 · Rooms on a laptop
+
+The [Ubuntu 24.04 run at 410c644](https://github.com/impact-works/cells/actions/runs/51460255104) passed Compose validation, typecheck, unit tests, both live Group Host tests and the Playwright demo. The browser opened the private Rooms grid directly as Matt, rejected a concurrent launcher and confirmed publication. The independent reader saw three Rooms, then four with the original IDs while Cells remained open. That run allowed removal of the Linux-only fixture. The [live runbook](iterations/003-publish-the-rooms-view/reproduce.md) describes the checks and ports.
+
+During setup, the real PDS rejected the numeric service DID with HTTP 400. Using localhost for the proof audience and keeping the numeric loopback URL for HTTP fixed provisioning. The first local Group Host attempt failed during dependency loading before assertions ran. Local verification without Docker passed separately with `npm run verify`.
+
+After review, interrupting a child during startup reproduced a stale lock. The same test passed with the operating system releasing the lock on exit. The browser check now waits for the fourth YAML entry because the previous Published status can remain visible between polls. The timing race was identified by inspection and did not fail in the first Ubuntu run.
+
+Use the [Rooms workflow](../.github/workflows/rooms.yml) for subsequent revisions. The Apple Silicon image emulation and interactive [Mac walkthrough](../README.md#publish-the-rooms-view-on-your-laptop) remain for Matt to verify.

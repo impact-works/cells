@@ -61,11 +61,32 @@ That command builds the UI, runs the shared scenarios through Chromium, and chec
 
 Set `CELLS_CHROMIUM_EXECUTABLE` to the absolute path of an existing Chromium executable to use it for the browser checks.
 
-### Publish the Rooms View
+### Publish the Rooms View on your laptop
 
-In the [003 demo](docs/iterations/003-publish-the-rooms-view/reproduce.md), Matt confirms that anyone may read the Names of all current and future Rooms in the fictional 606 Arts Space. The grid shows when the public records are ready. Stop Cells and use the [independent YAML reader](scripts/rooms-yaml.mjs) to read them directly from the local Group Host. Restart Cells and add another Room to see the list update automatically.
+Use Node.js 24, npm and a running local Docker engine with Compose v2. On Apple Silicon, enable support for running Linux amd64 images in Docker. Only Group Host uses emulation. The first run downloads the images and builds the local identity service, which can take several minutes.
 
-The [design](docs/iterations/003-publish-the-rooms-view/design.md), [implementation plan](docs/iterations/003-publish-the-rooms-view/plan.md) and [shared examples](tests/features/publish-rooms.feature) describe the experiment. Only the configured View can be published. Use a fresh demo store. Cells leaves files with the old combined Organization history intact and requires a new store to run the split model.
+From the repository root, run
+
+```sh
+npm ci
+npm run demo
+```
+
+Follow the printed link to **NCLT → 606 Arts Space → Rooms**. You're Matt, the administrator of a fictional Organization. Metal studio, Wood studio and Gallery start private. Choose **Publish**, review the summary and confirm. Wait for **Public · Published**. Anyone on this machine can now read and copy the Names, including future additions. Use only fictional data.
+
+Leave Cells open. In a second terminal in the same checkout, run
+
+```sh
+npm run --silent demo:yaml
+```
+
+The [website script](scripts/rooms-yaml.mjs) reads directly from Group Host without a grant. It prints the three IDs and Names in stable ID order. Add **Pottery studio** in Cells, press Enter, wait for Published and run the YAML command again. Look for a fourth Room alongside the original three IDs.
+
+**Cleanup and recovery.** Ctrl+C stops the UI. The Docker services stay up. Run `npm run demo` to reopen the same healthy demo. To discard the local network, records and credentials, stop the UI and run `npm run demo:reset`. Use reset if Docker lost its disposable state or the grant was interrupted during refresh. The next launch starts private again.
+
+Keep ports 4173 and 42600 free. Stop the SQLite demo first. Run one launcher at a time and keep the owner-only credentials under `~/.cells/cells-rooms-demo/` private. If you interrupt setup, try the same command again. A partial setup will ask you to reset. A failed Docker build may need a retry after checking Docker's internet access to npm, Docker Hub and GitHub Container Registry.
+
+See the [004 design](docs/iterations/004-local-atproto/design.md), [plan](docs/iterations/004-local-atproto/plan.md), [live test instructions](docs/iterations/003-publish-the-rooms-view/reproduce.md) and [publication examples](tests/features/publish-rooms.feature). The regular SQLite and Cucumber checks still run without Docker.
 
 ### Run the private AT Protocol storage experiment
 
