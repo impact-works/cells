@@ -219,8 +219,8 @@ Before a task's ledger line, all of the following are true, with evidence
 in this session — not inferred from the diff looking right:
 
 - Each acceptance example has evidence of its stated outcome in the ledger.
-- Every test the brief names exists and ran in this task, and you read
-  the output.
+- For each planned test, read the output. If you dropped or replaced a
+  duplicate, name the retained check, its result and the coverage decision.
 - The final test run for the task passed — `task-done` is that run, and
   it writes the command, exit status, summary line, and log filename into the ledger line.
 - Every `Expected:` line in the brief was compared against real output.
@@ -253,6 +253,10 @@ notes (self-review, execution handoff) are not steps.
 Run `bash ../subagent-driven-development/scripts/review-package PLAN_FILE MERGE_BASE HEAD`
 by its absolute path, from the working tree you're executing in (MERGE_BASE = the commit the branch started from, e.g.
 `git merge-base main HEAD`) and review from the file it prints.
+
+For a Cells behaviour iteration, include
+[exploratory testing](../writing-plans/iteration-delivery.md#exploratory-testing)
+in the review and treat any problems as final review findings.
 
 **When delegation is available and authorised:** follow
 [reviewer selection](../requesting-code-review/reviewer-selection.md) and

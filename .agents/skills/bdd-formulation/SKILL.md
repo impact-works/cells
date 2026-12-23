@@ -91,6 +91,9 @@ skill).
 - Would any step's wording change if the implementation changed?
 - Would a feature with no `Rule:` sections be clearer if its rules were extracted?
 
+Use [BDD automation](../bdd-automation/SKILL.md) to turn agreed scenarios
+into executable checks through the appropriate test boundaries.
+
 ## Sources
 
 - Cucumber docs, "Writing Better Gherkin" (cucumber.io/docs/bdd/better-gherkin/).

@@ -18,16 +18,9 @@ Write the test first. Watch it fail. Write minimal code to pass.
 For a Cells story, read the task's rule and acceptance example. Use the
 terms of its bounded context from [ubiquitous-language](../ubiquitous-language/SKILL.md).
 Apply [bdd-formulation](../bdd-formulation/SKILL.md) when refining Gherkin.
-Exercise the behaviour through a public interface with the scenario's
-data. Keep UI gestures and storage details in the test adapter. Use the
-existing test runner where possible. A missing fixture, undefined step
-or syntax error cannot demonstrate a missing business rule.
-
-Watch the acceptance example fail for the expected reason. Use smaller
-red-green-refactor cycles where helpful, then run the original example
-and regression suite. If an example already passes, check whether the
-rule is already supported before adding code. Return ambiguous outcomes
-to [bdd-discovery](../bdd-discovery/SKILL.md).
+Use [BDD automation](../bdd-automation/SKILL.md) to choose a boundary,
+run the acceptance example, and evaluate tests that pass on the first run.
+Return ambiguous outcomes to [bdd-discovery](../bdd-discovery/SKILL.md).
 
 ## When to Use
 
@@ -139,7 +132,10 @@ Confirm:
 - Failure message is expected
 - Fails because feature missing (not typos)
 
-**Test passes?** You're testing existing behavior. Fix test.
+**Test passes?** Check that it reached the intended assertion. For behavior
+that already exists, use the [coverage decision](../bdd-automation/SKILL.md#if-the-example-passes-on-its-first-run)
+and leave production code alone. If the behavior is missing, correct the
+test so it demonstrates that gap before implementing.
 
 **Test errors?** Fix error, re-run until it fails correctly.
 
@@ -242,7 +238,7 @@ When writing or changing any test, read [writing-good-tests.md](writing-good-tes
 | "Too simple to test" | Simple code breaks. Test takes 30 seconds. |
 | "I'll test after" | Tests written after pass immediately — which proves nothing. They may test the wrong thing, test the implementation instead of the behavior, or miss the edge case you forgot. You never watched it fail, so you never proved it can catch the bug. Test-first forces that failure. |
 | "Tests after achieve same goals (spirit not ritual)" | Tests-after answer "what does this do?"; tests-first answer "what should this do?" Tests written after are biased by the code you already wrote — you verify the cases you remembered, not the ones you'd have discovered. Coverage without proof the tests work. |
-| "Already manually tested" | Manual testing is ad-hoc: no record of what you covered, no way to re-run it when the code changes, easy to forget cases under pressure. "Worked when I tried it" ≠ comprehensive. Automated tests run the same way every time. |
+| "Already manually tested" | Exploration can uncover a bug the examples missed. Reproduce it with a focused failing check before fixing it. |
 | "Deleting X hours is wasteful" | Sunk cost fallacy — that time is already spent either way. The real choice: rewrite with TDD (high confidence) vs. keep it and bolt tests on after (low confidence, likely bugs). Keeping code you can't trust is the waste. |
 | "Keep as reference, write tests first" | You'll adapt it. That's testing after. Delete means delete. |
 | "Need to explore first" | Fine. Throw away exploration, start with TDD. |
@@ -255,7 +251,7 @@ When writing or changing any test, read [writing-good-tests.md](writing-good-tes
 
 - Code before test
 - Test after implementation
-- Test passes immediately
+- Implementing a change after an unexplained first-run pass
 - Can't explain why test failed
 - Tests added "later"
 - Rationalizing "just this once"
@@ -267,7 +263,8 @@ When writing or changing any test, read [writing-good-tests.md](writing-good-tes
 - "TDD is dogmatic, I'm being pragmatic"
 - "This is different because..."
 
-**All of these mean: Delete code. Start over with TDD.**
+If you wrote new production code before demonstrating the gap, undo your
+premature change and start again with TDD. Preserve pre-existing behavior.
 
 ## Example: Bug Fix
 
@@ -311,9 +308,9 @@ Extract validation for multiple fields if needed.
 Before marking work complete:
 
 - [ ] Every new function/method has a test
-- [ ] Watched each test fail before implementing
-- [ ] Each test failed for expected reason (feature missing, not typo)
-- [ ] Wrote minimal code to pass each test
+- [ ] Saw a test fail for the intended reason before each behavior change
+- [ ] Explained the coverage decision for each first-run pass
+- [ ] Wrote only the code needed to close demonstrated gaps
 - [ ] All tests pass
 - [ ] Output pristine (no errors, warnings)
 - [ ] Tests use real code (mocks only if unavoidable)

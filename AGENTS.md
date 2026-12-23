@@ -16,6 +16,8 @@ Start with [story mapping](.agents/skills/story-mapping/SKILL.md) to find or bui
 
 Keep each product or technical iteration's design and plan in its [numbered iteration folder](.agents/skills/brainstorming/iteration-design.md#files-for-a-numbered-iteration).
 
+Use [BDD automation](.agents/skills/bdd-automation/SKILL.md) to turn agreed examples into executable checks and drive one scenario at a time during implementation.
+
 ## Landing page
 
 Follow the [local instructions](landing-page/README.md). Edit source files in `landing-page/worker/`. Run `npm test` from `landing-page/` to check the site and regenerate its offline preview. Check the preview into Git with the source changes.

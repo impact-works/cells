@@ -26,7 +26,9 @@ Subagent (general-purpose):
     [GLOBAL_CONSTRAINTS]
 
     Check that each acceptance example has a test that would fail if
-    the rule were broken. Compare the assertions and the reported results
+    the rule were broken. For a first-run pass, check what distinct
+    behaviour the test protects or what coverage it replaces. Compare
+    the assertions and the reported results
     to each observable outcome. Check names against the context and
     translations in Global Constraints. Flag assumptions as questions.
 

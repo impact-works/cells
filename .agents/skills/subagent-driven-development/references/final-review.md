@@ -12,6 +12,10 @@ fix subagent if a check fails) before starting the final review. Notes the
 author wrote about writing or handing off the plan (self-review, execution
 handoff) are not steps.
 
+For a Cells behaviour iteration, include
+[exploratory testing](../../writing-plans/iteration-delivery.md#exploratory-testing)
+in the review and treat any problems as final review findings.
+
 The final whole-branch review gets a package too: run
 `bash scripts/review-package PLAN_FILE MERGE_BASE HEAD` by its absolute path,
 from the working tree you're executing in (MERGE_BASE = the commit the

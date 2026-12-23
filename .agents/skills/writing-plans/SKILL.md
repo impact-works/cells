@@ -37,7 +37,10 @@ before splitting the work into tasks. Include checks against prior event
 history when an existing stream or event changes.
 
 Order tasks by demonstrable outcomes. Keep the changes across layers needed
-for one example together. Split independent work into separate iterations
+for one example together. Use [BDD automation](../bdd-automation/SKILL.md)
+to choose the test boundary and focused command for each example. Give each
+example its own test cycle even when several belong in one task.
+Split independent work into separate iterations
 when each can deliver value on its own. Keep deferred stories out of scope.
 For technical work without a domain change, use the relevant technical
 contract and omit the story and scenario fields.

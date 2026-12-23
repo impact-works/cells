@@ -34,8 +34,10 @@ Subagent (general-purpose):
     ## Your Job
 
     Once you're clear on requirements:
-    1. Read .agents/skills/test-driven-development/SKILL.md. Start with
-       the brief's acceptance example and observe the failing test.
+    1. Read .agents/skills/test-driven-development/SKILL.md. For acceptance
+       examples, also read .agents/skills/bdd-automation/SKILL.md. Drive one
+       example at a time through a meaningful failure and a passing run.
+       Investigate any first-run pass before adding code or keeping the test.
     2. Implement the smallest change that satisfies the example. Use the
        agreed terms in its bounded context. Raise any missing rule or
        disputed name with the controller before depending on it.
@@ -137,7 +139,7 @@ Subagent (general-purpose):
     - What you implemented (or what you attempted, if blocked)
     - What you tested and test results
     - **TDD Evidence** (if TDD was required for this task):
-      - RED: command run, relevant failing output before implementation, and why the failure was expected
+      - RED: test boundary, command, relevant failing output before implementation, and why the failure was expected. If the test passed first, record the coverage decision and any separate sensitivity check.
       - GREEN: command run and relevant passing output after implementation
     - Files changed
     - Self-review findings (if any)
