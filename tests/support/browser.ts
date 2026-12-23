@@ -6,11 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import type { DatabasePath, NamedEntity, TablePath } from "@cells/application";
+import type { DatabasePath, NamedEntity, PublicationPreview, PublicationStatus, PublishViewResult, TablePath } from "@cells/application";
 import { chromium, type Browser, type BrowserContext, type BrowserServer, type Locator, type Page, type ViewportSize } from "playwright";
 import type { PrivateTableDriver, TableResult, TestAccount } from "./world.js";
 
-const launcher = fileURLToPath(new URL("../../packages/local/src/http.ts", import.meta.url));
+import { roomsPath, type PublicRepoFixture } from "./public-repo.js";
+import type { PublishingDriver } from "./publishing.js";
 
 async function within<T>(work: Promise<T>, milliseconds: number, action: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -23,9 +24,13 @@ async function within<T>(work: Promise<T>, milliseconds: number, action: string)
   }
 }
 
-async function startHost(file: string, account: TestAccount, port = "0") {
+async function startHost(file: string, account: TestAccount, port = "0", repo?: PublicRepoFixture) {
+  const entry = repo ? "./publishing-host.ts" : "../../packages/local/src/http.ts";
+  const launcher = fileURLToPath(new URL(entry, import.meta.url));
   const child = spawn(process.execPath, ["--import", "tsx", launcher, file, account, port], {
-    env: { ...process.env, CELLS_STORAGE: "sqlite" },
+    env: { ...process.env, CELLS_STORAGE: "sqlite", ...(repo && {
+      CELLS_TEST_DESTINATION: JSON.stringify(repo.destination), CELLS_TEST_WRITE_TOKEN: repo.writeToken,
+    }) },
     stdio: ["ignore", "pipe", "inherit"],
   });
   const exited = once(child, "exit");
@@ -77,7 +82,7 @@ async function visibleEntities(links: Locator): Promise<NamedEntity[]> {
   }));
 }
 
-export async function openBrowser(viewport: ViewportSize = { width: 1440, height: 900 }) {
+export async function openBrowser(viewport: ViewportSize = { width: 1440, height: 900 }, repo?: PublicRepoFixture) {
   const directory = await mkdtemp(join(tmpdir(), "cells-browser-"));
   const file = join(directory, "cells.sqlite");
   let browser: Browser | undefined;
@@ -103,7 +108,7 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
     await stopHost();
     assert.ok(browser);
     account = as;
-    host = await startHost(file, account);
+    host = await startHost(file, account, "0", repo);
     context = await within(browser.newContext({ viewport }), 5_000, "opening the browser context");
     page = await within(context.newPage(), 5_000, "opening the browser page");
     page.setDefaultTimeout(10_000);
@@ -114,7 +119,7 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
     const previous = host;
     host = undefined;
     await previous.close();
-    host = await startHost(file, as, new URL(previous.origin).port);
+    host = await startHost(file, as, new URL(previous.origin).port, repo);
     account = as;
   }
 
@@ -144,7 +149,12 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
     await tables().waitFor();
   }
 
-  async function create(entity: string, name: string) {
+  async function create(entity: string, name: string, id?: string) {
+    if (id) await page.route("**/api/execute", async (route) => {
+      const command = route.request().postDataJSON();
+      assert.equal(command.type, `Create${entity}`);
+      await route.continue({ postData: JSON.stringify({ ...command, id }) });
+    }, { times: 1 });
     await page.getByRole("button", { name: `Create ${entity}`, exact: true }).click();
     const dialog = page.getByRole("dialog", { name: `Create ${entity}`, exact: true });
     await dialog.getByRole("textbox", { name: "Name", exact: true }).fill(name);
@@ -186,7 +196,92 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
     return { type: "OpenTable", table, fields, records };
   }
 
-  const driver: PrivateTableDriver = {
+  async function addRecord(path: TablePath, name: string) {
+    await driver.openTable(path);
+    await page.getByRole("button", { name: "Add record", exact: true }).click();
+    const draft = editorFor(page);
+    await draft.fill(name);
+    await draft.press("Enter");
+    await draft.waitFor({ state: "hidden" });
+    const saved = await observeTable(path);
+    assert.equal(saved.type, "OpenTable");
+    const last = saved.records.at(-1);
+    assert.ok(last);
+    return last.id;
+  }
+
+  const review = () => page.getByRole("dialog", { name: /Publish the .* Default View/ });
+  const progress = () => page.getByRole("status", { name: "Publication status" });
+  const unavailable = () => page.getByText("Table unavailable", { exact: true });
+
+  async function assertSummary(preview: PublicationPreview) {
+    await review().getByRole("heading", { name: `Publish the ${preview.tableName} Default View?` }).waitFor();
+    await review().getByText(`${preview.organizationName} · ${preview.databaseName}`, { exact: true }).waitFor();
+    await review().getByText(preview.message, { exact: true }).waitFor();
+  }
+
+  const driver: PublishingDriver = {
+    stop: stopHost,
+    async previewPublication(path) {
+      if ((await driver.openTable(path)).type === "Unavailable") {
+        assert.equal(await page.getByRole("button", { name: "Publish", exact: true }).count(), 0);
+        assert.equal(await review().count(), 0);
+        for (const name of ["606 Arts Space", "Rooms", "Tenants"]) {
+          assert.equal(await page.getByText(name, { exact: true }).count(), 0);
+        }
+        return { type: "Unavailable" };
+      }
+      const result = page.waitForResponse((response) => response.url().endsWith("/api/query")
+        && response.request().postDataJSON().type === "PreviewPublication");
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
+      const response = await result;
+      assert.equal(response.status(), 200);
+      const preview: PublicationPreview = await response.json();
+      await assertSummary(preview);
+      return preview;
+    },
+    async cancelPublication() {
+      await review().getByRole("button", { name: "Cancel", exact: true }).click();
+      await review().waitFor({ state: "hidden" });
+    },
+    async publishView(command) {
+      if (await unavailable().isVisible()) return { type: "Unavailable" };
+      if (!(await review().isVisible())) {
+        // Re-send the confirmed request after losing the reply.
+        return page.evaluate(async (body) => {
+          const response = await fetch("/api/execute", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+          });
+          if (!response.ok) throw new Error("Publication retry failed");
+          return response.json() as Promise<PublishViewResult>;
+        }, command);
+      }
+      const result = page.waitForResponse((response) => response.url().endsWith("/api/execute")
+        && response.request().postDataJSON().type === "PublishView");
+      await review().getByRole("button", { name: "Publish", exact: true }).click();
+      const response = await result;
+      assert.equal(response.status(), 200);
+      const outcome: PublishViewResult = await response.json();
+      if (outcome.type === "ReviewRequired") await assertSummary(outcome.preview);
+      else await review().waitFor({ state: "hidden" });
+      return outcome;
+    },
+    async publicationStatus(path) {
+      const received = page.waitForResponse((candidate) => candidate.url().endsWith("/api/query")
+        && candidate.request().postDataJSON().type === "GetPublicationStatus"
+        && candidate.request().postDataJSON().tableId === path.tableId);
+      if (!page.url().endsWith(tablePath(path))) await driver.openTable(path);
+      const response = await received;
+      assert.equal(response.status(), 200);
+      return response.json() as Promise<PublicationStatus>;
+    },
+    async observePublicationStatus(status) {
+      if (status.phase !== "Private") {
+        await progress().getByText("Public", { exact: true }).waitFor();
+        await progress().getByText(status.phase === "Publishing" ? "Publishing…" : status.phase, { exact: true }).waitFor();
+        if (status.retrying) await progress().getByText("Cells will retry automatically.", { exact: true }).waitFor();
+      } else assert.equal(await progress().count(), 0);
+    },
     useAccount: reopen,
     async createOrganization(name) {
       await visibleHome();
@@ -199,7 +294,7 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
     },
     async createDatabase(path, name) {
       await findOrganization(path.organizationId);
-      await create("Database", name);
+      await create("Database", name, repo && roomsPath.databaseId);
       const tile = databases().getByRole("link", { name, exact: true }).last();
       await tile.waitFor();
       const [database] = await visibleEntities(tile);
@@ -208,24 +303,25 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
     },
     async createTable(path, name) {
       await findDatabase(path);
-      await create("Table", name);
+      const first = await tables().getByRole("link").count() === 0;
+      await create("Table", name, repo && first ? roomsPath.tableId : undefined);
       await grid().waitFor();
       const [table] = await visibleEntities(tables().locator('a[aria-current="page"]'));
       assert.equal(table?.name, name);
       return table.id;
     },
     async addRecord(path, name) {
-      await driver.openTable(path);
-      await page.getByRole("button", { name: "Add record", exact: true }).click();
-      const draft = editorFor(page);
-      await draft.fill(name);
-      await draft.press("Enter");
-      await draft.waitFor({ state: "hidden" });
-      const saved = await observeTable(path);
-      assert.equal(saved.type, "OpenTable");
-      const last = saved.records.at(-1);
-      assert.ok(last);
-      return last.id;
+      if (!(await review().isVisible())) return addRecord(path, name);
+      // Add the intervening Room in a second tab while the review stays open.
+      assert.ok(context);
+      const reviewPage = page;
+      page = await context.newPage();
+      try {
+        return await addRecord(path, name);
+      } finally {
+        await page.close();
+        page = reviewPage;
+      }
     },
     async listOrganizations() {
       await visibleHome();
@@ -240,6 +336,7 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
       return visibleEntities(tables().getByRole("link"));
     },
     async openTable(path) {
+      if (page.url().endsWith(tablePath(path))) return observeTable(path);
       if (page.url().endsWith(databasePath(path)) || page.url().includes(databasePath(path) + "/tables/")) {
         const link = tables().locator(`a[href="${tablePath(path)}"]`);
         if (await link.count() === 1) await link.click();

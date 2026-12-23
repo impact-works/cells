@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { commandSchema, ConflictingId, querySchema, Unavailable, type Cells } from "@cells/application";
+import { commandSchema, ConflictingId, publishViewSchema, querySchema, Unavailable, type Cells } from "@cells/application";
 import { reportFailure } from "./diagnostics.js";
 
 export const loopback = "127.0.0.1";
@@ -31,7 +31,7 @@ function json(response: ServerResponse, status: number, body: unknown) {
   response.end(JSON.stringify(body));
 }
 
-export function createHttpServer(cells: Pick<Cells, "execute" | "query">, { index, assets }: Frontend) {
+export function createHttpServer(cells: Pick<Cells, "execute" | "query" | "publishView">, { index, assets }: Frontend) {
   const server = createServer({ requestTimeout: 15_000 }, async (request, response) => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("X-Content-Type-Options", "nosniff");
@@ -51,6 +51,8 @@ export function createHttpServer(cells: Pick<Cells, "execute" | "query">, { inde
       try {
         const body = await jsonBody(request);
         if (path === "/api/execute") {
+          const publish = publishViewSchema.safeParse(body);
+          if (publish.success) return json(response, 200, await cells.publishView(publish.data));
           const command = commandSchema.safeParse(body);
           if (!command.success) throw new InvalidRequest();
           return json(response, 200, await cells.execute(command.data));

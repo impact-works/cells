@@ -21,6 +21,10 @@ Open `screens/` in the verification run’s evidence. The browser command is `np
 | Four Tables at 390 px | `narrow-multi-table.png` | A single horizontal strip. The strip has scrolled to reveal the selected Lift passes tab, and Create Table stays on screen. Earlier tabs can sit offscreen. |
 | Long Table label at 390 px | `narrow-long-table-label.png` | The selected label ends in an ellipsis, the strip keeps the same height and Create Table stays visible. |
 
+| Publication summary | `desktop-publication-summary.png`, `narrow-publication-summary.png` | The review names Rooms, NCLT, 606 Arts Space, the Name Field, all three Rooms and future additions. Cancel receives initial focus. Both actions fit at 390 px. |
+| Published Rooms | `desktop-publication-published.png`, `narrow-publication-published.png` | The compact grid keeps the Name column and all three Rooms visible. Public is distinct from Published, and the toolbar explains what happens to later additions. |
+| Room saved during a delivery interruption | `desktop-publication-update-pending.png`, `narrow-publication-update-pending.png` | Pottery studio is visible as the fourth private save. Public stays visible alongside Update pending and the automatic retry message. |
+
 Desktop captures use 1440 × 900 CSS pixels. Narrow captures use 390 × 844. The Table strip test checks the four links, horizontal overflow, selected-tab visibility, ellipsis and page width.
 
 In the same browser output, find **the empty home renders both locally served DM Sans weights**. Its diagnostics show the fonts Chromium used for the description and heading in the desktop empty-home capture. A pass means every rendered glyph in those samples used `DMSans-Regular` or `DMSans-Bold` respectively, and both WOFF responses returned HTTP 200 from the app’s origin. Check the diagnostics for fallback fonts even when the screenshot looks plausible.

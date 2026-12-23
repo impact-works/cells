@@ -1,5 +1,6 @@
 import { useImperativeHandle, useRef, useState, type Ref } from "react";
-import type { TablePath, TableView } from "@cells/application";
+import type { PublicationStatus, TablePath, TableView } from "@cells/application";
+import { PublicationControl } from "./PublicationControl.js";
 import { execute, query, RequestError } from "./client.js";
 
 type Draft = {
@@ -14,11 +15,13 @@ type Props = {
   ref: Ref<GridHandle>;
   path: TablePath;
   initialTable: TableView;
+  initialPublication: PublicationStatus;
   onUnavailable(): void;
 };
 
-export function Grid({ ref, path, initialTable, onUnavailable }: Props) {
+export function Grid({ ref, path, initialTable, initialPublication, onUnavailable }: Props) {
   const [table, setTable] = useState(initialTable);
+  const [checkingPublication, setCheckingPublication] = useState(false);
   const [draft, setDraft] = useState<Draft>();
   const inFlight = useRef<Promise<boolean> | undefined>(undefined);
   const composing = useRef(false);
@@ -86,7 +89,11 @@ export function Grid({ ref, path, initialTable, onUnavailable }: Props) {
   const count = table.records.length;
   return (
     <>
-      <div className="grid-toolbar"><span className="grid-icon" aria-hidden="true" /> Grid view</div>
+      <div className="grid-toolbar">
+        <span className="grid-icon" aria-hidden="true" /> Grid view
+        <PublicationControl path={path} initialStatus={initialPublication} disabled={!!draft}
+          onUnavailable={onUnavailable} onChecking={setCheckingPublication} />
+      </div>
       <main className="grid-canvas">
         <div className="grid-scroll">
           <table aria-label="Grid view" className="records">
@@ -133,7 +140,7 @@ export function Grid({ ref, path, initialTable, onUnavailable }: Props) {
               </tr>}
               {!draft && <tr className="add-row">
                 <td colSpan={table.fields.length + 1}>
-                  <button ref={add} onClick={() => setDraft({ id: crypto.randomUUID(), name: "", state: "ready" })}>
+                  <button ref={add} disabled={checkingPublication} onClick={() => setDraft({ id: crypto.randomUUID(), name: "", state: "ready" })}>
                     <span aria-hidden="true">+</span> Add record
                   </button>
                 </td>

@@ -8,6 +8,8 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { TableView } from "@cells/application";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import type { ElicitResult } from "@modelcontextprotocol/sdk/types.js";
+import { publicRepoFixture, roomsPath } from "./support/public-repo.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createMcpServer } from "../packages/local/src/mcp.js";
 import { openMcpClient } from "./support/mcp.js";
@@ -24,7 +26,8 @@ async function withStore(run: (connect: (accountId: TestAccount) => ReturnType<t
 
 const expectedNames = [
   "add_record", "create_database", "create_organization", "create_table",
-  "list_databases", "list_organizations", "list_tables", "open_table",
+  "get_publication_status", "list_databases", "list_organizations", "list_tables", "open_table",
+  "preview_publication", "publish_view",
 ];
 
 function tableView(content: unknown): TableView {
@@ -33,7 +36,7 @@ function tableView(content: unknown): TableView {
   return content as TableView;
 }
 
-test("MCP discovers eight typed tools with full ancestry", async () => {
+test("MCP discovers typed tools with full ancestry", async () => {
   await withStore(async (connect) => {
     const client = await connect("colleen");
     try {
@@ -50,6 +53,9 @@ test("MCP discovers eight typed tools with full ancestry", async () => {
         list_databases: ["organizationId"],
         list_tables: ["organizationId", "databaseId"],
         open_table: ["organizationId", "databaseId", "tableId"],
+        preview_publication: ["organizationId", "databaseId", "tableId"],
+        get_publication_status: ["organizationId", "databaseId", "tableId"],
+        publish_view: ["organizationId", "databaseId", "tableId"],
       };
       for (const { name, inputSchema } of tools) {
         assert.equal(inputSchema.type, "object");
@@ -167,6 +173,7 @@ test("MCP uses the host Account", async () => {
 test("MCP reports unexpected tool failures without disclosing private values", async (t) => {
   const secret = "fictional-private-kid-name";
   const server = createMcpServer({
+    async publishView() { assert.fail("No publication expected"); },
     async execute() {
       throw Object.assign(new Error(secret), { code: "SQLITE_BUSY" });
     },
@@ -297,6 +304,86 @@ test("MCP stdio reports malformed transport input without disclosing private val
     assert.doesNotMatch(result.stderr, new RegExp(secret));
     assert.equal(result.stderr.trim(), "Cells MCP transport failed (SyntaxError)");
   } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("MCP publication accepts only the full View path", async () => {
+  await withStore(async (connect) => {
+    const client = await connect("matt");
+    try {
+      const { tools } = await client.listTools();
+      const publish = tools.find(({ name }) => name === "publish_view");
+      assert.ok(publish, "publish_view must be discoverable");
+      assert.deepEqual(Object.keys(publish.inputSchema.properties ?? {}).sort(), [
+        "databaseId", "organizationId", "tableId",
+      ]);
+      assert.equal(publish.inputSchema.additionalProperties, false);
+    } finally {
+      await client.close();
+    }
+  });
+});
+
+test("MCP requires explicit confirmation and discards an interrupted review", async (t) => {
+  const repo = await publicRepoFixture();
+  t.after(() => repo.close());
+  const directory = await mkdtemp(join(tmpdir(), "cells-mcp-approval-"));
+  const file = join(directory, "cells.sqlite");
+  let response: ElicitResult;
+  let interruption: ReturnType<typeof Promise.withResolvers<void>> | undefined;
+  let prompts = 0;
+  const client = await openMcpClient(file, "matt", { repo, async elicit(params) {
+    assert.equal(params.mode, "form");
+    assert.deepEqual(params.requestedSchema.properties, { publish: { type: "boolean", title: "Publish" } });
+    prompts++;
+    if (interruption) {
+      interruption.resolve();
+      return new Promise(() => undefined);
+    }
+    return response;
+  } });
+  try {
+    const { organizationId, databaseId, tableId } = roomsPath;
+    async function call(name: string, args: Record<string, unknown> = roomsPath) {
+      return client.callTool({ name, arguments: args });
+    }
+    assert.deepEqual((await call("create_database", { organizationId, id: databaseId, name: "606 Arts Space" }))
+      .structuredContent, { id: databaseId });
+    assert.deepEqual((await call("create_table", { organizationId, databaseId, id: tableId, name: "Rooms" }))
+      .structuredContent, { id: tableId });
+    assert.equal((await call("publish_view", { ...roomsPath, publish: true })).isError, true);
+    assert.equal(prompts, 0);
+    const answers: ElicitResult[] = [
+      { action: "decline" }, { action: "cancel" }, { action: "accept" },
+      { action: "accept", content: {} }, { action: "accept", content: { publish: false } },
+      { action: "accept", content: { publish: "true" } },
+      { action: "accept", content: { publish: true, extra: true } },
+    ];
+    for (const answer of answers) {
+      response = answer;
+      assert.deepEqual((await call("publish_view")).structuredContent, { type: "PublicationCancelled" });
+    }
+    const beforeDrop = prompts;
+    assert.equal(beforeDrop, answers.length);
+    interruption = Promise.withResolvers<void>();
+    const lost = call("publish_view");
+    await interruption.promise;
+    const rejected = assert.rejects(lost);
+    await client.close();
+    await rejected;
+    assert.equal(prompts, beforeDrop + 1);
+    const observer = await openMcpClient(file, "matt", { repo });
+    try {
+      const { structuredContent: status } = await observer.callTool({ name: "get_publication_status", arguments: roomsPath });
+      assert.ok(status && typeof status === "object" && "phase" in status);
+      assert.equal(status.phase, "Private");
+      assert.equal(repo.controls.writeRequests, 0);
+    } finally {
+      await observer.close();
+    }
+  } finally {
+    await client.close();
     await rm(directory, { recursive: true, force: true });
   }
 });

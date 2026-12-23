@@ -5,6 +5,6 @@ const shared = {
 
 export default shared;
 const privateTable = { ...shared, paths: ["tests/features/private-table.feature"] };
-export const browser = { ...privateTable, worldParameters: { driver: "browser" } };
+export const browser = { ...shared, worldParameters: { driver: "browser" } };
 export const atproto = { ...privateTable, worldParameters: { storage: "atproto" } };
-export const mcp = { ...privateTable, worldParameters: { driver: "mcp" } };
+export const mcp = { ...shared, worldParameters: { driver: "mcp" } };

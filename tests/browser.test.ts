@@ -7,10 +7,11 @@ import type { Route } from "playwright";
 import type { Command } from "@cells/application";
 import { editorFor, nameCellsFor, openBrowser, screenshot, tablePath } from "./support/browser.js";
 import { createHttpServer } from "../packages/local/src/http-server.js";
+import { publicRepoFixture, roomsPath, type PublicRepoFixture } from "./support/public-repo.js";
 import { openMcpClient } from "./support/mcp.js";
 
-async function session(t: TestContext, viewport?: { width: number; height: number }) {
-  const app = await openBrowser(viewport);
+async function session(t: TestContext, viewport?: { width: number; height: number }, repo?: PublicRepoFixture) {
+  const app = await openBrowser(viewport, repo);
   t.after(() => app.driver.close());
   return app;
 }
@@ -550,6 +551,7 @@ test("the HTTP host shuts down with an unused socket", async (t) => {
 test("HTTP logs unexpected errors without disclosing private values", async (t) => {
   const secret = "fictional-private-kid-name";
   const server = createHttpServer({
+    async publishView() { assert.fail("No publication expected"); },
     async execute() {
       throw new Error(secret, { cause: Object.assign(new Error(secret), { code: "SQLITE_BUSY" }) });
     },
@@ -590,3 +592,106 @@ test("HTTP logs unexpected errors without disclosing private values", async (t) 
     write.mock.restore();
   }
 });
+
+for (const [size, width, height] of [["desktop", 1440, 900], ["narrow", 390, 844]] as const) {
+  test(`${size} Rooms review, publication and automatic update`, async (t) => {
+    const repo = await publicRepoFixture();
+    const app = await session(t, { width, height }, repo);
+    t.after(() => repo.close());
+    const { driver } = app;
+    await driver.useAccount("matt");
+    const { organizationId, databaseId } = roomsPath;
+    assert.equal(await driver.createDatabase({ organizationId }, "606 Arts Space"), databaseId);
+    assert.equal(await driver.createTable({ organizationId, databaseId }, "Rooms"), roomsPath.tableId);
+    for (const name of ["Metal studio", "Wood studio", "Gallery"]) await driver.addRecord(roomsPath, name);
+    const { page } = app;
+
+    if (size === "desktop") {
+      await app.stopHost();
+      const client = await openMcpClient(app.file, "matt", { repo });
+      try {
+        const result = await client.callTool({ name: "publish_view", arguments: roomsPath });
+        assert.deepEqual(result.structuredContent, {
+          type: "UseCells", message: "Open NCLT → 606 Arts Space → Rooms in Cells and choose Publish.",
+        });
+        assert.equal(repo.controls.writeRequests, 0);
+      } finally {
+        await client.close();
+      }
+      await driver.restart();
+    }
+
+    const preview = await driver.previewPublication(roomsPath);
+    assert.equal(preview.type, "PreviewPublication");
+    assert.equal(preview.recordCount, 3);
+    const active = app.page;
+    const review = active.getByRole("dialog", { name: "Publish the Rooms Default View?" });
+    await screenshot(active, `${size}-publication-summary`);
+    const attempts: unknown[] = [];
+    await active.route("**/api/execute", async (route) => {
+      const command = route.request().postDataJSON();
+      if (command.type !== "PublishView") return route.continue();
+      attempts.push(command);
+      if (attempts.length === 1) await loseCommittedReply(route, app.origin);
+      else await route.continue();
+    });
+    await review.getByRole("button", { name: "Publish", exact: true }).click();
+    const retry = review.getByRole("button", { name: "Retry", exact: true });
+    await retry.click();
+    await review.waitFor({ state: "hidden" });
+    assert.equal(attempts.length, 2);
+    assert.deepEqual(attempts[0], attempts[1]);
+    const status = active.getByRole("status", { name: "Publication status" });
+    await status.getByText("Public", { exact: true }).waitFor();
+    await status.getByText("Published", { exact: true }).waitFor();
+    await screenshot(active, `${size}-publication-published`);
+
+    repo.controls.blocked = true;
+    await driver.addRecord(roomsPath, "Pottery studio");
+    await status.getByText("Update pending", { exact: true }).waitFor();
+    await status.getByText("Cells will retry automatically.", { exact: true }).waitFor();
+    await active.getByRole("cell", { name: "Pottery studio" }).waitFor();
+    await screenshot(active, `${size}-publication-update-pending`);
+    repo.controls.blocked = false;
+    await status.getByText("Published", { exact: true }).waitFor();
+
+    if (size === "desktop") {
+      const refuseStatus = async (route: Route) => {
+        if (route.request().postDataJSON().type !== "GetPublicationStatus") return route.continue();
+        await route.fulfill({ status: 503, json: { error: "Request failed" } });
+      };
+      await active.route("**/api/query", refuseStatus);
+      await active.reload();
+      await active.getByRole("heading", { name: "Couldn’t open Table" }).waitFor();
+      assert.equal(await active.getByRole("button", { name: "Add record" }).count(), 0);
+      await active.unroute("**/api/query", refuseStatus);
+
+      const received = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      await active.route("**/api/query", async (route) => {
+        if (route.request().postDataJSON().type === "GetPublicationStatus") {
+          received.resolve();
+          await release.promise;
+        }
+        await route.continue();
+      });
+      await active.reload();
+      try {
+        await received.promise;
+        assert.equal(await active.getByRole("button", { name: "Add record" }).count(), 0);
+      } finally {
+        release.resolve();
+      }
+      await status.getByText("Public", { exact: true }).waitFor();
+      await active.getByRole("button", { name: "Add record" }).waitFor();
+
+      await app.changeHostAccount("colleen");
+      await active.getByRole("heading", { name: "Table unavailable" }).waitFor();
+      for (const label of ["606 Arts Space", "Rooms", "Gallery", "Pottery studio", "Public"]) {
+        assert.equal(await active.getByText(label, { exact: true }).count(), 0);
+      }
+    } else {
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    }
+  });
+}

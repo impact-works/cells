@@ -239,3 +239,22 @@ h1, h2, a { overflow-wrap: anywhere; }
   .database-header h1 { font-size: 18px; }
   .table-tabs { padding-inline: 8px; }
 }
+
+.publication-control {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.publication-control button { padding: 4px 10px; }
+.publication-public { color: #20604d; background: #e2f3ec; border-radius: 4px; padding: 2px 6px; }
+.publication-hint { color: #514963; font-weight: 400; }
+.publication-review { font-weight: 400; }
+.publication-review h2 { margin-bottom: 5px; }
+.publication-review p { margin: 14px 0 0; }
+.publication-review .publication-context { margin-top: 0; color: #514963; font-size: 13px; }
+@media (max-width: 480px) {
+  .publication-control[role="status"] { flex-wrap: wrap; justify-content: flex-end; column-gap: 5px; row-gap: 0; }
+  .publication-hint { flex-basis: 100%; text-align: right; }
+}

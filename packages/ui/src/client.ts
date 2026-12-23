@@ -1,5 +1,5 @@
 import { useEffect, useState, type MouseEvent } from "react";
-import type { Command, DatabasePath, Query, ReadModel, TablePath } from "@cells/application";
+import type { Command, DatabasePath, PublishView, PublishViewResult, Query, ReadModel, TablePath } from "@cells/application";
 
 export class RequestError extends Error {
   constructor(readonly status: number) {
@@ -7,7 +7,7 @@ export class RequestError extends Error {
   }
 }
 
-async function request<Result>(endpoint: string, body: Command | Query, signal?: AbortSignal): Promise<Result> {
+async function request<Result>(endpoint: string, body: Command | PublishView | Query, signal?: AbortSignal): Promise<Result> {
   const response = await fetch("/api/" + endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -19,6 +19,7 @@ async function request<Result>(endpoint: string, body: Command | Query, signal?:
 }
 
 export const execute = (command: Command) => request<{ id: string }>("execute", command);
+export const publishView = (command: PublishView) => request<PublishViewResult>("execute", command);
 export const query = <Q extends Query>(input: Q, signal?: AbortSignal) =>
   request<Extract<ReadModel, { type: Q["type"] }>>("query", input, signal);
 

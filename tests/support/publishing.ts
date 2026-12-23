@@ -9,6 +9,7 @@ export interface PublishingDriver extends PrivateTableDriver {
   previewPublication(path: TablePath): Promise<PublicationPreview | { type: "Unavailable" }>;
   publishView(command: PublishView): Promise<PublishViewResult | { type: "Unavailable" }>;
   publicationStatus(path: TablePath): Promise<PublicationStatus>;
+  observePublicationStatus?(status: PublicationStatus): Promise<void>;
   cancelPublication(): Promise<void>;
   stop(): Promise<void>;
 }
@@ -40,7 +41,10 @@ async function publish(world: PrivateTableWorld) {
 async function waitForStatus(world: PrivateTableWorld, phase: PublicationStatus["phase"], retrying?: boolean) {
   for (let count = 0; count < 100; ++count) {
     const status = await driver(world).publicationStatus(roomsPath);
-    if (status.phase === phase && (retrying === undefined || status.retrying === retrying)) return status;
+    if (status.phase === phase && (retrying === undefined || status.retrying === retrying)) {
+      await driver(world).observePublicationStatus?.(status);
+      return status;
+    }
     await setTimeout(60);
   }
   assert.fail(`Rooms did not reach ${phase}`);

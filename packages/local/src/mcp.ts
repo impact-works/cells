@@ -1,4 +1,4 @@
-import { commandSchema, querySchema, ConflictingId, Unavailable, type Cells } from "@cells/application";
+import { commandSchema, querySchema, publishViewSchema, ConflictingId, Unavailable, type Cells } from "@cells/application";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -21,7 +21,7 @@ async function reply(operation: string, run: () => Promise<Record<string, unknow
   }
 }
 
-export function createMcpServer(cells: Pick<Cells, "execute" | "query">): McpServer {
+export function createMcpServer(cells: Pick<Cells, "execute" | "query" | "publishView">): McpServer {
   const server = new McpServer({ name: "cells", version: "0.0.0" });
 
   const commands = {
@@ -45,15 +45,52 @@ export function createMcpServer(cells: Pick<Cells, "execute" | "query">): McpSer
     ListDatabases: ["list_databases", "List the Databases in an Organization."],
     ListTables: ["list_tables", "List the Tables in a Database."],
     OpenTable: ["open_table", "Read a Table’s Fields and records by its full parent path."],
+    PreviewPublication: ["preview_publication", "Read the authorised publication summary for a Table’s Default View."],
+    GetPublicationStatus: ["get_publication_status", "Check the public decision and delivery progress for a Table’s Default View."],
   } as const;
   for (const schema of querySchema.options) {
     const { type: kind, ...fields } = schema.shape;
     const type = kind.value;
-    if (type === "PreviewPublication" || type === "GetPublicationStatus") continue;
     const [name, description] = queries[type];
     server.registerTool(name, { description, inputSchema: z.strictObject(fields, toolInputOptions) }, (args) =>
       reply(name, () => cells.query(querySchema.parse({ ...args, type }))));
   }
+
+  const { shape: path } = publishViewSchema.pick({ organizationId: true, databaseId: true, tableId: true });
+  server.registerTool("publish_view", {
+    description: "Make a Table’s Default View public after the user confirms a fresh summary.",
+    inputSchema: z.strictObject(path, toolInputOptions),
+  }, (args, { signal }) => reply("publish_view", async () => {
+    const status = await cells.query({ type: "GetPublicationStatus", ...args });
+    if (status.type !== "GetPublicationStatus") throw new Error("Unexpected publication status");
+    if (status.phase !== "Private") return { type: "ViewMadePublic" };
+    const preview = await cells.query({ type: "PreviewPublication", ...args });
+    if (preview.type !== "PreviewPublication") throw new Error("Unexpected publication preview");
+    const capability = server.server.getClientCapabilities()?.elicitation;
+    if (!capability || (!capability.form && capability.url)) {
+      return {
+        type: "UseCells",
+        message: `Open ${preview.organizationName} → ${preview.databaseName} → ${preview.tableName} in Cells and choose Publish.`,
+      };
+    }
+
+    const answer = await server.server.elicitInput({
+      mode: "form",
+      message: `Publish the ${preview.tableName} Default View?\n\n${preview.organizationName} · ${preview.databaseName}\n\n${preview.message}`,
+      requestedSchema: {
+        type: "object",
+        properties: { publish: { type: "boolean", title: "Publish" } },
+        required: ["publish"],
+      },
+    }, { signal, timeout: 60_000 }).catch(() => undefined);
+    if (signal.aborted || answer?.action !== "accept" || answer.content?.publish !== true || Object.keys(answer.content).length !== 1) {
+      return { type: "PublicationCancelled" };
+    }
+    return cells.publishView({
+      type: "PublishView", ...preview.path, fieldId: preview.field.id,
+      revision: preview.revision, destination: preview.destination,
+    });
+  }));
 
   return server;
 }

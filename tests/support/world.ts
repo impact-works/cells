@@ -54,10 +54,10 @@ Before({ timeout: 75_000 }, async function (this: PrivateTableWorld, { pickle })
   if (pickle.uri.endsWith("publish-rooms.feature")) this.publicRepo = await publicRepoFixture();
   if (this.parameters.driver === "browser") {
     const { openBrowser } = await import("./browser.js");
-    this.driver = (await openBrowser()).driver;
+    this.driver = (await openBrowser(undefined, this.publicRepo)).driver;
   } else if (this.parameters.driver === "mcp") {
     const { mcpDriver } = await import("./mcp.js");
-    this.driver = await mcpDriver();
+    this.driver = await mcpDriver(this.publicRepo);
   } else {
     const { directDriver } = await import("./direct.js");
     this.driver = await directDriver(this.parameters.storage, this.publicRepo);

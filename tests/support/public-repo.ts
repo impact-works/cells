@@ -6,14 +6,9 @@ import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-export const roomCollection = "test.nclt.room";
+import { roomCollection } from "../../packages/local/src/nclt.js";
+export { roomCollection, nclt as organization, roomsPath } from "../../packages/local/src/nclt.js";
 export const schemaCollection = "com.atproto.lexicon.schema";
-export const organization = { id: "05444fd7-6fda-4a32-8a57-513d6e399dc7", name: "NCLT", accountId: "matt" };
-export const roomsPath = {
-  organizationId: organization.id,
-  databaseId: "f2b603e5-6d11-4a01-8c20-380da55af906",
-  tableId: "444202f1-9669-4834-af62-25acdc018ab5",
-};
 
 type PublicRecord = { uri: string; cid: string; value: Record<string, unknown> };
 export const roomSchema = {

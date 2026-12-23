@@ -1,14 +1,11 @@
+import { resolve } from "node:path";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { openCells } from "./index.js";
+import { openLocalCells } from "./index.js";
 import { createMcpServer } from "./mcp.js";
 import { reportFailure } from "./diagnostics.js";
 
-const [file = "cells.sqlite", accountId = "colleen"] = process.argv.slice(2);
-
-try {
-  const cells = await (process.env.CELLS_STORAGE === "atproto"
-    ? openCells({ atproto: (await import("./atproto.js")).atprotoConfigFromEnv(), accountId })
-    : openCells({ file, accountId }));
+export async function runStdio(open: () => ReturnType<typeof openLocalCells>) {
+  const cells = await open();
   try {
     const server = createMcpServer(cells);
     const closed = new Promise<void>((resolve) => {
@@ -26,7 +23,14 @@ try {
   } finally {
     await cells.close();
   }
-} catch (error) {
-  reportFailure("MCP", "startup", error);
-  process.exitCode = 1;
+}
+
+if (import.meta.main ?? import.meta.filename === resolve(process.argv[1] ?? "")) {
+  const [file = "cells.sqlite", accountId = "colleen"] = process.argv.slice(2);
+  try {
+    await runStdio(() => openLocalCells(file, accountId));
+  } catch (error) {
+    reportFailure("MCP", "startup", error);
+    process.exitCode = 1;
+  }
 }

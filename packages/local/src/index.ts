@@ -96,3 +96,15 @@ export async function openGroupCells(configPath: string, {
     publishing: { path, destination: { origin: atproto.pds, repo: atproto.repo, collection }, writeFetch: publicFetch },
   });
 }
+
+export async function openLocalCells(file: string, accountId: string) {
+  if (process.env.CELLS_STORAGE === "group-host") {
+    const { nclt, roomsPath, roomCollection } = await import("./nclt.js");
+    return openGroupCells(file, { accountId, organization: nclt, path: roomsPath, collection: roomCollection });
+  }
+  if (process.env.CELLS_STORAGE === "atproto") {
+    const { atprotoConfigFromEnv } = await import("./atproto.js");
+    return openCells({ atproto: atprotoConfigFromEnv(), accountId });
+  }
+  return openCells({ file, accountId });
+}

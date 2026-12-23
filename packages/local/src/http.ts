@@ -4,9 +4,8 @@ import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "
 import { fileURLToPath } from "node:url";
 import { reportFailure } from "./diagnostics.js";
 import { createHttpServer, loopback } from "./http-server.js";
-import { openCells } from "./index.js";
+import { openLocalCells } from "./index.js";
 
-const [file = "cells.sqlite", accountId = "colleen", portValue = "4173"] = process.argv.slice(2);
 const types: Record<string, string> = {
   ".js": "text/javascript",
   ".css": "text/css",
@@ -16,7 +15,7 @@ const types: Record<string, string> = {
 
 class StartupError extends Error {}
 
-async function start() {
+export async function runHttp(file: string, portValue: string, open: (location: string) => ReturnType<typeof openLocalCells>) {
   const port = Number(portValue);
   if (!/^\d+$/.test(portValue) || !Number.isInteger(port) || port > 65535) {
     throw new StartupError("Expected a port from 0 to 65535.");
@@ -25,10 +24,10 @@ async function start() {
   const dist = await realpath(fileURLToPath(new URL("../../ui/dist/", import.meta.url)))
     .catch(() => { throw new StartupError("Build the UI with npm run build before starting Cells."); });
   if (process.env.CELLS_STORAGE === "atproto") {
-    const { atprotoConfigFromEnv } = await import("./atproto.js");
-    return serve(port, dist, () => openCells({ atproto: atprotoConfigFromEnv(), accountId }));
+    return serve(port, dist, () => open(file));
   }
 
+  const groupHost = process.env.CELLS_STORAGE === "group-host";
   const storePath = resolve(file);
   const location = await realpath(storePath).catch(async (error: NodeJS.ErrnoException) => {
     if (error.code !== "ENOENT") throw error;
@@ -36,13 +35,14 @@ async function start() {
   });
   const fromDist = relative(dist, location);
   if (!isAbsolute(fromDist) && fromDist !== ".." && !fromDist.startsWith(`..${sep}`)) {
-    throw new StartupError("Keep the SQLite file outside the built UI directory.");
+    const fileType = groupHost ? "Group Host configuration" : "SQLite file";
+    throw new StartupError(`Keep the ${fileType} outside the built UI directory.`);
   }
 
-  return serve(port, dist, () => openCells({ file: location, accountId }));
+  return serve(port, dist, () => open(groupHost ? file : location));
 }
 
-async function serve(port: number, dist: string, open: () => ReturnType<typeof openCells>) {
+async function serve(port: number, dist: string, open: () => ReturnType<typeof openLocalCells>) {
   const index = await readFile(resolve(dist, "index.html"));
   const assets = new Map<string, { type: string; bytes: Buffer }>();
   for (const entry of await readdir(resolve(dist, "assets"), { withFileTypes: true })) {
@@ -77,10 +77,13 @@ async function serve(port: number, dist: string, open: () => ReturnType<typeof o
   }
 }
 
-try {
-  await start();
-} catch (error) {
-  if (error instanceof StartupError) console.error(error.message);
-  else reportFailure("HTTP", "startup", error);
-  process.exitCode = 1;
+if (import.meta.main ?? import.meta.filename === resolve(process.argv[1] ?? "")) {
+  const [file = "cells.sqlite", accountId = "colleen", portValue = "4173"] = process.argv.slice(2);
+  try {
+    await runHttp(file, portValue, (location) => openLocalCells(location, accountId));
+  } catch (error) {
+    if (error instanceof StartupError) console.error(error.message);
+    else reportFailure("HTTP", "startup", error);
+    process.exitCode = 1;
+  }
 }

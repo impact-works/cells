@@ -13,19 +13,22 @@ export function Database({ path, tableId, navigate }: Props) {
   const [revision, setRevision] = useState(0);
   const [unavailable, setUnavailable] = useState(false);
   const grid = useRef<GridHandle>(null);
+  const hideUnavailable = useCallback(() => setUnavailable(true), []);
   const revealActiveTab = useCallback((tab: HTMLAnchorElement | null) => {
     tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, []);
   const { organizationId, databaseId } = path;
   const read = useCallback(async (signal: AbortSignal) => {
-    const [list, tableList, table] = await Promise.all([
+    const [list, tableList, table, publication] = await Promise.all([
       query({ type: "ListDatabases", organizationId }, signal),
       query({ type: "ListTables", organizationId, databaseId }, signal),
       tableId ? query({ type: "OpenTable", organizationId, databaseId, tableId }, signal) : undefined,
+      tableId ? query({ type: "GetPublicationStatus", organizationId, databaseId, tableId },
+        AbortSignal.any([signal, AbortSignal.timeout(10_000)])) : undefined,
     ]);
     const database = list.databases.find(({ id }) => id === databaseId);
     if (!database) throw new RequestError(404);
-    return { database, tables: tableList.tables, table };
+    return { database, tables: tableList.tables, table, publication };
   }, [organizationId, databaseId, tableId]);
 
   function follow(event: MouseEvent<HTMLDivElement>) {
@@ -55,7 +58,7 @@ export function Database({ path, tableId, navigate }: Props) {
     return <Notice title={error instanceof RequestError && error.status === 404
       ? `${entity} unavailable` : `Couldn’t open ${entity}`} />;
   }
-  const { database, tables, table } = load.data;
+  const { database, tables, table, publication } = load.data;
   return (
     <div className="database" onClick={follow}>
       <header className="database-header">
@@ -75,8 +78,8 @@ export function Database({ path, tableId, navigate }: Props) {
           <span aria-hidden="true">+</span> Create Table
         </button>
       </nav>
-      {table && tableId ? <Grid ref={grid} path={{ ...path, tableId }} initialTable={table}
-        onUnavailable={() => setUnavailable(true)} /> : (
+      {table && tableId && publication ? <Grid ref={grid} path={{ ...path, tableId }} initialTable={table} initialPublication={publication}
+        onUnavailable={hideUnavailable} /> : (
         <main className="database-blank">
           <span className="grid-icon empty-icon" aria-hidden="true" />
           <h2>{tables.length ? "Choose a Table" : "No Tables yet"}</h2>
