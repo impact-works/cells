@@ -703,3 +703,147 @@ for (const [size, width, height] of [["desktop", 1440, 900], ["narrow", 390, 844
     }
   });
 }
+
+async function roomsSession(t: TestContext) {
+  const repo = await publicRepoFixture();
+  t.after(() => repo.close());
+  const app = await session(t, undefined, repo);
+  await app.driver.useAccount("matt");
+  const { organizationId, databaseId } = roomsPath;
+  await app.driver.createDatabase({ organizationId }, "606 Arts Space");
+  await app.driver.createTable({ organizationId, databaseId }, "Rooms");
+  await app.driver.addRecord(roomsPath, "Gallery");
+  return app;
+}
+
+for (const outcome of ["failed write", "changed preview"] as const) {
+  test(`Rooms review recovers from two Escapes during a delayed ${outcome}`, async (t) => {
+    const app = await roomsSession(t);
+    const { page, origin } = app;
+    assert.ok(origin);
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    const review = page.getByRole("dialog", { name: "Publish the Rooms Default View?" });
+    await review.getByText(/Name of the one Room/).waitFor();
+
+    if (outcome === "changed preview") {
+      const tab = await page.context().newPage();
+      await tab.goto(origin + tablePath(roomsPath));
+      await tab.getByRole("button", { name: "Add record", exact: true }).click();
+      await editorFor(tab).fill("Pottery studio");
+      await editorFor(tab).press("Enter");
+      await tab.getByRole("cell", { name: "Pottery studio", exact: true }).waitFor();
+      await tab.close();
+      await page.bringToFront();
+    }
+
+    const request = page.waitForRequest((request) => request.url().endsWith("/api/execute")
+      && request.postDataJSON().type === "PublishView", { timeout: 3_000 });
+    const release = Promise.withResolvers<void>();
+    await page.route("**/api/execute", async (route) => {
+      await release.promise;
+      if (outcome === "failed write") await route.fulfill({ status: 503, json: { error: "Unavailable" } });
+      else await route.continue();
+    }, { times: 1 });
+
+    try {
+      await review.getByRole("button", { name: "Publish", exact: true }).click();
+      await request;
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+    } finally {
+      release.resolve();
+    }
+
+    const status = page.getByRole("status", { name: "Publication status" });
+    if (outcome === "failed write") {
+      await page.route("**/api/query", refusePublicationStatus);
+      await review.getByRole("button", { name: "Retry", exact: true }).click({ timeout: 3_000 });
+      await review.waitFor({ state: "hidden" });
+      await status.getByText("Public", { exact: true }).waitFor({ timeout: 3_000 });
+      await status.getByText("Couldn’t check publication status.", { exact: true }).waitFor({ timeout: 3_000 });
+      assert.ok(await page.getByRole("button", { name: "Add record", exact: true }).isDisabled());
+      await page.unroute("**/api/query", refusePublicationStatus);
+    } else {
+      await review.getByText(/Name of all 2 Rooms/).waitFor({ timeout: 3_000 });
+      await review.getByRole("button", { name: "Publish", exact: true }).click();
+    }
+    await status.getByText("Published", { exact: true }).waitFor();
+  });
+}
+
+async function refusePublicationStatus(route: Route) {
+  if (route.request().postDataJSON().type !== "GetPublicationStatus") return route.continue();
+  await route.fulfill({ status: 503, json: { error: "Unavailable" } });
+}
+
+for (const outage of [true, false]) {
+  test(`Rooms draft needs an explicit save after ${outage ? "publication status fails" : "another tab publishes"}`, async (t) => {
+    const app = await roomsSession(t);
+    const { page, origin } = app;
+    assert.ok(origin);
+    const tab = await page.context().newPage();
+    await tab.goto(origin + tablePath(roomsPath));
+    await tab.getByText("Private", { exact: true }).waitFor();
+
+    await page.bringToFront();
+    const add = page.getByRole("button", { name: "Add record", exact: true });
+    const unknown = page.getByText("Couldn’t check publication status.", { exact: true });
+    if (outage) {
+      await page.route("**/api/query", refusePublicationStatus);
+      await unknown.waitFor({ timeout: 3_000 });
+      assert.ok(await add.isDisabled());
+      await page.unroute("**/api/query", refusePublicationStatus);
+      await page.getByText("Private", { exact: true }).waitFor();
+    }
+    await add.click();
+    const draft = editorFor(page);
+    await draft.fill("Studio: North");
+    let writes = 0;
+    await page.route("**/api/execute", (route) => {
+      if (route.request().postDataJSON().type === "AddRecord") writes++;
+      return route.continue();
+    });
+
+    if (outage) {
+      await page.route("**/api/query", refusePublicationStatus);
+      await unknown.waitFor({ timeout: 3_000 });
+      assert.equal(await page.getByText("Private", { exact: true }).count(), 0);
+      assert.equal(await draft.getAttribute("readonly"), "");
+      await draft.press("Enter");
+      await page.getByRole("columnheader", { name: "Name" }).click();
+      assert.equal(writes, 0);
+      assert.equal(await draft.inputValue(), "Studio: North");
+    }
+
+    await tab.getByRole("button", { name: "Publish", exact: true }).click();
+    const review = tab.getByRole("dialog", { name: "Publish the Rooms Default View?" });
+    await review.getByRole("button", { name: "Publish", exact: true }).click();
+    await tab.getByRole("status", { name: "Publication status" }).getByText("Published", { exact: true }).waitFor();
+    if (outage) {
+      assert.ok(await unknown.isVisible());
+      await page.unroute("**/api/query", refusePublicationStatus);
+    }
+
+    const status = page.getByRole("status", { name: "Publication status" });
+    await status.getByText("Published", { exact: true }).waitFor();
+    await page.bringToFront();
+    await draft.focus();
+    await page.getByRole("columnheader", { name: "Name" }).click();
+    assert.equal(await draft.inputValue({ timeout: 3_000 }), "Studio: North");
+    assert.equal(writes, 0);
+    await page.getByRole("button", { name: "Save record", exact: true }).click();
+    await page.getByRole("cell", { name: "Studio: North", exact: true }).waitFor();
+    assert.equal(writes, 1);
+
+    if (outage) {
+      await page.route("**/api/query", refusePublicationStatus);
+      await unknown.waitFor({ timeout: 3_000 });
+      assert.ok(await status.getByText("Public", { exact: true }).isVisible());
+      assert.equal(await status.getByText("Published", { exact: true }).count(), 0);
+      assert.ok(await add.isDisabled());
+      await page.unroute("**/api/query", refusePublicationStatus);
+      await status.getByText("Published", { exact: true }).waitFor();
+      assert.ok(await add.isEnabled());
+    }
+  });
+}

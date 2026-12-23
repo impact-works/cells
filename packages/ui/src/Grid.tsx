@@ -1,4 +1,4 @@
-import { useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useCallback, useImperativeHandle, useRef, useState, type Ref } from "react";
 import type { PublicationStatus, TablePath, TableView } from "@cells/application";
 import { PublicationControl } from "./PublicationControl.js";
 import { execute, query, RequestError } from "./client.js";
@@ -6,6 +6,7 @@ import { execute, query, RequestError } from "./client.js";
 type Draft = {
   id: string;
   name: string;
+  confirmSave?: boolean;
   state: "ready" | "saving" | "refreshing" | "failed" | "refresh-failed" | "dismiss-failed";
 };
 
@@ -23,6 +24,14 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
   const [table, setTable] = useState(initialTable);
   const [checkingPublication, setCheckingPublication] = useState(false);
   const [draft, setDraft] = useState<Draft>();
+  const publication = useRef<PublicationStatus | null>(initialPublication);
+  const observePublication = useCallback((status: PublicationStatus | null) => {
+    if (!status || (publication.current?.phase === "Private" && status.phase !== "Private")) {
+      setDraft((draft) => draft && !draft.confirmSave ? { ...draft, confirmSave: true } : draft);
+    }
+    publication.current = status;
+    setCheckingPublication(status === null);
+  }, []);
   const inFlight = useRef<Promise<boolean> | undefined>(undefined);
   const composing = useRef(false);
   const add = useRef<HTMLButtonElement>(null);
@@ -62,9 +71,11 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
     return inFlight.current;
   }
 
-  function save(restoreFocus: boolean) {
+  function save(restoreFocus: boolean, explicit = false) {
     if (!draft?.name.trim() || composing.current) return undefined;
-    return finish(draft.state === "refresh-failed" ? "refresh" : "save", restoreFocus);
+    if (draft.state === "refresh-failed") return finish("refresh", restoreFocus);
+    if (!publication.current || (draft.confirmSave && !explicit)) return undefined;
+    return finish("save", restoreFocus);
   }
 
   function dismiss() {
@@ -77,7 +88,7 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
     saveBeforeLeaving() {
       if (inFlight.current) return inFlight.current;
       if (!draft?.name.trim()) return undefined;
-      if (draft.state === "ready" && !composing.current) return save(false);
+      if (draft.state === "ready") return save(false) ?? Promise.resolve(false);
       return Promise.resolve(false);
     },
   }));
@@ -86,6 +97,7 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
     : draft?.state === "refresh-failed" ? "Record saved. Couldn’t refresh the Table."
     : draft?.state === "dismiss-failed" ? "Couldn’t refresh the Table before closing the draft."
     : undefined;
+  const needsConfirmation = draft?.state === "ready" && draft.confirmSave;
   const count = table.records.length;
   return (
     <>
@@ -93,7 +105,7 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
         <span className="grid-icon" aria-hidden="true" />
         <span className="grid-label">Grid view</span>
         <PublicationControl path={path} initialStatus={initialPublication} disabled={!!draft}
-          onUnavailable={onUnavailable} onChecking={setCheckingPublication} />
+          onUnavailable={onUnavailable} onStatus={observePublication} />
       </div>
       <main className="grid-canvas">
         <div className="grid-scroll">
@@ -121,8 +133,8 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
               {draft && <tr className="draft-row">
                 <th scope="row" className="row-number">{count + 1}</th>
                 <td className="draft-cell">
-                  <input autoFocus aria-label="Record name" aria-describedby={problem ? "save-status" : undefined}
-                    placeholder="Enter a name" value={draft.name} readOnly={draft.state !== "ready"}
+                  <input autoFocus aria-label="Record name" aria-describedby={problem || needsConfirmation ? "save-status" : undefined}
+                    placeholder="Enter a name" value={draft.name} readOnly={draft.state !== "ready" || checkingPublication}
                     onChange={(event) => setDraft({ ...draft, name: event.target.value })}
                     onCompositionStart={() => { composing.current = true; }}
                     onCompositionEnd={() => { composing.current = false; }}
@@ -131,7 +143,7 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
                       if (event.nativeEvent.isComposing || composing.current) return;
                       if (event.key === "Enter") {
                         event.preventDefault();
-                        void save(true);
+                        void save(true, true);
                       } else if (event.key === "Escape") {
                         event.preventDefault();
                         dismiss();
@@ -150,11 +162,20 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
           </table>
           {draft?.state === "saving" && <div className="save-message" role="status">Saving…</div>}
           {draft?.state === "refreshing" && <div className="save-message" role="status">Refreshing Table…</div>}
+          {needsConfirmation && <div className="save-message">
+            <span role="status" id="save-status">Review the publication status before saving this record.</span>
+            <div className="save-actions">
+              <button className="secondary-button" onClick={dismiss}>Cancel</button>
+              <button className="primary-button" disabled={checkingPublication || !draft.name.trim()}
+                onClick={() => void save(true, true)}>Save record</button>
+            </div>
+          </div>}
           {problem && <div className="save-message failed">
             <span role="alert" id="save-status">{problem}</span>
             <div className="save-actions">
               <button className="secondary-button" onClick={dismiss}>Cancel</button>
-              <button className="primary-button" onClick={() => void save(true)}>
+              <button className="primary-button" disabled={checkingPublication && draft?.state !== "refresh-failed"}
+                onClick={() => void save(true, true)}>
                 {draft?.state === "refresh-failed" ? "Retry refresh" : "Retry save"}
               </button>
             </div>
