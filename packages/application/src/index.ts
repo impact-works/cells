@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { checkDatabaseIds, decideDatabase } from "./database.js";
-import { ConflictingId, loadOrganization, requireOrganization, type OrganizationAccess } from "./organization.js";
+import { ConflictingId, loadOrganization, requireOrganization, Unavailable, type OrganizationAccess } from "./organization.js";
 import { readModel } from "./queries.js";
-import { databaseStream, organizationStream, VersionConflict, type StreamStore } from "./store.js";
+import { databaseStream, databaseStreamPrefix, organizationStream, VersionConflict, type StreamStore } from "./store.js";
 
 const idSchema = z.uuid().toLowerCase();
 const id = idSchema;
@@ -85,6 +85,7 @@ export function createCells({ accountId, store, newId, preconfiguredOrganization
           if (organization.name !== command.name) throw new ConflictingId();
           return { version };
         }
+        if ((await store.listStreams(databaseStreamPrefix(id))).length > 0) throw new Unavailable();
         return { version, event: { type: "OrganizationCreated", data: { id, accountId, name: command.name } } as const };
       }
 

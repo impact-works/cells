@@ -3,7 +3,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { databaseStream, databaseStreamPrefix, organizationStream, VersionConflict, type CellsEvent } from "@cells/application";
+import {
+  databaseStream, databaseStreamPrefix, organizationStream, Unavailable, VersionConflict, type CellsEvent, type ReadModel,
+} from "@cells/application";
 import { openCells } from "@cells/local";
 import { openAtprotoStreamStore } from "../packages/local/src/atproto.js";
 import { openMemoryStore } from "../packages/local/src/memory.js";
@@ -75,6 +77,69 @@ test("reopening a legacy SQLite store fails and leaves its mixed events intact",
     assert.deepEqual(await reader.listStreams(databaseStreamPrefix(wildflowerId)), []);
   } finally {
     await reader.close();
+  }
+});
+
+test("reopening a configured Organization's SQLite data without its binding cannot claim it", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "cells-store-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const file = join(directory, "cells.sqlite");
+  const organizationId = "7036a4e4-3af8-48d2-85bd-8f79b4b0473a";
+  const databaseId = "7036a4e4-3af8-48d2-85bd-8f79b4b0473b";
+  const tableId = "7036a4e4-3af8-48d2-85bd-8f79b4b0473c";
+  const preconfiguredOrganization = { id: organizationId, name: "NCLT", accountId: "matt" };
+  const open = { type: "OpenTable", organizationId, databaseId, tableId } as const;
+  const write = await openCells({ accountId: "matt", file, preconfiguredOrganization });
+  let saved: ReadModel;
+  try {
+    await write.execute({ type: "CreateDatabase", id: databaseId, organizationId, name: "606 Arts Space" });
+    await write.execute({ type: "CreateTable", id: tableId, organizationId, databaseId, name: "Rooms" });
+    saved = await write.query(open);
+  } finally {
+    await write.close();
+  }
+
+  const unconfigured = await openCells({ accountId: "colleen", file });
+  try {
+    await assert.rejects(unconfigured.execute({ type: "CreateOrganization", id: organizationId, name: "NCLT" }), Unavailable);
+    await assert.rejects(unconfigured.query(open), Unavailable);
+  } finally {
+    await unconfigured.close();
+  }
+  const store = await openSQLiteStore(file);
+  try {
+    assert.deepEqual(await store.read(organizationStream(organizationId)), { version: 0n, events: [] });
+  } finally {
+    await store.close();
+  }
+  const configured = await openCells({ accountId: "matt", file, preconfiguredOrganization });
+  try {
+    assert.deepEqual(await configured.query(open), saved);
+  } finally {
+    await configured.close();
+  }
+});
+
+test("a configured binding cannot override a different local creator in SQLite", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "cells-store-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const file = join(directory, "cells.sqlite");
+  const writer = await openCells({ accountId: "colleen", file });
+  try {
+    await writer.execute({ type: "CreateOrganization", id: wildflowerId, name: "Wildflower" });
+  } finally {
+    await writer.close();
+  }
+
+  const configured = await openCells({
+    accountId: "matt", file,
+    preconfiguredOrganization: { id: wildflowerId, name: "Wildflower", accountId: "matt" },
+  });
+  try {
+    await assert.rejects(configured.query({ type: "ListOrganizations" }), Unavailable);
+    await assert.rejects(configured.query({ type: "ListDatabases", organizationId: wildflowerId }), Unavailable);
+  } finally {
+    await configured.close();
   }
 });
 

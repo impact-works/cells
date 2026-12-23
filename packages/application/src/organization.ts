@@ -38,12 +38,12 @@ export async function loadOrganization(
   if (configured && (configured.id !== organizationId || configured.accountId !== accountId)) throw new Unavailable();
   const { version, events } = await store.read(organizationStream(organizationId));
   const first = events[0];
-  const organization = configured ?? (first?.type === "OrganizationCreated" ? first.data : undefined);
-  if (organization && (organization.id !== organizationId || organization.accountId !== accountId)) {
+  const local = first?.type === "OrganizationCreated" ? first.data : undefined;
+  if (local && (local.id !== organizationId || local.accountId !== accountId || (configured && local.name !== configured.name))) {
     throw new Unavailable();
   }
   checkOrganizationHistory(events);
-  return { version, organization };
+  return { version, organization: configured ?? local };
 }
 
 export async function requireOrganization(
@@ -58,8 +58,9 @@ export async function listOrganizations(
   store: StreamStore, accountId: string, configured?: OrganizationAccess,
 ): Promise<NamedEntity[]> {
   if (configured) {
-    const { id, name } = configured;
-    return configured.accountId === accountId ? [{ id, name }] : [];
+    if (configured.accountId !== accountId) return [];
+    const { id, name } = await requireOrganization(store, configured.id, accountId, configured);
+    return [{ id, name }];
   }
 
   const organizations: NamedEntity[] = [];
