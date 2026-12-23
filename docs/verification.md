@@ -54,3 +54,17 @@ The published packages match the versions at the upstream revision cited in the 
 The adapter contract tests were written before implementation. Managed scratch refused the initial pre-implementation test command with exit 125 at the root filesystem capacity threshold. The initial failing result was never observed. The later passing results above are from `f2395eb`.
 
 The SQLite test hosts initially inherited `CELLS_STORAGE=atproto` and both targeted tests failed without Space connection details. With the SQLite backend set explicitly in those child processes, a fresh managed scratch install and UI build passed. Under the same ambient setting, `browser to MCP restart` and `MCP stdio reports startup failures by SQLite code without disclosing private values` both passed.
+
+## Iteration 003 · Publish the Rooms View
+
+On 23 December 2026, managed scratch verified clean archives of Cells commit `5da9f5b8b0bea4388c804a97cf93bf0857b9d39a` with Node.js v24.21.0. The browser was Chromium 156.0.8078.47. The [Group Host runbook](iterations/003-publish-the-rooms-view/reproduce.md) describes both the automated and interactive checks.
+
+| Command | Observed result |
+| --- | --- |
+| `npm run verify -- --archive 5da9f5b8b0bea4388c804a97cf93bf0857b9d39a` | Exit 0. The clean install, verification runner, typecheck, 66 unit tests, four sets of 15 shared scenarios, UI build, 22 browser tests, landing-page checks and audit passed. Every shared driver ran all 11 publishing scenarios and the four private Table scenarios. |
+| `npm run test:group-host` | Exit 0. Both tests passed on the pinned loopback Group Host 0.15.0 build at `538c4f5`. Cells over MCP accepted the review, and the independent reader returned three Rooms twice while Cells was stopped. A new Cells process rotated the refresh token and replayed the completed View without changing the public repository commit. Pottery studio appeared automatically, with all three original IDs preserved. A Tenant save left the public YAML and commit unchanged. Anonymous private reads were denied, the public collection list showed only the Lexicon and Rooms, and the CAR passed the private marker checks. |
+| `npm run test:atproto` through the disposable 002 PDS runner | Exit 0. Three live adapter tests, seven store tests and all four private Table scenarios passed on the published `@atproto/dev-env@0.10.2` and `@atproto/pds@0.7.2` packages. |
+
+The managed run saved the report, sanitized live logs and screenshots under `$BB_THREAD_STORAGE/003/5da9f5b8b0bea4388c804a97cf93bf0857b9d39a/`. The browser run is `2026-12-23T08-35-26-283Z-wHakKr`. It captured the summary, Published and Update pending at both 1440 × 900 and 390 × 844. The first captures showed the Grid view label wrapping at 390 px. The final captures show that label on one line, the confirmation actions visible and the fourth Room present during retry. See the [visual review guide](visual-review.md).
+
+The live checks use fictional data and disposable loopback hosts. The browser suite uses a loopback repository fixture for delivery failures and the MCP confirmation is exercised with an SDK client. It verifies the server’s authorization and elicitation behavior within the design’s client trust assumption.
