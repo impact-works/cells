@@ -644,6 +644,12 @@ for (const [size, width, height] of [["desktop", 1440, 900], ["narrow", 390, 844
     const status = active.getByRole("status", { name: "Publication status" });
     await status.getByText("Public", { exact: true }).waitFor();
     await status.getByText("Published", { exact: true }).waitFor();
+    const gridLabel = active.getByText("Grid view", { exact: true });
+    assert.equal(await gridLabel.evaluate((label) => {
+      const text = document.createRange();
+      text.selectNodeContents(label);
+      return text.getClientRects().length;
+    }), 1);
     await screenshot(active, `${size}-publication-published`);
 
     repo.controls.blocked = true;

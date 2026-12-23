@@ -90,7 +90,8 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
   return (
     <>
       <div className="grid-toolbar">
-        <span className="grid-icon" aria-hidden="true" /> Grid view
+        <span className="grid-icon" aria-hidden="true" />
+        <span className="grid-label">Grid view</span>
         <PublicationControl path={path} initialStatus={initialPublication} disabled={!!draft}
           onUnavailable={onUnavailable} onChecking={setCheckingPublication} />
       </div>

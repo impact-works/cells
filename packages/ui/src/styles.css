@@ -174,7 +174,8 @@ h1, h2, a { overflow-wrap: anywhere; }
 .empty-icon { width: 28px; height: 24px; color: #7357c5; }
 .grid-toolbar {
   display: flex;
-  flex: 0 0 41px;
+  flex: 0 0 auto;
+  min-height: 41px;
   align-items: center;
   gap: 8px;
   padding: 0 16px;
@@ -182,7 +183,8 @@ h1, h2, a { overflow-wrap: anywhere; }
   background: white;
   font-weight: 700;
 }
-.grid-toolbar .grid-icon { color: #4b50bd; }
+.grid-toolbar .grid-icon { flex: none; color: #4b50bd; }
+.grid-label { white-space: nowrap; }
 .database-blank { flex: 1; padding: 56px 20px; text-align: center; background: var(--canvas); }
 .grid-canvas { display: flex; flex: 1; flex-direction: column; min-height: 0; background: var(--canvas); }
 .grid-scroll { flex: 1; overflow: auto; }
@@ -241,6 +243,7 @@ h1, h2, a { overflow-wrap: anywhere; }
 }
 
 .publication-control {
+  min-width: 0;
   margin-left: auto;
   display: flex;
   align-items: center;

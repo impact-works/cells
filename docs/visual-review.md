@@ -20,7 +20,6 @@ Open `screens/` in the verification run’s evidence. The browser command is `np
 | Unavailable Table | `desktop-table-unavailable.png` | The notice and route home are clear. Private names and records are absent. |
 | Four Tables at 390 px | `narrow-multi-table.png` | A single horizontal strip. The strip has scrolled to reveal the selected Lift passes tab, and Create Table stays on screen. Earlier tabs can sit offscreen. |
 | Long Table label at 390 px | `narrow-long-table-label.png` | The selected label ends in an ellipsis, the strip keeps the same height and Create Table stays visible. |
-
 | Publication summary | `desktop-publication-summary.png`, `narrow-publication-summary.png` | The review names Rooms, NCLT, 606 Arts Space, the Name Field, all three Rooms and future additions. Cancel receives initial focus. Both actions fit at 390 px. |
 | Published Rooms | `desktop-publication-published.png`, `narrow-publication-published.png` | The compact grid keeps the Name column and all three Rooms visible. Public is distinct from Published, and the toolbar explains what happens to later additions. |
 | Room saved during a delivery interruption | `desktop-publication-update-pending.png`, `narrow-publication-update-pending.png` | Pottery studio is visible as the fourth private save. Public stays visible alongside Update pending and the automatic retry message. |
