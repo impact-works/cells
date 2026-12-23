@@ -198,8 +198,9 @@ const keys = await generateKeyPair("ES256", { extractable: true });
 const identity = directoryAndIdentity(await exportJWK(keys.publicKey));
 const localDirectory = await listen(identity);
 const member = `did:web:${new URL(localDirectory).host.replace(":", "%3A")}`;
-const host = spawn(binary, [], { stdio: "ignore", env: {
-  LD_PRELOAD: restriction, PORT: port, PUBLIC_URL: origin, DATA_DIR: join(directory, "data"),
+// The loader splits LD_PRELOAD on spaces and colons. Use a fixed path inside the private fixture directory.
+const host = spawn(binary, [], { cwd: directory, stdio: "ignore", env: {
+  LD_PRELOAD: "./loopback.so", PORT: port, PUBLIC_URL: origin, DATA_DIR: join(directory, "data"),
   PLC_URL: localDirectory, HANDLE_RESOLVERS: localDirectory, DNS_SERVERS: "127.0.0.1:9",
   DID_WEB_SCHEME: "http", HOST_ADMINS: member, ACTOR_SEARCH: localDirectory,
   PDS_CRAWLERS: "", SIGNUP_PDS: localDirectory, RUST_LOG: "error",

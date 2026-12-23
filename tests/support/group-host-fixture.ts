@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 export async function groupHostFixture(t: TestContext): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), "cells-group-host-"));
   const fixture = fork(fileURLToPath(new URL("../../scripts/group-host-local.mjs", import.meta.url)), [
-    join(directory, "fixture"),
+    join(directory, "fixture with spaces:loopback"),
   ], { execArgv: ["--import", import.meta.resolve("tsx")], stdio: ["ignore", "ignore", "inherit", "ipc"] });
   const exited = once(fixture, "exit");
   t.after(async () => {
