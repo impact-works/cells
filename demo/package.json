@@ -1,0 +1,10 @@
+{
+  "name": "cells-demo-identity",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@atproto/dev-env": "0.10.2",
+    "@atproto/pds": "0.7.2",
+    "jose": "6.3.1"
+  }
+}
