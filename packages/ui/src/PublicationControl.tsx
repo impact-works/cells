@@ -71,6 +71,7 @@ export function PublicationControl({ path, initialStatus, disabled, onUnavailabl
   return <>
     {checking && !isPublic && <div className="publication-control" role="status">Checking publication…</div>}
     {!checking && status.canPublish && <div className="publication-control">
+      <span>Private</span>
       {openingFailed && <span role="alert">Couldn’t load the summary.</span>}
       <button ref={trigger} className="secondary-button" disabled={disabled || opening}
         onClick={() => void openReview()}>{opening ? "Loading…" : "Publish"}</button>

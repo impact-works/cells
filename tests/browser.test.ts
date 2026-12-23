@@ -621,6 +621,8 @@ for (const [size, width, height] of [["desktop", 1440, 900], ["narrow", 390, 844
       await driver.restart();
     }
 
+    await driver.openTable(roomsPath);
+    await app.page.getByText("Private", { exact: true }).waitFor();
     const preview = await driver.previewPublication(roomsPath);
     assert.equal(preview.type, "PreviewPublication");
     assert.equal(preview.recordCount, 3);
