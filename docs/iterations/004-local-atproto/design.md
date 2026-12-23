@@ -1,6 +1,6 @@
 # Iteration 004 · Run the Rooms demo on a laptop
 
-**Proposed technical iteration.** Matt wants to open Cells on his Mac as **Matt**, with **NCLT** ready. He should be able to try [the 003 stories](../../story-maps/from-source-to-shared-data.md#003--publish-the-rooms-view) without signing in, configuring an AT Protocol account or compiling a Linux networking workaround.
+**Approved technical iteration.** Matt wants to open Cells on his Mac as **Matt**, with **NCLT** ready. He should be able to try [the 003 stories](../../story-maps/from-source-to-shared-data.md#003--publish-the-rooms-view) without signing in, configuring an AT Protocol account or compiling a Linux networking workaround.
 
 Setup automatically authorises Cells to act for the fictional NCLT. **Only Matt's confirmation makes Rooms public.** Here, public means anyone on the laptop can read the published records without credentials. The demo never publishes to the internet.
 
