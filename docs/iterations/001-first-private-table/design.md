@@ -1,6 +1,6 @@
 # Iteration 001 · First private Table design
 
-**Approved.** This is the first demonstration within [iteration 001](../../story-maps/from-source-to-shared-data.md#proposed-first-iteration). The [implementation plan](plan.md) covers real local persistence, fake external services and an Airtable-style grid.
+**Approved and implemented locally.** This design covers the first demonstration of [iteration 001](../../story-maps/from-source-to-shared-data.md#proposed-first-iteration). [Run the demo](../../../README.md#run-the-local-private-table-demo) or read the [implementation plan](plan.md).
 
 ## What to demonstrate
 
@@ -8,37 +8,28 @@ In this fictional example, Colleen starts with an Account and no Organizations. 
 
 This exercises **Create an Organization**, **Create a Database**, the initial Table and Name Field in **Define Tables and Fields**, and **Add a record to a Table by hand**. Use the same capabilities for arbitrary names. Wildflower and Kids are example data.
 
-Stop at that first saved row. Email sign-up, additional Fields, renaming, type changes, Links, creating records while linking and editing saved records remain in iteration 001. Sharing, imports and publishing stay deferred. Use fictional data only. The [verification required for private records](../../DECISIONS.md#design-choices) still applies.
+The demonstration ends at the first saved row. The Table can hold more records. Email sign-up, additional Fields, renaming, type changes, Links, creating records while linking and editing saved records were outside this demonstration, as were sharing, imports and publishing. Use fictional data only. The [verification required for private records](../../DECISIONS.md#design-choices) still applies.
 
 ## Approaches
 
 An in-memory demonstration makes resets easy but loses Sam on restart. Using live services throughout would test more boundaries but require external accounts and make failure cases harder to reproduce. We chose real local persistence with fake external services so the first demonstration can prove recovery while staying self-contained.
 
-Use a file-backed [Emmett SQLite event store](https://event-driven-io.github.io/emmett/event-stores/sqlite.html) for this single-process demonstration. It needs no separate database server. Production storage, concurrency across servers and coordination with real Space writes remain open. Verify a write, close and reopen against the chosen adapter version first.
+The single-process demo uses a file-backed [Emmett SQLite event store](https://event-driven-io.github.io/emmett/event-stores/sqlite.html). The [storage tests](../../../tests/store.test.ts) check that a fresh connection can discover and read a saved Organization. Production storage, concurrency across servers and coordination with real Space writes remain open.
 
 ## Behaviour
 
-Use the [Cells vocabulary](../../lexicon.md) and one set of examples for all [three Cucumber drivers](../../adrs/0005-share-cucumber-features.md).
-
-[Executable examples for keeping a private Table](../../../tests/features/private-table.feature).
+The [private Table scenarios](../../../tests/features/private-table.feature) use the [Cells vocabulary](../../lexicon.md). The [step definitions](../../../tests/support/steps.ts) run the same examples [directly, through MCP or through the React grid](../../adrs/0005-share-cucumber-features.md).
 
 ## Model for this example
 
-**Organization access.** A local fake supplies a stable authenticated Account identity across restarts. Only the test host selects the actor. Both interfaces use the [same application package](../../adrs/0001-share-one-application-package.md). The application resolves authority from the stored Organization for every read and write, including direct requests by ID. A rejected request reveals no private values and records no change.
+**Organization access.** The host supplies a fake Account ID. Both interfaces use the [same application package](../../adrs/0001-share-one-application-package.md). The creator administers the whole Organization. Cells checks the creator’s Account ID on reads and writes, including retries and direct requests by ID. A denied request reveals no private values and records no change.
 
-**Data.** For this small example, use one event stream per Organization as the consistency boundary. It keeps parent existence and administrator authority together. It serializes unrelated writes within one Organization and replay cost grows with the roster. Reconsider this boundary before extending it to large or collaborative Databases.
+**Data.** Iteration 001 kept the Organization and its Databases in one event stream. Each Database belongs to an Organization, each Table to a Database and each record to a Table. Cells checks the full path before accepting a change. Iteration 003 separated [Organization and Database streams](../../domain-model.md#organization-and-database-streams).
 
-- `CreateOrganization` starts an unused Organization ID. `OrganizationCreated` records its ID, name and creator’s Account ID. The creator becomes its administrator.
-- `CreateDatabase` requires that Organization. `DatabaseCreated` records the parent ID, Database ID and name. The Database appears under its owner.
-- `CreateTable` requires a Database in that Organization. `TableCreated` records the Database ID, Table ID, name and initial Primary field definition with its own ID, label Name and type Text. The Table and Field appear together.
-- `AddRecord` requires that Table and its Primary field. `RecordAdded` records the Table ID, record ID and Text value keyed by Field ID. The default View shows the new row. Use [stable IDs](../../domain-model.md#record-identity-and-labels) for references. A retry with the same ID and identical creation data returns the existing result. Conflicting reuse fails. Check authority before returning a prior result. Use the stream version to guard appends and recheck the rules on contention.
-
-**Saving and reading.** Acknowledge a save after the event append commits. On a failed append, report failure and leave the saved roster unchanged. On an uncertain outcome, check the original ID before retrying. Build the navigation and Table queries from committed events. For this example, bring reads up to date before returning them. Replay must preserve identities and produce no external effects.
+**Saving and reading.** Cells acknowledges a new record after the event commits. A failed write that never committed leaves the roster unchanged. If the store’s reply is lost, Cells checks the [original ID and inputs](../../domain-model.md#record-identity-and-labels) against the saved history. A matching retry returns the same ID. Conflicting reuse fails. The [application tests](../../../tests/application.test.ts) cover these cases, concurrent writes and reopening a Table without changing its history.
 
 ## How to check it
 
-Keep the default application run fast with [in-memory adapters](../../adrs/0004-isolate-io.md). Run the same examples directly, through MCP and through React using Playwright. Use a fake identity provider and fake any calls to email or AT Protocol Spaces. No live service credentials are needed.
+The [test commands](../../../README.md#run-the-local-private-table-demo) run the same scenarios directly, through MCP and through React using Playwright. The default run uses [in-memory adapters](../../adrs/0004-isolate-io.md). No live service credentials are needed.
 
-In a separate persistence run, use an isolated database file per scenario. For the return to Kids, stop the application after the save succeeds. Start a new process with only the same file and Account identity. Use fresh clients and empty caches. Navigate back through the selected interface. Verify the original IDs and exactly one Sam in the persistence check. Also try creating the row through React and reading it through MCP after restart. This demonstrates a shared history. It gives no evidence about live Space delivery.
-
-The builder chooses package layout, local transport, test harness and component primitives within the [accepted ADRs](../../adrs/README.md). The first check ends when the new process can show the saved roster to Colleen and deny it to Matt.
+The persistence checks use an isolated database file per scenario. For the return to Kids, a fresh process reopens the file with the same Account identity. The scenario checks the original IDs and exactly one Sam. The [browser-to-MCP test](../../../tests/browser.test.ts) also reads a row created in React through MCP after a restart. These checks cover local storage. The later [002 and 003 experiments](../../verification.md) tested private Space storage and public delivery on disposable hosts.

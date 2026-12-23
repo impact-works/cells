@@ -1,27 +1,28 @@
-This draft collects the words we use to build Cells. Look up a word in its context or see how the concepts fit together in the [domain model](domain-model.md). Propose a new term when a real example needs it or two people use the same word differently.
+Look up a word in its context or see how the concepts fit together in the [domain model](domain-model.md). Entries marked *planned* describe work beyond the local demo. Propose a new term when a real example needs it or two people use the same word differently.
 
 # Data
 
-People organise data in tables and link records across them. A spreadsheet is one way to work with that data. Its grid shows records as rows and fields as columns.
+People organise data in Tables. A spreadsheet is one way to work with that data. Its grid shows records as rows and Fields as columns.
 
-- **Database** — A set of related tables that people work with together.
-- **Table** — A collection of records that share the same fields.
-- **Record** — An item in a table that keeps its identity when someone edits it or sorts the grid.
-- **Field** — A named part of a table that determines what kind of value each record can hold there.
-- **Cell** — The place where one record meets one field.
+- **Database** — A collection of related Tables owned by one Organization.
+- **Table** — A collection of records in a Database that share the same Fields.
+- **Record** — An item in a Table with its own identity, even when another record has the same name.
+- **Field** — A named part of a Table that determines what kind of value each record can hold there.
+- **Cell** — The place where one record meets one Field.
 - **View** — A way of presenting selected records and Fields, which can later include values calculated from several Tables.
 - **Default View** — The built-in View of a Table showing all its records and Fields.
-- **Primary field** — The Text field whose current value labels a linked record. It starts as **Name** and can be renamed.
-- **Link** — A relationship between records that people can follow or edit from either end through a linked record field.
-- **Unlink** — To remove a link while keeping both records.
+- **Primary field** — The Text Field that supplies a record’s label, currently called **Name**.
+- **Link** (planned) — A relationship between records that people can follow or edit from either end through a linked record Field.
+- **Unlink** (planned) — To remove a Link while keeping both records.
 
 # Sharing
 
-Sharing determines who can see or change data. Publishing determines which data other applications can read and in what form. Hiding a field in one view leaves everyone’s permissions unchanged.
+Sharing determines who can see or change data. Publishing determines which data other applications can read and in what form. In the [private Table demo](iterations/001-first-private-table/design.md), the creator administers the Organization. In the [Rooms demo](iterations/003-publish-the-rooms-view/design.md), the host supplies a preconfigured Organization and administrator. Anyone can read the published Rooms without an Account.
 
-- **Organization** — An organisation that can own data and give or receive access in its own name, even as its members change.
-- **Share** — To give a person, Organization or group permission to read or edit selected data, down to a single cell.
+- **Account** — The identity Cells uses to determine which Organizations a person can access.
+- **Organization** — An organisation that owns Databases in its own name, even as the people who administer it change.
 - **Permission** — What someone may see or change.
+- **Share** (planned) — To give a person, Organization or group permission to read or edit selected data, down to a single cell.
 
 # Publishing
 
@@ -32,7 +33,7 @@ Data supplies the View. Sharing determines who may publish it. Publishing keeps 
 
 # AT Protocol
 
-[AT Protocol](https://atproto.com/guides/overview), or *atproto*, lets applications exchange data. [Atmosphere Groups](https://atmospheregroups.org/spec/) builds on Spaces so several applications can use the same group membership.
+These terms belong to [AT Protocol](https://atproto.com/guides/overview) and [Atmosphere Groups](https://atmospheregroups.org/spec/). The default demo stores history locally. The [002 adapter](iterations/002-emmett-atproto/design.md) stores private events in a Space.
 
 - **Record** — A typed document stored in an account’s repository.
 - **Lexicon** — The [schema language](https://atproto.com/specs/lexicon) applications use to describe the records and messages they exchange.
