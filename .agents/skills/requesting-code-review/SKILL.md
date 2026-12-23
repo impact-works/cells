@@ -32,7 +32,9 @@ HEAD_SHA=$(git rev-parse HEAD)
 
 **2. Dispatch code reviewer subagent:**
 
-Dispatch a `general-purpose` subagent, filling the template at [code-reviewer.md](code-reviewer.md)
+Follow [reviewer selection](reviewer-selection.md) to prefer a different
+provider from the implementer. Dispatch the reviewer with the filled
+[code-reviewer prompt](code-reviewer.md).
 
 **Placeholders:**
 - `[DESCRIPTION]` - Brief summary of what you built

@@ -17,10 +17,10 @@ The final whole-branch review gets a package too: run
 from the working tree you're executing in (MERGE_BASE = the commit the
 branch started from, e.g. `git merge-base main HEAD`) and include the
 printed path in the final review dispatch, so the final reviewer reads
-one file instead of re-deriving the branch diff with git commands. Dispatch
-on the most capable available model (see SKILL.md's Model Selection), using
-requesting-code-review's
-[code-reviewer.md](../../requesting-code-review/code-reviewer.md). Point it at
+one file instead of re-deriving the branch diff with git commands. Follow
+[reviewer selection](../../requesting-code-review/reviewer-selection.md) for
+the whole-branch review and use the
+[code-reviewer prompt](../../requesting-code-review/code-reviewer.md). Point it at
 the ledger's deferred-minor and parked lines so it can triage which must be
 fixed before merge.
 
@@ -32,6 +32,7 @@ Then run exactly one scoped re-review of the fix wave
 (`bash scripts/review-package PLAN_FILE FIX_BASE HEAD` by its absolute path,
 from the working tree you're executing in, over the fix range,
 [re-review-prompt.md](../re-review-prompt.md)).
+Apply the same reviewer selection guidance against the fix implementer.
 Adjudicate any residual findings as in the fix loop's breaker
 (references/fix-loop.md): park with rulings, or rule on the load-bearing
 ones and ledger what you decided. Apply the decision rules at the top of SKILL.md here too. There is no second fix wave —

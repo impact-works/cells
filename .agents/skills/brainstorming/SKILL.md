@@ -303,7 +303,9 @@ example, what to demonstrate and where to stop.
 Follow the user's location and commit preferences. When committing, scope
 the commit to the design file.
 
-**Builder check** (for a project): when delegation is available and permitted, dispatch a fresh subagent with
+**Builder check** (for a project): when delegation is available and permitted,
+follow [reviewer selection](../requesting-code-review/reviewer-selection.md)
+against the design author's provider and dispatch a fresh reviewer with
 `builder-check-prompt.md` in this directory. Otherwise, do the check
 yourself with the same prompt. Say who will review the design. Don't hand over the document
 until the check is back. Sort what the builder asks into three piles:

@@ -50,6 +50,10 @@ diff only. New Critical/Important breakage in the fix diff joins the open
 findings list. Out-of-scope observations go to the ledger as deferred
 minors — they never extend the loop.
 
+Follow [reviewer selection](../../requesting-code-review/reviewer-selection.md)
+against the provider that implemented the fix. Keep the existing reviewer
+when it meets that guidance.
+
 **After each round,** append to the ledger:
 `Task <N>: fix round <R>/5 (<X> addressed, <Y> open — <finding one-liners>; commits <a7>..<b7>)`
 
