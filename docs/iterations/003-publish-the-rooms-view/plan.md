@@ -35,11 +35,11 @@
 
 **Interfaces:** Use `openAtprotoEventStore(options)` from 002. Supply `openGroupHost(configPath: string)` returning a Promise of `{ atproto: AtprotoEventStoreOptions, publicFetch: typeof fetch }`. The private options carry the Group Host origin and DID. Use publicFetch for authorised public writes only. Document how to provision the config and restart with it. Public reads use anonymous fetch.
 
-- [ ] Write the live test first. Assert a denied anonymous private read, recovered private event, same-version conflict, correct public schema and a Room with only $type and name, with no private markers in the public repo.
-- [ ] Run `npm run test:group-host` against a fresh fixture. Identify the first missing capability. Distinguish a setup failure from a failing assertion.
-- [ ] Pin the Group Host revision or release and provision a throwaway group, restricted Space and member-approved grant. Disable external discovery. Use its supported OAuth and proof flow. Restrict credential files to their owner and rotate the session on refresh.
-- [ ] Run `npm run test:group-host` again and `npm run typecheck`. Check a second process can use the refreshed credentials for both operations. Save a reproducible recipe. Report any failed live operation before considering a change to the architecture.
-- [ ] Commit the fixture, host adapter, tests and runbook together.
+- [x] Write the live test first. Assert a denied anonymous private read, recovered private event, same-version conflict, correct public schema and a Room with only $type and name, with no private markers in the public repo.
+- [x] Run `npm run test:group-host` against a fresh fixture. Identify the first missing capability. Distinguish a setup failure from a failing assertion.
+- [x] Pin the Group Host revision or release and provision a throwaway group, restricted Space and member-approved grant. Disable external discovery. Use its supported OAuth and proof flow. Restrict credential files to their owner and rotate the session on refresh.
+- [x] Run `npm run test:group-host` again and `npm run typecheck`. Check a second process can use the refreshed credentials for both operations. Save a reproducible recipe. Report any failed live operation before considering a change to the architecture.
+- [x] Commit the fixture, host adapter, tests and runbook together.
 
 ### Task 2: Reopen the private Table from separate streams
 
@@ -49,11 +49,11 @@
 
 **Interfaces:** Retain the existing Cells command and query signatures. Provide a stream store with `read(stream: string)` returning a Promise of `{version: bigint, events: CellsEvent[]}`, `append(stream: string, expectedVersion: bigint, event: CellsEvent): Promise<void>` and `listStreams(prefix: string): Promise<string[]>`. Export stream naming helpers scoped by parent IDs and a Table read that supplies its last relevant Database position. Leave room in CellsEvent for the two Publishing events. Keep group fixture identity in the host and support preconfigured Organization access.
 
-- [ ] Extend store and application tests with two Databases, duplicate child IDs, an unauthorised retry, a lost Table reply and an old mixed stream. Assert that only OrganizationCreated remains in the local Organization stream. Assert a Tenant addition leaves the Rooms revision unchanged.
-- [ ] Run `npm run unit`. Observe the old mixed history or incorrect revision before changing production code.
-- [ ] Move DatabaseCreated, TableCreated and RecordAdded to Database streams. Retain the initiating Account and stable Field IDs. Discover Databases from committed streams. Serialise creation checks per Organization and retain exact-version retries with authorised readback. Preserve memory, SQLite and AT Protocol discovery and fail clearly on legacy data.
-- [ ] Run `npm run typecheck && npm run unit && npm run verify -- scenarios` and the [002 runbook](../002-emmett-atproto/reproduce.md). Check IDs after restart and denied versus missing responses. Update the live history assertion for the split while preserving every original fact.
-- [ ] Commit this change independently of publishing.
+- [x] Extend store and application tests with two Databases, duplicate child IDs, an unauthorised retry, a lost Table reply and an old mixed stream. Assert that only OrganizationCreated remains in the local Organization stream. Assert a Tenant addition leaves the Rooms revision unchanged.
+- [x] Run `npm run unit`. Observe the old mixed history or incorrect revision before changing production code.
+- [x] Move DatabaseCreated, TableCreated and RecordAdded to Database streams. Retain the initiating Account and stable Field IDs. Discover Databases from committed streams. Serialise creation checks per Organization and retain exact-version retries with authorised readback. Preserve memory, SQLite and AT Protocol discovery and fail clearly on legacy data.
+- [x] Run `npm run typecheck && npm run unit && npm run verify -- scenarios` and the [002 runbook](../002-emmett-atproto/reproduce.md). Check IDs after restart and denied versus missing responses. Update the live history assertion for the split while preserving every original fact.
+- [x] Commit this change independently of publishing.
 
 ### Task 3: Publish and update Rooms for an anonymous YAML reader
 
@@ -63,12 +63,12 @@
 
 **Interfaces:** Build on Task 2 store and Task 1 fetches. Use `PreviewPublication` and `GetPublicationStatus` by TablePath. `PublishView` takes a reviewed path, Field ID and revision from the preview. Return a fresh summary for stale approval. Scope the destination in trusted configuration. Keep `RecordPublication` restricted to the consumer. Expose progress as Private, Publishing, Published or Update pending with a separate retry indication. Run `node scripts/rooms-yaml.mjs <origin> <did> <collection>` without Cells credentials.
 
-- [ ] Write direct scenario steps and focused history tests. Run `npm test -- tests/features/publish-rooms.feature` and focused Node tests. Observe the missing behaviour with executable steps before implementing each rule.
-- [ ] Implement the per-View decisions, status and summary. Verify one ViewMadePublic per View. Only a verified, advancing, relevant revision yields PublicationCompleted. Check initial and subsequent revisions, duplicate replies, future and stale completions, approved Field and destination binding.
-- [ ] Implement the Emmett consumer with ordered catch-up, automatic bounded retry, single delivery per View and safe recovery. Test lost replies, a new Room during delivery, restart with empty checkpoints, wrong public content and pure replay. Supply isolated fake I/O for scenarios, including controlled failure and anonymous reads.
-- [ ] Publish the Lexicon and stable records, then verify them anonymously. Exercise the separate reader over paged HTTP. Assert deterministic YAML ordered by opaque key, duplicate Names with distinct IDs, 007 and Studio: North as strings, empty list, invalid schema and incomplete reads.
-- [ ] Run `npm run typecheck && npm run unit && npm test && npm run test:direct:file`. Verify all 15 examples on each direct backend with the independent reader. Keep the 002 personal PDS profile scoped to its private contract.
-- [ ] Commit the application, delivery, reader and direct examples.
+- [x] Write direct scenario steps and focused history tests. Run `npm test -- tests/features/publish-rooms.feature` and focused Node tests. The first run reached the missing preview in nine scenarios. See the evidence gap below.
+- [x] Implement the per-View decisions, status and summary. Verify one ViewMadePublic per View. Only a verified, advancing, relevant revision yields PublicationCompleted. Check initial and subsequent revisions, duplicate replies, future and stale completions, approved Field and destination binding.
+- [x] Implement the Emmett consumer with ordered catch-up, automatic bounded retry, single delivery per View and safe recovery. Test lost replies, a new Room during delivery, restart with empty checkpoints, wrong public content and pure replay. Supply isolated fake I/O for scenarios, including controlled failure and anonymous reads.
+- [x] Publish the Lexicon and stable records, then verify them anonymously. Exercise the separate reader over paged HTTP. Assert deterministic YAML ordered by opaque key, duplicate Names with distinct IDs, 007 and Studio: North as strings, empty list, invalid schema and incomplete reads.
+- [x] Run `npm run typecheck && npm run unit && npm test && npm run test:direct:file`. Verify all 15 examples on each direct backend with the independent reader. Keep the 002 personal PDS profile scoped to its private contract.
+- [x] Commit the application, delivery, reader and direct examples.
 
 ### Task 4: Publish through the grid and MCP and demonstrate the real handoff
 
@@ -78,8 +78,12 @@
 
 **Interfaces:** Use Task 3 preview, status and PublishView in both adapters. MCP publish accepts only the path and elicits a fresh confirmation. Configure the host with the Task 1 session and fixed Organization and View identities. Reuse the same independent YAML CLI.
 
-- [ ] Drive the shared scenarios over stdio and Chromium and observe the missing controls. Add focused tests for refused, missing, interrupted and forged approvals, unsupported clients, a stale preview, retries, denial clearing private data and public progress.
-- [ ] Implement form elicitation with no preselected approval and fallback directions. Use the exact summary and workflow in the design. Add the grid summary, persistent Public indicator, progress and automatic refresh. Keep the private demo functional without publishing configured.
-- [ ] Run `npm run test:mcp && npm run test:browser`. Inspect desktop and 390px summary, Public indicator and pending screenshots. Save them on the first clean run.
-- [ ] Extend `npm run test:group-host` to exercise the design’s Try it sequence, including a forced refresh in a fresh process, replay and independent reader with Cells stopped. Inspect public output for leaks. Document a reproducible demo.
-- [ ] Run `npm run verify`, the live Group Host workflow and 002 verification from clean inputs. Record exact evidence and gaps in verification docs. Commit only this task’s changes.
+- [x] Drive the shared scenarios over stdio and Chromium and observe the missing controls. Add focused tests for refused, missing, interrupted and forged approvals, unsupported clients, a stale preview, retries, denial clearing private data and public progress.
+- [x] Implement form elicitation with no preselected approval and fallback directions. Use the exact summary and workflow in the design. Add the grid summary, persistent Public indicator, progress and automatic refresh. Keep the private demo functional without publishing configured.
+- [x] Run `npm run test:mcp && npm run test:browser`. Inspect desktop and 390px summary, Public indicator and pending screenshots. Save them on the first clean run.
+- [x] Extend `npm run test:group-host` to exercise the design’s Try it sequence, including a forced refresh in a fresh process, replay and independent reader with Cells stopped. Inspect public output for leaks. Document a reproducible demo.
+- [x] Run `npm run verify`, the live Group Host workflow and 002 verification from clean inputs. Record exact evidence and gaps in verification docs. Commit only this task’s changes.
+
+## Verification and evidence gap
+
+The [verification record](../../verification.md#iteration-003--publish-the-rooms-view) describes the completed checks. We did not observe each rule fail independently before implementing it. In Task 3, nine scenarios stopped at the missing preview and two stopped on incorrect step arguments. In Task 4 the initial runs stopped on missing host setup or tools. Later passing checks cover the remaining steps. Focused failing tests reproduced the access, delivery and browser issues found during review.

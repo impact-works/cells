@@ -20,7 +20,7 @@ When a relationship needs its own fields, give it a table. Each **Pass Orders** 
 
 ## Sharing and publishing
 
-**Agreed for [003](iterations/003-publish-the-rooms-view/design.md).** Separate Organization access from the Database aggregate that owns Tables, Fields and records. The built-in Default View uses its Table’s identity. In Publishing, one aggregate per View tracks the decision to make it public and the last completed Publication.
+**[003 · Publish the Rooms View](iterations/003-publish-the-rooms-view/design.md).** Cells now checks Organization access separately from the [Database aggregate](../packages/application/src/database.ts) that owns Tables, Fields and records. Each Database has its own stream. This replaces the single Organization stream used in 001 and 002. The built-in Default View uses its Table’s identity. In Publishing, one aggregate per View tracks the decision to make it public and the last completed Publication.
 
 Matt confirms the summary. Publishing accepts `PublishView` and records `ViewMadePublic` once. Adding Pottery studio later produces only `RecordAdded` in the Database. Either event prompts an Emmett consumer to write the approved output and check it through the public reader. The consumer then sends `RecordPublication` through the application. The aggregate records `PublicationCompleted` for each newly verified revision. The status query compares the last completed revision with the latest change to the View. Rebuilding the query makes no external writes.
 

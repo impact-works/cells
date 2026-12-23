@@ -59,6 +59,12 @@ That command builds the UI, runs the shared scenarios through Chromium, and chec
 
 Set `CELLS_CHROMIUM_EXECUTABLE` to the absolute path of an existing Chromium executable to use it for the browser checks.
 
+### Publish the Rooms View
+
+In the [003 demo](docs/iterations/003-publish-the-rooms-view/reproduce.md), Matt confirms that anyone may read the Names of all current and future Rooms in the fictional 606 Arts Space. The grid shows when the public records are ready. Stop Cells and use the [independent YAML reader](scripts/rooms-yaml.mjs) to read them directly from the local Group Host. Restart Cells and add another Room to see the list update automatically.
+
+The [design](docs/iterations/003-publish-the-rooms-view/design.md), [implementation plan](docs/iterations/003-publish-the-rooms-view/plan.md) and [shared examples](tests/features/publish-rooms.feature) describe the experiment. Only the configured View can be published. Use a fresh demo store. Cells leaves files with the old combined Organization history intact and requires a new store to run the split model.
+
 ### Run the private AT Protocol storage experiment
 
 The optional [emmett-atproto adapter](packages/emmett-atproto/README.md) stores Cells history in a private AT Protocol Space. The [iteration 002 runbook](docs/iterations/002-emmett-atproto/reproduce.md) provisions a disposable local reference PDS and runs the same four application scenarios plus protocol and cold-replay checks. Use fictional data only.

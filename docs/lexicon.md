@@ -9,8 +9,8 @@ People organise data in tables and link records across them. A spreadsheet is on
 - **Record** — An item in a table that keeps its identity when someone edits it or sorts the grid.
 - **Field** — A named part of a table that determines what kind of value each record can hold there.
 - **Cell** — The place where one record meets one field.
-- **View** (planned) — A way of presenting selected records and Fields, which can later include values calculated from several Tables.
-- **Default View** (planned) — The built-in View of a Table showing all its records and Fields.
+- **View** — A way of presenting selected records and Fields, which can later include values calculated from several Tables.
+- **Default View** — The built-in View of a Table showing all its records and Fields.
 - **Primary field** — The Text field whose current value labels a linked record. It starts as **Name** and can be renamed.
 - **Link** — A relationship between records that people can follow or edit from either end through a linked record field.
 - **Unlink** — To remove a link while keeping both records.
@@ -27,8 +27,8 @@ Sharing determines who can see or change data. Publishing determines which data 
 
 Data supplies the View. Sharing determines who may publish it. Publishing keeps the public records up to date.
 
-- **Publish** (planned) — To make a View available as public AT Protocol records that other applications can read independently of Cells.
-- **Publication** (planned) — The delivery of a particular revision of a View to its audience. Once a View is public, Cells handles subsequent Publications automatically.
+- **Publish** — To make a View available as public AT Protocol records that other applications can read independently of Cells.
+- **Publication** — The delivery of a particular revision of a View to its audience. Once a View is public, Cells handles subsequent Publications automatically.
 
 # AT Protocol
 
