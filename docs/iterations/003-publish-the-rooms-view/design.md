@@ -6,7 +6,7 @@
 
 Start with the example NCLT Organization already configured, Matt as its administrator and one valid authorisation. Matt creates the **606 Arts Space** Database and the **Rooms** Table. The **Default View** contains every row and just the Text Field **Name**. Add Metal studio, Wood studio and Gallery. A public reader finds no Rooms.
 
-These are the three [selected stories](../../story-maps/from-source-to-shared-data.md#003--publish-the-rooms-view). The [Gherkin examples](publish-rooms.feature) are their acceptance criteria.
+These are the three [selected stories](../../story-maps/from-source-to-shared-data.md#003--publish-the-rooms-view). The [Gherkin examples](../../../tests/features/publish-rooms.feature) are their acceptance criteria.
 
 1. **Publish a View.** Matt reviews the summary and confirms. Wait for **Public · Published**. Anyone can now read the Lexicon and three Rooms. An empty View can also be published.
 2. **Use published records in another application.** Stop Cells, leave the Group Host running and generate YAML with the independent script. Check the three Names and save the IDs for comparison.
@@ -66,7 +66,7 @@ The [lexicon](../../lexicon.md) and [current model](../../domain-model.md) disti
 
 Reject unknown targets and impossible future revisions. A repeated or older confirmation cannot move progress backwards. The consumer submits a command through the application. Only the aggregate decides whether to record the event. Keep that command out of the browser and MCP tools.
 
-In [“The fourth Room appears under its own ID”](publish-rooms.feature), Matt’s `AddRecord` produces `RecordAdded` in Data. Once the consumer verifies all four Rooms, `RecordPublication` produces a second `PublicationCompleted`. The View’s history still contains just one `ViewMadePublic`. A query compares the View revision with the confirmed revision. Previewing, cancelling, retrying delivery and generating YAML require no new domain events.
+In [“The fourth Room appears under its own ID”](../../../tests/features/publish-rooms.feature), Matt’s `AddRecord` produces `RecordAdded` in Data. Once the consumer verifies all four Rooms, `RecordPublication` produces a second `PublicationCompleted`. The View’s history still contains just one `ViewMadePublic`. A query compares the View revision with the confirmed revision. Previewing, cancelling, retrying delivery and generating YAML require no new domain events.
 
 ## Private history and public output
 
@@ -107,7 +107,7 @@ On restart rediscover public Views and compare each current revision with its la
 
 ## Evidence for approval of the implementation
 
-- Move the [feature](publish-rooms.feature) into the shared suite when implementing its steps. Run it directly, through MCP and through React with Playwright, using isolated fakes at the I/O boundaries. Keep the [private Table examples](../../../tests/features/private-table.feature) passing. Capture the confirmation, Public indicator and pending state at desktop and narrow widths.
+- Move the [feature](../../../tests/features/publish-rooms.feature) into the shared suite when implementing its steps. Run it directly, through MCP and through React with Playwright, using isolated fakes at the I/O boundaries. Keep the [private Table examples](../../../tests/features/private-table.feature) passing. Capture the confirmation, Public indicator and pending state at desktop and narrow widths.
 - Check the exact events in focused model tests. While the first delivery is blocked, expect only `ViewMadePublic` in Publishing, even if Matt retries. After recovery and the fourth Room, expect one `PublicationCompleted` for each verified revision. A Tenant addition leaves this history unchanged. Use the shared scenarios to check status and public output without exposing private events through the UI or MCP.
 - In focused MCP tests, inspect the actual summary and answer the form through a test client. Check that only explicit approval starts a Publication. Reject injected approval arguments. Cover refusal, cancellation, missing answers, interrupted requests and clients without form support. Verify the fallback gives directions without writing anything, then complete the same task in the grid.
 - Exercise a stale summary, competing confirmations, duplicate Names, a lost public reply, a crash before confirmation, a later Room during delivery and a stale confirmation. Replaying confirmed history makes zero public writes. Check exact YAML bytes on rerun and round-trip Names such as `007` and `Studio: North` as strings.

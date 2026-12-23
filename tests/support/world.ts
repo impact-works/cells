@@ -1,5 +1,7 @@
 import { After, Before, World, setDefaultTimeout, setWorldConstructor } from "@cucumber/cucumber";
-import type { DatabasePath, NamedEntity, OrganizationPath, TablePath, TableView } from "@cells/application";
+import type { PublicationPreview, PublicationStatus, PublishViewResult, DatabasePath, NamedEntity, OrganizationPath, TablePath, TableView } from "@cells/application";
+
+import { publicRepoFixture, type PublicRepoFixture } from "./public-repo.js";
 
 export type TestAccount = "colleen" | "matt";
 export type TableResult = TableView | { type: "Unavailable" };
@@ -20,6 +22,14 @@ export interface PrivateTableDriver {
 
 export class PrivateTableWorld extends World<{ driver?: "mcp" | "browser"; storage?: "file" | "atproto" }> {
   driver!: PrivateTableDriver;
+  publicRepo?: PublicRepoFixture;
+  preview!: PublicationPreview;
+  publicationStatus!: PublicationStatus;
+  reviewResult?: PublishViewResult | { type: "Unavailable" };
+  deniedPreview!: PublicationPreview | { type: "Unavailable" };
+  tenantsId?: string;
+  publicRooms!: { id: string; name: string }[];
+  yaml!: string[];
   organizationId!: string;
   databaseId!: string;
   tableId!: string;
@@ -40,7 +50,8 @@ export class PrivateTableWorld extends World<{ driver?: "mcp" | "browser"; stora
 setWorldConstructor(PrivateTableWorld);
 setDefaultTimeout(60_000);
 
-Before({ timeout: 75_000 }, async function (this: PrivateTableWorld) {
+Before({ timeout: 75_000 }, async function (this: PrivateTableWorld, { pickle }) {
+  if (pickle.uri.endsWith("publish-rooms.feature")) this.publicRepo = await publicRepoFixture();
   if (this.parameters.driver === "browser") {
     const { openBrowser } = await import("./browser.js");
     this.driver = (await openBrowser()).driver;
@@ -49,10 +60,14 @@ Before({ timeout: 75_000 }, async function (this: PrivateTableWorld) {
     this.driver = await mcpDriver();
   } else {
     const { directDriver } = await import("./direct.js");
-    this.driver = await directDriver(this.parameters.storage);
+    this.driver = await directDriver(this.parameters.storage, this.publicRepo);
   }
 });
 
 After(async function (this: PrivateTableWorld) {
-  await this.driver?.close();
+  try {
+    await this.driver?.close();
+  } finally {
+    await this.publicRepo?.close();
+  }
 });

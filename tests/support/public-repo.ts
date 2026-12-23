@@ -1,0 +1,120 @@
+import { createServer } from "node:http";
+import { once } from "node:events";
+import { randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+export const roomCollection = "test.nclt.room";
+export const schemaCollection = "com.atproto.lexicon.schema";
+export const organization = { id: "05444fd7-6fda-4a32-8a57-513d6e399dc7", name: "NCLT", accountId: "matt" };
+export const roomsPath = {
+  organizationId: organization.id,
+  databaseId: "f2b603e5-6d11-4a01-8c20-380da55af906",
+  tableId: "444202f1-9669-4834-af62-25acdc018ab5",
+};
+
+type PublicRecord = { uri: string; cid: string; value: Record<string, unknown> };
+export const roomSchema = {
+  $type: schemaCollection,
+  lexicon: 1,
+  id: roomCollection,
+  defs: { main: { type: "record", key: "any", record: {
+    type: "object", required: ["name"], properties: { name: { type: "string" } },
+  } } },
+};
+
+export function fixtureWriteFetch(writeToken: string): typeof fetch {
+  return (input, init) => {
+    const headers = new Headers(init?.headers);
+    headers.set("Authorization", `Bearer ${writeToken}`);
+    return fetch(input, { ...init, headers });
+  };
+}
+
+export async function publicRepoFixture() {
+  const repo = "did:plc:abcdefghijklmnopqrstuvwx";
+  const records = new Map<string, PublicRecord>();
+  const writeToken = randomUUID();
+  const controls = {
+    blocked: false, loseReply: false, incomplete: false, writeRequests: 0,
+    beforeWrite: undefined as undefined | (() => Promise<void>),
+  };
+  function put(collection: string, key: string, value: Record<string, unknown>) {
+    const uri = `at://${repo}/${collection}/${key}`;
+    const record = { uri, value, cid: `fixture-${key}` };
+    records.set(`${collection}/${key}`, record);
+    return record;
+  }
+  const server = createServer(async (request, response) => {
+    function send(status: number, value: unknown) {
+      response.writeHead(status, { "Content-Type": "application/json" });
+      response.end(JSON.stringify(value));
+    }
+    const url = new URL(request.url ?? "/", "http://127.0.0.1");
+    const endpoint = url.pathname.replace("/xrpc/", "");
+    const params = url.searchParams;
+    const collection = params.get("collection");
+    if (request.method === "POST" && endpoint === "com.atproto.repo.createRecord") {
+      controls.writeRequests++;
+      if (request.headers.authorization !== `Bearer ${writeToken}`) return send(401, { error: "AuthenticationRequired" });
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      if (body.repo !== repo || (body.collection !== roomCollection && body.collection !== schemaCollection)) {
+        return send(403, { error: "ScopeMissing" });
+      }
+      if (controls.blocked) return send(503, { error: "Unavailable" });
+      await controls.beforeWrite?.();
+      if (records.has(`${body.collection}/${body.rkey}`)) return send(400, { error: "RecordAlreadyExists" });
+      const { uri, cid } = put(body.collection, body.rkey, body.record);
+      if (controls.loseReply) {
+        controls.loseReply = false;
+        return response.destroy();
+      }
+      return send(200, { uri, cid });
+    }
+    if (endpoint.startsWith("com.atproto.space.")) return send(401, { error: "AuthenticationRequired" });
+    if (request.method !== "GET" || params.get("repo") !== repo || request.headers.authorization) {
+      return send(400, { error: "InvalidRequest" });
+    }
+    if (endpoint === "com.atproto.repo.getRecord") {
+      const record = records.get(`${collection}/${params.get("rkey")}`);
+      return record ? send(200, record) : send(400, { error: "RecordNotFound" });
+    }
+    if (endpoint === "com.atproto.repo.listRecords") {
+      const values = [...records.values()].filter(({ uri }) => uri.startsWith(`at://${repo}/${collection}/`))
+        .sort((a, b) => a.uri.localeCompare(b.uri));
+      const offset = Number(params.get("cursor") ?? "0");
+      if (controls.incomplete && offset > 0) return send(503, { error: "Unavailable" });
+      return send(200, { records: values.slice(offset, offset + 1),
+        ...(offset + 1 < values.length ? { cursor: String(offset + 1) } : {}) });
+    }
+    if (endpoint === "com.atproto.repo.describeRepo") {
+      return send(200, { did: repo, collections: [...new Set([...records.keys()].map((key) => key.split("/")[0]))].sort() });
+    }
+    return send(404, { error: "NotFound" });
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const origin = `http://127.0.0.1:${address.port}`;
+  const destination = { origin, repo, collection: roomCollection };
+  return {
+    controls, destination, writeToken, writeFetch: fixtureWriteFetch(writeToken), put,
+    readEndpoint(nsid: string, params: Record<string, string> = {}) {
+      return fetch(`${origin}/xrpc/${nsid}?${new URLSearchParams({ repo, ...params })}`);
+    },
+    async yaml() {
+      const reader = fileURLToPath(new URL("../../scripts/rooms-yaml.mjs", import.meta.url));
+      return (await promisify(execFile)(process.execPath, [reader, origin, repo, roomCollection], { timeout: 8_000 })).stdout;
+    },
+    async close() {
+      await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    },
+  };
+}
+
+export type PublicRepoFixture = Awaited<ReturnType<typeof publicRepoFixture>>;

@@ -10,7 +10,7 @@
 
 **Spec:** [Iteration design](design.md)
 
-**Iteration:** [606 stories](../../story-maps/from-source-to-shared-data.md#003--publish-the-rooms-view) and [11 examples](publish-rooms.feature). The builder owns fixture setup, scheduling, key encoding and retry timing. Leave handover, other Fields, editing, private View projections, unpublishing, migration, external publication and site automation for later.
+**Iteration:** [606 stories](../../story-maps/from-source-to-shared-data.md#003--publish-the-rooms-view) and [11 examples](../../../tests/features/publish-rooms.feature). The builder owns fixture setup, scheduling, key encoding and retry timing. Leave handover, other Fields, editing, private View projections, unpublishing, migration, external publication and site automation for later.
 
 ## Global Constraints
 

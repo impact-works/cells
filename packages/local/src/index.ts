@@ -1,15 +1,24 @@
 import { randomUUID } from "node:crypto";
-import { checkStore, createCells, type Cells, type OrganizationAccess, type StreamStore } from "@cells/application";
+import { checkStore, createCells, databaseStream, publishingConfigSchema, publishingStream,
+  type Cells, type OrganizationAccess, type PublishingConfig, type StreamStore, type TablePath } from "@cells/application";
 import type { AtprotoEventStoreOptions } from "emmett-atproto";
+import type { openPublicationConsumer } from "./delivery.js";
+import { openGroupHost } from "./group-host.js";
 import { openMemoryStore } from "./memory.js";
 
-export { openGroupHost } from "./group-host.js";
+export { openGroupHost };
 
-type CellsOptions = { accountId: string; preconfiguredOrganization?: OrganizationAccess } & (
+type HostOptions = {
+  accountId: string;
+  preconfiguredOrganization?: OrganizationAccess;
+  publishing?: PublishingConfig & { writeFetch: typeof fetch };
+};
+type CellsOptions = HostOptions & (
   { file?: string; atproto?: never } | { atproto: AtprotoEventStoreOptions; file?: never }
 );
+type HostStore = StreamStore & { close(): Promise<void> };
 
-async function openStore(file?: string, atproto?: AtprotoEventStoreOptions): Promise<StreamStore & { close(): Promise<void> }> {
+async function openStore(file?: string, atproto?: AtprotoEventStoreOptions): Promise<HostStore> {
   if (atproto !== undefined) {
     const { openAtprotoStreamStore } = await import("./atproto.js");
     return { ...openAtprotoStreamStore(atproto), async close() {} };
@@ -19,18 +28,68 @@ async function openStore(file?: string, atproto?: AtprotoEventStoreOptions): Pro
   return openSQLiteStore(file);
 }
 
-export async function openCells({
-  accountId, file, atproto, preconfiguredOrganization,
-}: CellsOptions): Promise<Cells & { close(): Promise<void> }> {
-  const store = await openStore(file, atproto);
+export async function openCellsOnStore(
+  store: HostStore, { accountId, preconfiguredOrganization, publishing }: HostOptions,
+): Promise<Cells & { close(): Promise<void> }> {
+  let delivery: Awaited<ReturnType<typeof openPublicationConsumer>> | undefined;
   try {
+    const binding = publishing && publishingConfigSchema.parse({ path: publishing.path, destination: publishing.destination });
+    if (binding && binding.path.organizationId !== preconfiguredOrganization?.id.toLowerCase()) {
+      throw new Error("Publication path must belong to the configured Organization");
+    }
     await checkStore(store);
+    const committed: StreamStore = {
+      ...store,
+      async append(stream, version, event) {
+        try {
+          await store.append(stream, version, event);
+        } finally {
+          // An append can commit before its reply fails. The consumer reads the
+          // committed stream, so a notification never implies a successful save.
+          if (binding && ((event.type === "ViewMadePublic" && stream === publishingStream(binding.path))
+            || (event.type === "RecordAdded" && stream === databaseStream(binding.path)
+            && event.data.tableId === binding.path.tableId))) delivery?.notify();
+        }
+      },
+    };
+    const cells = createCells({ accountId, store: committed, newId: randomUUID, preconfiguredOrganization,
+      publishing: binding, retrying: () => delivery?.retrying() ?? false });
+    if (publishing && binding && preconfiguredOrganization?.accountId === accountId) {
+      const { openPublicationConsumer } = await import("./delivery.js");
+      delivery = await openPublicationConsumer({
+        accountId, preconfiguredOrganization, store, publishing: binding, writeFetch: publishing.writeFetch,
+      });
+    }
     return {
-      ...createCells({ accountId, store, newId: randomUUID, preconfiguredOrganization }),
-      close: store.close,
+      ...cells,
+      async close() {
+        try {
+          await delivery?.close();
+        } finally {
+          await store.close();
+        }
+      },
     };
   } catch (error) {
     await store.close();
     throw error;
   }
+}
+
+export async function openCells({ file, atproto, ...options }: CellsOptions) {
+  if (atproto && options.publishing) throw new Error("AT Protocol publishing requires a Group Host configuration");
+  return openCellsOnStore(await openStore(file, atproto), options);
+}
+
+export async function openGroupCells(configPath: string, {
+  accountId, organization, path, collection,
+}: { accountId: string; organization: OrganizationAccess; path: TablePath; collection: string }) {
+  if (organization.id.toLowerCase() !== path.organizationId.toLowerCase()) {
+    throw new Error("Publication path must belong to the configured Organization");
+  }
+  const { atproto, publicFetch } = await openGroupHost(configPath);
+  return openCellsOnStore(await openStore(undefined, atproto), {
+    accountId, preconfiguredOrganization: organization,
+    publishing: { path, destination: { origin: atproto.pds, repo: atproto.repo, collection }, writeFetch: publicFetch },
+  });
 }

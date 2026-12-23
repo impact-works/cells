@@ -270,7 +270,7 @@ test("the Organization stream contains only its creation after writing two Datab
     version: 1n,
     events: [{ type: "OrganizationCreated", data: { id: organization.id, name: organization.name, accountId: "colleen" } }],
   });
-  assert.deepEqual((await store.read(databaseStream(path))).events.map(({ type, data }) => [type, data.accountId]), [
+  assert.deepEqual((await store.read(databaseStream(path))).events.map(({ type, data }) => [type, "accountId" in data && data.accountId]), [
     ["DatabaseCreated", "colleen"], ["TableCreated", "colleen"], ["RecordAdded", "colleen"],
   ]);
   assert.deepEqual(await store.read(databaseStream({ ...path, databaseId: second.id })), {

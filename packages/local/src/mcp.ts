@@ -21,7 +21,7 @@ async function reply(operation: string, run: () => Promise<Record<string, unknow
   }
 }
 
-export function createMcpServer(cells: Cells): McpServer {
+export function createMcpServer(cells: Pick<Cells, "execute" | "query">): McpServer {
   const server = new McpServer({ name: "cells", version: "0.0.0" });
 
   const commands = {
@@ -49,6 +49,7 @@ export function createMcpServer(cells: Cells): McpServer {
   for (const schema of querySchema.options) {
     const { type: kind, ...fields } = schema.shape;
     const type = kind.value;
+    if (type === "PreviewPublication" || type === "GetPublicationStatus") continue;
     const [name, description] = queries[type];
     server.registerTool(name, { description, inputSchema: z.strictObject(fields, toolInputOptions) }, (args) =>
       reply(name, () => cells.query(querySchema.parse({ ...args, type }))));

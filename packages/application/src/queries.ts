@@ -3,29 +3,45 @@ import type { Query, ReadModel, TablePath, TableView } from "./index.js";
 import { listOrganizations, requireOrganization, type OrganizationAccess } from "./organization.js";
 import { databaseStream, type StreamStore } from "./store.js";
 
-export async function readTable(
+export async function readTableHistory(
   store: StreamStore, accountId: string, path: TablePath, configured?: OrganizationAccess,
-): Promise<{ view: TableView; revision: bigint }> {
-  await requireOrganization(store, path.organizationId, accountId, configured);
+) {
+  const organization = await requireOrganization(store, path.organizationId, accountId, configured);
   const { events } = await store.read(databaseStream(path));
   const { id, name, primaryField } = requireTable(events, path);
+  const database = requireDatabase(events, path);
   const records: TableView["records"] = [];
+  const positions = new Set<bigint>();
   let revision = 0n;
   for (const [index, event] of events.entries()) {
-    if (event.type === "TableCreated" && event.data.id === id) revision = BigInt(index + 1);
+    if (event.type === "TableCreated" && event.data.id === id) {
+      revision = BigInt(index + 1);
+      positions.add(revision);
+    }
     if (event.type === "RecordAdded" && event.data.tableId === id) {
       revision = BigInt(index + 1);
+      positions.add(revision);
       records.push({ id: event.data.id, values: { ...event.data.values } });
     }
   }
   return {
     view: { type: "OpenTable", table: { id, name }, fields: [{ ...primaryField }], records },
     revision,
-  };
+    affectsView: (position: bigint) => positions.has(position),
+    organizationName: organization.name,
+    databaseName: database.name,
+  } satisfies { view: TableView; revision: bigint; affectsView(position: bigint): boolean; organizationName: string; databaseName: string };
+}
+
+export async function readTable(
+  store: StreamStore, accountId: string, path: TablePath, configured?: OrganizationAccess,
+): Promise<{ view: TableView; revision: bigint }> {
+  const { view, revision } = await readTableHistory(store, accountId, path, configured);
+  return { view, revision };
 }
 
 export async function readModel(
-  store: StreamStore, accountId: string, query: Query, configured?: OrganizationAccess,
+  store: StreamStore, accountId: string, query: Exclude<Query, { type: "PreviewPublication" | "GetPublicationStatus" }>, configured?: OrganizationAccess,
 ): Promise<ReadModel> {
   if (query.type === "ListOrganizations") {
     return { type: query.type, organizations: await listOrganizations(store, accountId, configured) };

@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { checkDatabaseIds, decideDatabase } from "./database.js";
 import { ConflictingId, loadOrganization, requireOrganization, Unavailable, type OrganizationAccess } from "./organization.js";
+import { createPublishing, publishViewSchema, type PublicationPreview, type PublicationStatus,
+  type PublishingConfig, type PublishView, type PublishViewResult } from "./publishing.js";
 import { readModel } from "./queries.js";
 import { databaseStream, databaseStreamPrefix, organizationStream, VersionConflict, type StreamStore } from "./store.js";
 
@@ -23,6 +25,8 @@ export const querySchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("ListDatabases"), ...organization }),
   z.strictObject({ type: z.literal("ListTables"), ...database }),
   z.strictObject({ type: z.literal("OpenTable"), ...table }),
+  z.strictObject({ type: z.literal("PreviewPublication"), ...table }),
+  z.strictObject({ type: z.literal("GetPublicationStatus"), ...table }),
 ]);
 
 export type Command = z.infer<typeof commandSchema>;
@@ -43,27 +47,31 @@ export type ReadModel =
   | { type: "ListOrganizations"; organizations: NamedEntity[] }
   | { type: "ListDatabases"; databases: NamedEntity[] }
   | { type: "ListTables"; tables: NamedEntity[] }
-  | TableView;
+  | TableView | PublicationPreview | PublicationStatus;
 
 export interface Cells {
   execute(command: Command): Promise<{ id: string }>;
   query(query: Query): Promise<ReadModel>;
+  publishView(command: PublishView): Promise<PublishViewResult>;
 }
 
 // A single host serializes ID checks and appends across sibling Databases.
 const writes = new WeakMap<StreamStore, Map<string, Promise<unknown>>>();
 
-export function createCells({ accountId, store, newId, preconfiguredOrganization }: {
+export function createCells({ accountId, store, newId, preconfiguredOrganization, publishing, retrying }: {
   accountId: string;
   store: StreamStore;
   newId: () => string;
   preconfiguredOrganization?: OrganizationAccess;
+  publishing?: PublishingConfig;
+  retrying?: () => boolean;
 }): Cells {
   const configured = preconfiguredOrganization && {
     ...preconfiguredOrganization,
     id: id.parse(preconfiguredOrganization.id),
     name: name.parse(preconfiguredOrganization.name),
   };
+  const publication = createPublishing({ store, accountId, preconfiguredOrganization: configured, publishing, retrying });
   const pending = writes.get(store) ?? new Map<string, Promise<unknown>>();
   writes.set(store, pending);
 
@@ -115,21 +123,32 @@ export function createCells({ accountId, store, newId, preconfiguredOrganization
     }
   }
 
+  async function serialize<T>(organizationId: string, work: () => Promise<T>): Promise<T> {
+    const previous = pending.get(organizationId);
+    const current = (previous?.catch(() => undefined) ?? Promise.resolve()).then(work);
+    pending.set(organizationId, current);
+    try {
+      return await current;
+    } finally {
+      if (pending.get(organizationId) === current) pending.delete(organizationId);
+    }
+  }
+
   return {
     async execute(input) {
       const command = commandSchema.parse(input);
       const organizationId = command.type === "CreateOrganization" ? command.id : command.organizationId;
-      const previous = pending.get(organizationId);
-      const current = (previous?.catch(() => undefined) ?? Promise.resolve()).then(() => execute(command));
-      pending.set(organizationId, current);
-      try {
-        return await current;
-      } finally {
-        if (pending.get(organizationId) === current) pending.delete(organizationId);
-      }
+      return serialize(organizationId, () => execute(command));
     },
     async query(input) {
-      return readModel(store, accountId, querySchema.parse(input), configured);
+      const query = querySchema.parse(input);
+      if (query.type === "PreviewPublication") return publication.preview(query);
+      if (query.type === "GetPublicationStatus") return publication.status(query);
+      return readModel(store, accountId, query, configured);
+    },
+    async publishView(input) {
+      const command = publishViewSchema.parse(input);
+      return serialize(command.organizationId, () => publication.publish(command));
     },
   };
 }
@@ -137,3 +156,6 @@ export function createCells({ accountId, store, newId, preconfiguredOrganization
 export { checkStore, ConflictingId, LegacyOrganizationStream, Unavailable, type OrganizationAccess } from "./organization.js";
 export { readTable } from "./queries.js";
 export { databaseStream, databaseStreamPrefix, organizationStream, type CellsEvent, type StreamStore, VersionConflict } from "./store.js";
+
+export { createPublicationDelivery, publishingConfigSchema, publishingStream, publishViewSchema, type PublicationPreview, type PublicationStatus,
+  type PublicDestination, type PublishingConfig, type PublishView, type PublishViewResult } from "./publishing.js";

@@ -1,8 +1,9 @@
+import type { PublishingEvent } from "./publishing.js";
 import type { DatabaseEvent } from "./database.js";
 import type { DatabasePath } from "./index.js";
 import type { OrganizationEvent } from "./organization.js";
 
-export type CellsEvent = OrganizationEvent | DatabaseEvent;
+export type CellsEvent = OrganizationEvent | DatabaseEvent | PublishingEvent;
 
 export interface StreamStore {
   read(stream: string): Promise<{ version: bigint; events: CellsEvent[] }>;

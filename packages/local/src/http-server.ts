@@ -31,7 +31,7 @@ function json(response: ServerResponse, status: number, body: unknown) {
   response.end(JSON.stringify(body));
 }
 
-export function createHttpServer(cells: Cells, { index, assets }: Frontend) {
+export function createHttpServer(cells: Pick<Cells, "execute" | "query">, { index, assets }: Frontend) {
   const server = createServer({ requestTimeout: 15_000 }, async (request, response) => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("X-Content-Type-Options", "nosniff");
