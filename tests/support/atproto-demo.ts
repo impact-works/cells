@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { Cells, Query, ReadModel } from "@cells/application";
+import { databaseStream, organizationStream, type Cells, type Query, type ReadModel } from "@cells/application";
 import { openCells } from "@cells/local";
 import { openAtprotoEventStore, type AtprotoEventStoreOptions } from "emmett-atproto";
 import { atprotoConfigFromEnv } from "../../packages/local/src/atproto.js";
@@ -21,13 +21,20 @@ export async function observeWildflower(cells: Cells, config: AtprotoEventStoreO
   const [table] = tables;
   assert.deepEqual(tables.map(({ name }) => name), ["Kids"]);
   const roster = await read({ type: "OpenTable", organizationId, databaseId: database!.id, tableId: table!.id });
-  const history = await openAtprotoEventStore(config).readStream(`Organization-${organizationId}`);
+  const store = openAtprotoEventStore(config);
+  async function observeStream(stream: string) {
+    const history = await store.readStream(stream);
+    return {
+      version: history.currentStreamVersion.toString(),
+      events: history.events.map(({ type, data, metadata }) => ({
+        type, data, version: metadata.streamPosition.toString(),
+      })),
+    };
+  }
   return {
     organization, database, roster,
-    version: history.currentStreamVersion.toString(),
-    history: history.events.map(({ type, data, metadata }) => ({
-      type, data, version: metadata.streamPosition.toString(),
-    })),
+    organizationHistory: await observeStream(organizationStream(organizationId)),
+    databaseHistory: await observeStream(databaseStream({ organizationId, databaseId: database!.id })),
   };
 }
 

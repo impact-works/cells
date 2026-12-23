@@ -1,10 +1,8 @@
-import type { Command, DatabasePath, Field, TablePath } from "./index.js";
+import type { NamedEntity } from "./index.js";
+import { organizationStream, organizationStreamPrefix, type CellsEvent, type StreamStore } from "./store.js";
 
-export type OrganizationEvent =
-  | { type: "OrganizationCreated"; data: { id: string; accountId: string; name: string } }
-  | { type: "DatabaseCreated"; data: { id: string; organizationId: string; name: string } }
-  | { type: "TableCreated"; data: { id: string; databaseId: string; name: string; primaryField: Field } }
-  | { type: "RecordAdded"; data: { id: string; tableId: string; values: Record<string, string> } };
+export type OrganizationAccess = NamedEntity & { accountId: string };
+export type OrganizationEvent = { type: "OrganizationCreated"; data: OrganizationAccess };
 
 export class Unavailable extends Error {
   constructor() {
@@ -18,103 +16,62 @@ export class ConflictingId extends Error {
   }
 }
 
-type Created<Kind extends OrganizationEvent["type"]> = Extract<OrganizationEvent, { type: Kind }>["data"];
-
-type Organization = {
-  created?: Created<"OrganizationCreated">;
-  entities: Map<string, OrganizationEvent>;
-  fieldIds: Set<string>;
-};
-
-function evolve(state: Organization, event: OrganizationEvent): Organization {
-  state.entities.set(event.data.id, event);
-  if (event.type === "OrganizationCreated") state.created = event.data;
-  if (event.type === "TableCreated") state.fieldIds.add(event.data.primaryField.id);
-  return state;
+export class LegacyOrganizationStream extends Error {
+  constructor() {
+    super("This Cells store contains legacy mixed Organization history. Start Cells with a fresh demo store.");
+  }
 }
 
-export function replay(events: OrganizationEvent[]): Organization {
-  return events.reduce(evolve, { entities: new Map(), fieldIds: new Set() });
+function checkOrganizationHistory(events: CellsEvent[]): void {
+  if (events.some((event) => event.type !== "OrganizationCreated")) throw new LegacyOrganizationStream();
 }
 
-export function requireOrganization(state: Organization, accountId: string) {
-  if (!state.created || state.created.accountId !== accountId) throw new Unavailable();
-  return state.created;
+export async function checkStore(store: StreamStore): Promise<void> {
+  for (const stream of await store.listStreams(organizationStreamPrefix)) {
+    checkOrganizationHistory((await store.read(stream)).events);
+  }
 }
 
-export function requireDatabase(state: Organization, path: DatabasePath) {
-  const database = state.entities.get(path.databaseId);
-  if (database?.type !== "DatabaseCreated" || database.data.organizationId !== path.organizationId) {
+export async function loadOrganization(
+  store: StreamStore, organizationId: string, accountId: string, configured?: OrganizationAccess,
+): Promise<{ version: bigint; organization?: OrganizationAccess }> {
+  if (configured && (configured.id !== organizationId || configured.accountId !== accountId)) throw new Unavailable();
+  const { version, events } = await store.read(organizationStream(organizationId));
+  const first = events[0];
+  const organization = configured ?? (first?.type === "OrganizationCreated" ? first.data : undefined);
+  if (organization && (organization.id !== organizationId || organization.accountId !== accountId)) {
     throw new Unavailable();
   }
-  return database.data;
+  checkOrganizationHistory(events);
+  return { version, organization };
 }
 
-export function requireTable(state: Organization, path: TablePath) {
-  const database = requireDatabase(state, path);
-  const table = state.entities.get(path.tableId);
-  if (table?.type !== "TableCreated" || table.data.databaseId !== database.id) throw new Unavailable();
-  return table.data;
+export async function requireOrganization(
+  store: StreamStore, organizationId: string, accountId: string, configured?: OrganizationAccess,
+): Promise<OrganizationAccess> {
+  const { organization } = await loadOrganization(store, organizationId, accountId, configured);
+  if (!organization) throw new Unavailable();
+  return organization;
 }
 
-function createOnce(
-  state: Organization,
-  id: string,
-  matches: (event: OrganizationEvent) => boolean,
-  create: () => OrganizationEvent,
-): OrganizationEvent | undefined {
-  const existing = state.entities.get(id);
-  if (existing && matches(existing)) return undefined;
-  if (existing || state.fieldIds.has(id)) throw new ConflictingId();
-  return create();
-}
-
-export function decide(
-  state: Organization,
-  accountId: string,
-  command: Command,
-  primaryFieldId: () => string,
-): OrganizationEvent | undefined {
-  const { id, name } = command;
-  if (command.type === "CreateOrganization") {
-    if (state.created) requireOrganization(state, accountId);
-    return createOnce(
-      state, id,
-      (event) => event.type === "OrganizationCreated" && event.data.name === name,
-      () => ({ type: "OrganizationCreated", data: { id, name, accountId } }),
-    );
+export async function listOrganizations(
+  store: StreamStore, accountId: string, configured?: OrganizationAccess,
+): Promise<NamedEntity[]> {
+  if (configured) {
+    const { id, name } = configured;
+    return configured.accountId === accountId ? [{ id, name }] : [];
   }
 
-  requireOrganization(state, accountId);
-  switch (command.type) {
-    case "CreateDatabase":
-      return createOnce(
-        state, id,
-        (event) => event.type === "DatabaseCreated" && event.data.name === name,
-        () => ({ type: "DatabaseCreated", data: { id, organizationId: command.organizationId, name } }),
-      );
-    case "CreateTable": {
-      const { databaseId } = command;
-      requireDatabase(state, command);
-      return createOnce(
-        state, id,
-        (event) => event.type === "TableCreated" && event.data.databaseId === databaseId && event.data.name === name,
-        () => {
-          const fieldId = primaryFieldId();
-          if (fieldId === id || state.entities.has(fieldId) || state.fieldIds.has(fieldId)) throw new ConflictingId();
-          const primaryField = { id: fieldId, name: "Name", type: "Text" } as const;
-          return { type: "TableCreated", data: { id, databaseId, name, primaryField } };
-        },
-      );
-    }
-    case "AddRecord": {
-      const { tableId } = command;
-      const { primaryField } = requireTable(state, command);
-      return createOnce(
-        state, id,
-        (event) => event.type === "RecordAdded" && event.data.tableId === tableId && event.data.values[primaryField.id] === name,
-        () => ({ type: "RecordAdded", data: { id, tableId, values: { [primaryField.id]: name } } }),
-      );
+  const organizations: NamedEntity[] = [];
+  for (const stream of await store.listStreams(organizationStreamPrefix)) {
+    const { events } = await store.read(stream);
+    const first = events[0];
+    if (first?.type !== "OrganizationCreated") continue;
+    const { id, name, accountId: creator } = first.data;
+    if (creator === accountId && stream === organizationStream(id)) {
+      checkOrganizationHistory(events);
+      organizations.push({ id, name });
     }
   }
+  return organizations;
 }

@@ -1,3 +1,5 @@
+import { LegacyOrganizationStream } from "@cells/application";
+
 const safeCodes = new Set([
   "EACCES", "EADDRINUSE", "ENOENT", "ENOSPC", "EPERM", "EPIPE",
   "SQLITE_BUSY", "SQLITE_CANTOPEN", "SQLITE_CORRUPT", "SQLITE_FULL", "SQLITE_IOERR",
@@ -22,5 +24,9 @@ function errorLabel(error: unknown): string {
 }
 
 export function reportFailure(transport: "HTTP" | "MCP", operation: string, error: unknown): void {
+  if (operation === "startup" && error instanceof LegacyOrganizationStream) {
+    console.error(error.message);
+    return;
+  }
   console.error(`Cells ${transport} ${operation} failed (${errorLabel(error)})`);
 }

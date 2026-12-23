@@ -3,8 +3,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { VersionConflict } from "@cells/application";
-import { openAtprotoOrganizationStore } from "../packages/local/src/atproto.js";
+import { databaseStream, databaseStreamPrefix, organizationStream, VersionConflict, type CellsEvent } from "@cells/application";
+import { openCells } from "@cells/local";
+import { openAtprotoStreamStore } from "../packages/local/src/atproto.js";
 import { openMemoryStore } from "../packages/local/src/memory.js";
 import { openSQLiteStore } from "../packages/local/src/sqlite.js";
 import { atprotoTestConfig } from "./support/atproto.js";
@@ -16,28 +17,62 @@ const created = {
 } as const;
 const database = {
   type: "DatabaseCreated",
-  data: { id: "8e45e017-6811-4e93-90c6-29dc44b0424c", organizationId: wildflowerId, name: "Wildflower Ski Days" },
+  data: { id: "8e45e017-6811-4e93-90c6-29dc44b0424c", organizationId: wildflowerId, name: "Wildflower Ski Days", accountId: "colleen" },
 } as const;
-const another = {
-  ...database,
-  data: { ...database.data, id: "8e45e017-6811-4e93-90c6-29dc44b0424d" },
-};
+const table = {
+  type: "TableCreated",
+  data: {
+    id: "8e45e017-6811-4e93-90c6-29dc44b0424d", databaseId: database.data.id, name: "Kids", accountId: "colleen",
+    primaryField: { id: "8e45e017-6811-4e93-90c6-29dc44b0424e", name: "Name", type: "Text" },
+  },
+} as const;
 
-test("reopens and discovers the creator's Organization", async (t) => {
+const orgStream = organizationStream(wildflowerId);
+const dbStream = databaseStream({ organizationId: wildflowerId, databaseId: database.data.id });
+
+test("reopens and discovers an Organization and its separate Database in SQLite", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "cells-store-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const file = join(directory, "cells.sqlite");
   const writer = await openSQLiteStore(file);
   try {
-    await writer.append(wildflowerId, 0n, created);
+    await writer.append(orgStream, 0n, created);
+    await writer.append(dbStream, 0n, database);
   } finally {
     await writer.close();
   }
 
   const reader = await openSQLiteStore(file);
   try {
-    assert.deepEqual(await reader.read(wildflowerId), { version: 1n, events: [created] });
-    assert.deepEqual(await reader.organizationIds(), [wildflowerId]);
+    assert.deepEqual(await reader.read(orgStream), { version: 1n, events: [created] });
+    assert.deepEqual(await reader.read(dbStream), { version: 1n, events: [database] });
+    assert.deepEqual(await reader.listStreams("Organization-"), [orgStream]);
+    assert.deepEqual(await reader.listStreams(databaseStreamPrefix(wildflowerId)), [dbStream]);
+  } finally {
+    await reader.close();
+  }
+});
+
+test("reopening a legacy SQLite store fails and leaves its mixed events intact", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "cells-store-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const file = join(directory, "cells.sqlite");
+  const legacyDatabase = { type: "DatabaseCreated", data: {
+    id: database.data.id, organizationId: wildflowerId, name: "Wildflower Ski Days",
+  } };
+  const writer = await openSQLiteStore(file);
+  try {
+    await writer.append(orgStream, 0n, created);
+    await writer.append(orgStream, 1n, legacyDatabase as CellsEvent);
+  } finally {
+    await writer.close();
+  }
+
+  await assert.rejects(openCells({ accountId: "colleen", file }), /fresh.*store/i);
+  const reader = await openSQLiteStore(file);
+  try {
+    assert.deepEqual(await reader.read(orgStream), { version: 2n, events: [created, legacyDatabase] });
+    assert.deepEqual(await reader.listStreams(databaseStreamPrefix(wildflowerId)), []);
   } finally {
     await reader.close();
   }
@@ -45,24 +80,27 @@ test("reopens and discovers the creator's Organization", async (t) => {
 
 const backends = process.env.CELLS_ATPROTO_TEST === "1" ? ["memory", "SQLite", "AT Protocol"] : ["memory", "SQLite"];
 for (const storage of backends) {
-  test(`${storage} discovers committed Organizations and accepts a current version after a stale append`, async (t) => {
+  test(`${storage} discovers committed streams and accepts a current version after a stale append`, async (t) => {
     const directory = storage === "SQLite" ? await mkdtemp(join(tmpdir(), "cells-store-")) : undefined;
     if (directory) t.after(() => rm(directory, { recursive: true, force: true }));
     const sqlite = directory ? await openSQLiteStore(join(directory, "cells.sqlite")) : undefined;
-    const store = storage === "AT Protocol"
-      ? openAtprotoOrganizationStore(atprotoTestConfig())
-      : sqlite ?? openMemoryStore();
+    const store = storage === "AT Protocol" ? openAtprotoStreamStore(atprotoTestConfig()) : sqlite ?? openMemoryStore();
     try {
-      assert.deepEqual(await store.organizationIds(), []);
-      assert.deepEqual(await store.read(wildflowerId), { version: 0n, events: [] });
-      await store.append(wildflowerId, 0n, created);
-      assert.deepEqual(await store.organizationIds(), [wildflowerId]);
-      await store.append(wildflowerId, 1n, database);
-      await assert.rejects(store.append(wildflowerId, 1n, database), VersionConflict);
-      const { version } = await store.read(wildflowerId);
-      assert.equal(version, 2n);
-      await store.append(wildflowerId, version, another);
-      assert.deepEqual(await store.read(wildflowerId), { version: 3n, events: [created, database, another] });
+      assert.deepEqual(await store.listStreams(""), []);
+      assert.deepEqual(await store.read(orgStream), { version: 0n, events: [] });
+      await store.append(orgStream, 0n, created);
+      await store.append(dbStream, 0n, database);
+      await assert.rejects(store.append(dbStream, 0n, database), VersionConflict);
+      const { version } = await store.read(dbStream);
+      assert.equal(version, 1n);
+      await store.append(dbStream, version, table);
+      assert.deepEqual(await store.read(dbStream), { version: 2n, events: [database, table] });
+      assert.deepEqual(await store.listStreams("Database-"), [dbStream]);
+
+      await store.append("Literal-%_prefix/one", 0n, created);
+      await store.append("Literal-abprefix/two", 0n, created);
+      assert.deepEqual(await store.listStreams("Literal-%_prefix/"), ["Literal-%_prefix/one"]);
+      assert.deepEqual(await store.listStreams("literal-"), []);
     } finally {
       await sqlite?.close();
     }

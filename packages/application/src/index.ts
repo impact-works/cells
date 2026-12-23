@@ -1,9 +1,11 @@
 import { z } from "zod";
-import { decide, replay } from "./organization.js";
+import { checkDatabaseIds, decideDatabase } from "./database.js";
+import { ConflictingId, loadOrganization, requireOrganization, type OrganizationAccess } from "./organization.js";
 import { readModel } from "./queries.js";
-import { VersionConflict, type OrganizationStore } from "./store.js";
+import { databaseStream, organizationStream, VersionConflict, type StreamStore } from "./store.js";
 
-const id = z.uuid().toLowerCase();
+const idSchema = z.uuid().toLowerCase();
+const id = idSchema;
 const name = z.string().regex(/\S/, "Name must contain a non-whitespace character");
 const organization = { organizationId: id };
 const database = { ...organization, databaseId: id };
@@ -48,43 +50,89 @@ export interface Cells {
   query(query: Query): Promise<ReadModel>;
 }
 
-export function createCells({ accountId, store, newId }: {
+// A single host serializes ID checks and appends across sibling Databases.
+const writes = new WeakMap<StreamStore, Map<string, Promise<unknown>>>();
+
+export function createCells({ accountId, store, newId, preconfiguredOrganization }: {
   accountId: string;
-  store: OrganizationStore;
+  store: StreamStore;
   newId: () => string;
+  preconfiguredOrganization?: OrganizationAccess;
 }): Cells {
+  const configured = preconfiguredOrganization && {
+    ...preconfiguredOrganization,
+    id: id.parse(preconfiguredOrganization.id),
+    name: name.parse(preconfiguredOrganization.name),
+  };
+  const pending = writes.get(store) ?? new Map<string, Promise<unknown>>();
+  writes.set(store, pending);
+
+  async function execute(command: Command): Promise<{ id: string }> {
+    const { id } = command;
+    const organizationId = command.type === "CreateOrganization" ? id : command.organizationId;
+    const path = {
+      organizationId,
+      databaseId: command.type === "CreateTable" || command.type === "AddRecord" ? command.databaseId : id,
+    };
+    const stream = command.type === "CreateOrganization" ? organizationStream(id) : databaseStream(path);
+    let fieldId: string | undefined;
+    const primaryFieldId = () => (fieldId ??= idSchema.parse(newId()));
+
+    async function prepare() {
+      if (command.type === "CreateOrganization") {
+        const { version, organization } = await loadOrganization(store, id, accountId, configured);
+        if (organization) {
+          if (organization.name !== command.name) throw new ConflictingId();
+          return { version };
+        }
+        return { version, event: { type: "OrganizationCreated", data: { id, accountId, name: command.name } } as const };
+      }
+
+      await requireOrganization(store, organizationId, accountId, configured);
+      const { version, events } = await store.read(stream);
+      const event = decideDatabase(events, accountId, command, primaryFieldId);
+      if (event) await checkDatabaseIds(store, path, events, event);
+      return { version, event };
+    }
+
+    for (let attempt = 1; ; attempt++) {
+      const { version, event } = await prepare();
+      if (!event) return { id };
+
+      try {
+        await store.append(stream, version, event);
+        return { id };
+      } catch (error) {
+        if (error instanceof VersionConflict && attempt < 5) continue;
+
+        // The append may have committed before its reply failed. Check
+        // the original intent through the same authority and path.
+        const committed = await store.read(stream).catch(() => undefined);
+        if (committed && !(await prepare()).event) return { id };
+        throw error;
+      }
+    }
+  }
+
   return {
     async execute(input) {
       const command = commandSchema.parse(input);
-      const { id } = command;
-      const organizationId = command.type === "CreateOrganization" ? id : command.organizationId;
-      let fieldId: string | undefined;
-      const primaryFieldId = () => (fieldId ??= newId());
-
-      for (let attempt = 1; ; attempt++) {
-        const { version, events } = await store.read(organizationId);
-        const event = decide(replay(events), accountId, command, primaryFieldId);
-        if (!event) return { id };
-
-        try {
-          await store.append(organizationId, version, event);
-          return { id };
-        } catch (error) {
-          if (error instanceof VersionConflict && attempt < 5) continue;
-
-          // An append may have committed before its reply failed. Use the
-          // same authority, path and original inputs when checking the ID.
-          const committed = await store.read(organizationId).catch(() => undefined);
-          if (committed && !decide(replay(committed.events), accountId, command, primaryFieldId)) return { id };
-          throw error;
-        }
+      const organizationId = command.type === "CreateOrganization" ? command.id : command.organizationId;
+      const previous = pending.get(organizationId);
+      const current = (previous?.catch(() => undefined) ?? Promise.resolve()).then(() => execute(command));
+      pending.set(organizationId, current);
+      try {
+        return await current;
+      } finally {
+        if (pending.get(organizationId) === current) pending.delete(organizationId);
       }
     },
     async query(input) {
-      return readModel(store, accountId, querySchema.parse(input));
+      return readModel(store, accountId, querySchema.parse(input), configured);
     },
   };
 }
 
-export { ConflictingId, Unavailable, type OrganizationEvent } from "./organization.js";
-export { type OrganizationStore, VersionConflict } from "./store.js";
+export { checkStore, ConflictingId, LegacyOrganizationStream, Unavailable, type OrganizationAccess } from "./organization.js";
+export { readTable } from "./queries.js";
+export { databaseStream, databaseStreamPrefix, organizationStream, type CellsEvent, type StreamStore, VersionConflict } from "./store.js";

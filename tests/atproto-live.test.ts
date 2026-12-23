@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { ExpectedVersionConflictError } from "@event-driven-io/emmett";
+import { Unavailable } from "@cells/application";
 import { openCells } from "@cells/local";
 import { openAtprotoEventStore } from "emmett-atproto";
 import { atprotoTestConfig } from "./support/atproto.js";
@@ -185,14 +186,30 @@ test("Colleen recovers a lost reply and a clean process rediscovers all Wildflow
   assert.equal(written.organization?.id, organizationId);
   assert.equal(written.database?.id, databaseId);
   assert.equal(written.roster.table.id, tableId);
-  assert.equal(written.version, "6");
-  assert.deepEqual(written.history.map(({ version, type }) => [version, type]), [
-    ["1", "OrganizationCreated"], ["2", "DatabaseCreated"], ["3", "TableCreated"],
-    ["4", "RecordAdded"], ["5", "RecordAdded"], ["6", "RecordAdded"],
+  assert.deepEqual(written.organizationHistory, { version: "1", events: [{
+    version: "1", type: "OrganizationCreated", data: { id: organizationId, name: "Wildflower", accountId: "colleen" },
+  }] });
+  assert.equal(written.databaseHistory.version, "5");
+  assert.deepEqual(written.databaseHistory.events.map(({ version, type, data }) => [version, type, data.accountId]), [
+    ["1", "DatabaseCreated", "colleen"], ["2", "TableCreated", "colleen"],
+    ["3", "RecordAdded", "colleen"], ["4", "RecordAdded", "colleen"], ["5", "RecordAdded", "colleen"],
   ]);
   assert.deepEqual(written.roster.records.map(({ id }) => id), rowIds);
   const [field] = written.roster.fields;
-  assert.ok(field && field.id === (written.history[2]?.data.primaryField as { id: string }).id);
+  assert.ok(field && field.id === (written.databaseHistory.events[1]?.data.primaryField as { id: string }).id);
   assert.deepEqual(written.roster.records.map(({ values }) => values[field.id]), names);
-  t.diagnostic("Reopened the same Organization, Database, Table, Field and three row IDs with six ordered events");
+  const matt = await openCells({ atproto: config, accountId: "matt" });
+  try {
+    const open = { type: "OpenTable", organizationId, databaseId, tableId } as const;
+    const denied = await matt.query(open).catch((error: unknown) => error);
+    const missing = await matt.query({ ...open, organizationId: randomUUID() }).catch((error: unknown) => error);
+    assert.ok(denied instanceof Unavailable && missing instanceof Unavailable);
+    assert.equal(denied.message, missing.message);
+    await assert.rejects(matt.execute({
+      type: "AddRecord", organizationId, databaseId, tableId, id: rowIds[0]!, name: names[0]!,
+    }), Unavailable);
+  } finally {
+    await matt.close();
+  }
+  t.diagnostic("Reopened the original IDs and six events across private Organization and Database streams. Denied and missing reads agreed.");
 });

@@ -1,49 +1,49 @@
-import type { NamedEntity, Query, ReadModel } from "./index.js";
-import { replay, requireDatabase, requireOrganization, requireTable } from "./organization.js";
-import type { OrganizationStore } from "./store.js";
+import { listDatabases, requireDatabase, requireTable } from "./database.js";
+import type { Query, ReadModel, TablePath, TableView } from "./index.js";
+import { listOrganizations, requireOrganization, type OrganizationAccess } from "./organization.js";
+import { databaseStream, type StreamStore } from "./store.js";
 
-export async function readModel(store: OrganizationStore, accountId: string, query: Query): Promise<ReadModel> {
+export async function readTable(
+  store: StreamStore, accountId: string, path: TablePath, configured?: OrganizationAccess,
+): Promise<{ view: TableView; revision: bigint }> {
+  await requireOrganization(store, path.organizationId, accountId, configured);
+  const { events } = await store.read(databaseStream(path));
+  const { id, name, primaryField } = requireTable(events, path);
+  const records: TableView["records"] = [];
+  let revision = 0n;
+  for (const [index, event] of events.entries()) {
+    if (event.type === "TableCreated" && event.data.id === id) revision = BigInt(index + 1);
+    if (event.type === "RecordAdded" && event.data.tableId === id) {
+      revision = BigInt(index + 1);
+      records.push({ id: event.data.id, values: { ...event.data.values } });
+    }
+  }
+  return {
+    view: { type: "OpenTable", table: { id, name }, fields: [{ ...primaryField }], records },
+    revision,
+  };
+}
+
+export async function readModel(
+  store: StreamStore, accountId: string, query: Query, configured?: OrganizationAccess,
+): Promise<ReadModel> {
   if (query.type === "ListOrganizations") {
-    const organizations: NamedEntity[] = [];
-    for (const id of await store.organizationIds()) {
-      const { events } = await store.read(id);
-      const created = events[0];
-      if (created?.type === "OrganizationCreated" && created.data.accountId === accountId) {
-        organizations.push({ id: created.data.id, name: created.data.name });
-      }
-    }
-    return { type: "ListOrganizations", organizations };
+    return { type: query.type, organizations: await listOrganizations(store, accountId, configured) };
+  }
+  if (query.type === "OpenTable") return (await readTable(store, accountId, query, configured)).view;
+
+  await requireOrganization(store, query.organizationId, accountId, configured);
+  if (query.type === "ListDatabases") {
+    const databases = await listDatabases(store, query.organizationId);
+    return { type: query.type, databases: databases.map(({ id, name }) => ({ id, name })) };
   }
 
-  const { events } = await store.read(query.organizationId);
-  const state = replay(events);
-  requireOrganization(state, accountId);
-
-  switch (query.type) {
-    case "ListDatabases":
-      return {
-        type: "ListDatabases",
-        databases: events.filter((event) => event.type === "DatabaseCreated")
-          .map(({ data: { id, name } }) => ({ id, name })),
-      };
-    case "ListTables":
-      requireDatabase(state, query);
-      return {
-        type: "ListTables",
-        tables: events.filter((event) => event.type === "TableCreated")
-          .filter(({ data }) => data.databaseId === query.databaseId)
-          .map(({ data: { id, name } }) => ({ id, name })),
-      };
-    case "OpenTable": {
-      const { id, name, primaryField } = requireTable(state, query);
-      return {
-        type: "OpenTable",
-        table: { id, name },
-        fields: [{ ...primaryField }],
-        records: events.filter((event) => event.type === "RecordAdded")
-          .filter(({ data }) => data.tableId === id)
-          .map(({ data: { id, values } }) => ({ id, values: { ...values } })),
-      };
-    }
-  }
+  const { events } = await store.read(databaseStream(query));
+  requireDatabase(events, query);
+  return {
+    type: query.type,
+    tables: events.filter((event) => event.type === "TableCreated")
+      .filter(({ data }) => data.databaseId === query.databaseId)
+      .map(({ data: { id, name } }) => ({ id, name })),
+  };
 }

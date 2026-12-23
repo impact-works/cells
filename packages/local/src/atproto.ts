@@ -1,8 +1,6 @@
 import { isExpectedVersionConflictError } from "@event-driven-io/emmett";
 import { openAtprotoEventStore, type AtprotoEventStoreOptions } from "emmett-atproto";
-import { VersionConflict, type OrganizationEvent, type OrganizationStore } from "@cells/application";
-
-const streamPrefix = "Organization-";
+import { VersionConflict, type CellsEvent, type StreamStore } from "@cells/application";
 
 export function atprotoConfigFromEnv(env: NodeJS.ProcessEnv = process.env): AtprotoEventStoreOptions {
   const { CELLS_ATPROTO_PDS: pds, CELLS_ATPROTO_SPACE: space, CELLS_ATPROTO_REPO: repo,
@@ -18,31 +16,26 @@ export function atprotoConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Atpr
   };
 }
 
-export function openAtprotoOrganizationStore(options: AtprotoEventStoreOptions): OrganizationStore {
+export function openAtprotoStreamStore(options: AtprotoEventStoreOptions): StreamStore {
   const store = openAtprotoEventStore(options);
   return {
-    async append(id, version, event) {
+    async append(stream, version, event) {
       try {
-        await store.appendToStream(streamPrefix + id, [event], { expectedStreamVersion: version });
+        await store.appendToStream(stream, [event], { expectedStreamVersion: version });
       } catch (error) {
         if (isExpectedVersionConflictError(error)) throw new VersionConflict(error);
         throw error;
       }
     },
-    async read(id) {
-      const { currentStreamVersion, events } = await store.readStream<OrganizationEvent>(streamPrefix + id);
+    async read(stream) {
+      const { currentStreamVersion, events } = await store.readStream<CellsEvent>(stream);
       return {
         version: currentStreamVersion,
-        events: events.map(({ type, data }) => ({ type, data }) as OrganizationEvent),
+        events: events.map(({ type, data }) => ({ type, data }) as CellsEvent),
       };
     },
-    async organizationIds() {
-      const streams = await store.listStreams();
-      return streams.flatMap(({ name, firstEvent }) => {
-        if (!name.startsWith(streamPrefix) || firstEvent.type !== "OrganizationCreated") return [];
-        const id = name.slice(streamPrefix.length);
-        return id !== "" && firstEvent.data.id === id ? [id] : [];
-      });
+    async listStreams(prefix) {
+      return (await store.listStreams()).map(({ name }) => name).filter((name) => name.startsWith(prefix));
     },
   };
 }

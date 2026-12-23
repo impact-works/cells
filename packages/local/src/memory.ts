@@ -1,28 +1,28 @@
 import { getInMemoryEventStore, isExpectedVersionConflictError } from "@event-driven-io/emmett";
-import { type OrganizationEvent, type OrganizationStore, VersionConflict } from "@cells/application";
+import { type CellsEvent, type StreamStore, VersionConflict } from "@cells/application";
 
-export function openMemoryStore(): OrganizationStore {
+export function openMemoryStore(): StreamStore {
   const store = getInMemoryEventStore();
-  const organizationIds = new Set<string>();
+  const streams = new Set<string>();
   return {
-    async append(id, version, event) {
+    async append(stream, version, event) {
       try {
-        await store.appendToStream(id, [structuredClone(event)], { expectedStreamVersion: version });
+        await store.appendToStream(stream, [structuredClone(event)], { expectedStreamVersion: version });
       } catch (error) {
         if (isExpectedVersionConflictError(error)) throw new VersionConflict(error);
         throw error;
       }
-      if (event.type === "OrganizationCreated") organizationIds.add(id);
+      streams.add(stream);
     },
-    async read(id) {
-      const { currentStreamVersion, events } = await store.readStream<OrganizationEvent>(id);
+    async read(stream) {
+      const { currentStreamVersion, events } = await store.readStream<CellsEvent>(stream);
       return {
         version: currentStreamVersion,
-        events: structuredClone(events.map(({ type, data }) => ({ type, data }) as OrganizationEvent)),
+        events: structuredClone(events.map(({ type, data }) => ({ type, data }) as CellsEvent)),
       };
     },
-    async organizationIds() {
-      return [...organizationIds].sort();
+    async listStreams(prefix) {
+      return [...streams].filter((stream) => stream.startsWith(prefix)).sort();
     },
   };
 }

@@ -1,13 +1,31 @@
+import type { DatabaseEvent } from "./database.js";
+import type { DatabasePath } from "./index.js";
 import type { OrganizationEvent } from "./organization.js";
 
-export interface OrganizationStore {
-  organizationIds(): Promise<string[]>;
-  read(organizationId: string): Promise<{ version: bigint; events: OrganizationEvent[] }>;
-  append(organizationId: string, expectedVersion: bigint, event: OrganizationEvent): Promise<void>;
+export type CellsEvent = OrganizationEvent | DatabaseEvent;
+
+export interface StreamStore {
+  read(stream: string): Promise<{ version: bigint; events: CellsEvent[] }>;
+  append(stream: string, expectedVersion: bigint, event: CellsEvent): Promise<void>;
+  listStreams(prefix: string): Promise<string[]>;
+}
+
+export const organizationStreamPrefix = "Organization-";
+
+export function organizationStream(organizationId: string): string {
+  return organizationStreamPrefix + organizationId;
+}
+
+export function databaseStreamPrefix(organizationId: string): string {
+  return `Database-${organizationId}/`;
+}
+
+export function databaseStream(path: DatabasePath): string {
+  return databaseStreamPrefix(path.organizationId) + path.databaseId;
 }
 
 export class VersionConflict extends Error {
   constructor(cause?: unknown) {
-    super("Organization stream version changed", { cause });
+    super("Stream version changed", { cause });
   }
 }

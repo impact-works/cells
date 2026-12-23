@@ -2,11 +2,9 @@ import { SQL } from "@event-driven-io/dumbo";
 import { isExpectedVersionConflictError } from "@event-driven-io/emmett";
 import { getSQLiteEventStore } from "@event-driven-io/emmett-sqlite";
 import { sqlite3EventStoreDriver } from "@event-driven-io/emmett-sqlite/sqlite3";
-import { type OrganizationEvent, type OrganizationStore, VersionConflict } from "@cells/application";
+import { type CellsEvent, type StreamStore, VersionConflict } from "@cells/application";
 
-const streamPrefix = "Organization-";
-
-export async function openSQLiteStore(file: string): Promise<OrganizationStore & { close(): Promise<void> }> {
+export async function openSQLiteStore(file: string): Promise<StreamStore & { close(): Promise<void> }> {
   const driver = sqlite3EventStoreDriver;
   const pool = driver.dumboDriver.createPool({ fileName: file });
   // rc.2's generic driver constraint rejects its own concrete SQLite driver and pool.
@@ -29,25 +27,26 @@ export async function openSQLiteStore(file: string): Promise<OrganizationStore &
   }
 
   return {
-    async append(id, version, event) {
+    async append(stream, version, event) {
       try {
-        await store.appendToStream(streamPrefix + id, [event], { expectedStreamVersion: version });
+        await store.appendToStream(stream, [event], { expectedStreamVersion: version });
       } catch (error) {
         if (isExpectedVersionConflictError(error)) throw new VersionConflict(error);
         throw error;
       }
     },
-    async read(id) {
-      const { currentStreamVersion, events } = await store.readStream<OrganizationEvent>(streamPrefix + id);
-      return { version: currentStreamVersion, events: events.map(({ type, data }) => ({ type, data }) as OrganizationEvent) };
+    async read(stream) {
+      const { currentStreamVersion, events } = await store.readStream<CellsEvent>(stream);
+      return { version: currentStreamVersion, events: events.map(({ type, data }) => ({ type, data }) as CellsEvent) };
     },
-    async organizationIds() {
+    async listStreams(prefix) {
       const { rows } = await pool.execute.query<{ stream_id: string }>(SQL`
         SELECT stream_id FROM emt_streams
-        WHERE stream_type = 'Organization' AND is_archived = FALSE
+        WHERE substr(stream_id, 1, length(${prefix})) = ${prefix} COLLATE BINARY
+          AND is_archived = FALSE
         ORDER BY stream_id
       `);
-      return rows.map((row) => row.stream_id.slice(streamPrefix.length));
+      return rows.map(({ stream_id }) => stream_id);
     },
     close,
   };

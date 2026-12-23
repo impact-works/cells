@@ -1,24 +1,36 @@
 import { randomUUID } from "node:crypto";
-import { createCells, type Cells } from "@cells/application";
+import { checkStore, createCells, type Cells, type OrganizationAccess, type StreamStore } from "@cells/application";
 import type { AtprotoEventStoreOptions } from "emmett-atproto";
 import { openMemoryStore } from "./memory.js";
 
 export { openGroupHost } from "./group-host.js";
 
-type CellsOptions = { accountId: string } & (
+type CellsOptions = { accountId: string; preconfiguredOrganization?: OrganizationAccess } & (
   { file?: string; atproto?: never } | { atproto: AtprotoEventStoreOptions; file?: never }
 );
 
-export async function openCells({ accountId, file, atproto }: CellsOptions): Promise<Cells & { close(): Promise<void> }> {
+async function openStore(file?: string, atproto?: AtprotoEventStoreOptions): Promise<StreamStore & { close(): Promise<void> }> {
   if (atproto !== undefined) {
-    const { openAtprotoOrganizationStore } = await import("./atproto.js");
-    return { ...createCells({ accountId, store: openAtprotoOrganizationStore(atproto), newId: randomUUID }), async close() {} };
+    const { openAtprotoStreamStore } = await import("./atproto.js");
+    return { ...openAtprotoStreamStore(atproto), async close() {} };
   }
-  if (file === undefined) {
-    return { ...createCells({ accountId, store: openMemoryStore(), newId: randomUUID }), async close() {} };
-  }
-
+  if (file === undefined) return { ...openMemoryStore(), async close() {} };
   const { openSQLiteStore } = await import("./sqlite.js");
-  const store = await openSQLiteStore(file);
-  return { ...createCells({ accountId, store, newId: randomUUID }), close: store.close };
+  return openSQLiteStore(file);
+}
+
+export async function openCells({
+  accountId, file, atproto, preconfiguredOrganization,
+}: CellsOptions): Promise<Cells & { close(): Promise<void> }> {
+  const store = await openStore(file, atproto);
+  try {
+    await checkStore(store);
+    return {
+      ...createCells({ accountId, store, newId: randomUUID, preconfiguredOrganization }),
+      close: store.close,
+    };
+  } catch (error) {
+    await store.close();
+    throw error;
+  }
 }
