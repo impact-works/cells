@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
+import { openCells } from "@cells/local";
 import { setTimeout } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 import { createCells, createPublicationDelivery, publishingStream, Unavailable } from "@cells/application";
 import { openPublicationConsumer } from "../packages/local/src/delivery.js";
 import { openMemoryStore } from "../packages/local/src/memory.js";
-import { organization, publicRepoFixture, roomsPath, roomCollection, roomSchema, schemaCollection } from "./support/public-repo.js";
+import { organization, publicRepoFixture, roomsPath, roomCollection, roomSchema, schemaCollection, type PublicRepoFixture } from "./support/public-repo.js";
 
 const { organizationId, databaseId, tableId } = roomsPath;
 const bindings = (destination = { origin: "http://127.0.0.1:7890", repo: "did:plc:abcdefghijklmnopqrstuvwx", collection: roomCollection }) =>
@@ -221,7 +222,6 @@ test("unexpected or partially readable public records cannot advance progress", 
 });
 
 test("a personal AT Protocol connection cannot be promoted to a public publishing host", async () => {
-  const { openCells } = await import("@cells/local");
   const publishing = bindings();
   const mustNotConnect: typeof fetch = async () => assert.fail("An invalid host must fail before I/O");
   await assert.rejects(openCells({
@@ -259,4 +259,84 @@ test("competing confirmations recover a committed approval whose reply was lost"
   const confirm = () => f.cells.publishView({ type: "PublishView", ...roomsPath, fieldId: field.id, revision, destination });
   assert.deepEqual(await Promise.all([confirm(), confirm()]), [{ type: "ViewMadePublic" }, { type: "ViewMadePublic" }]);
   assert.deepEqual((await store.read(publishingStream(roomsPath))).events.map(({ type }) => type), ["ViewMadePublic"]);
+});
+
+async function approveHostedPublication(t: TestContext, repo: PublicRepoFixture, {
+  configured = organization, path = roomsPath, writeFetch = repo.writeFetch,
+} = {}) {
+  let cells: Awaited<ReturnType<typeof openCells>> | undefined;
+  t.after(async () => {
+    await cells?.close();
+    await repo.close();
+  });
+  const host = cells = await openCells({
+    accountId: "matt", preconfiguredOrganization: configured,
+    publishing: { path, destination: repo.destination, writeFetch },
+  });
+  await host.execute({ type: "CreateDatabase", organizationId, id: databaseId, name: "606 Arts Space" });
+  await host.execute({ type: "CreateTable", organizationId, databaseId, id: tableId, name: "Rooms" });
+  await host.execute({ type: "AddRecord", ...roomsPath, id: randomUUID(), name: "Gallery" });
+  const preview = await host.query({ type: "PreviewPublication", ...roomsPath });
+  assert.equal(preview.type, "PreviewPublication");
+  assert.equal((await host.publishView({
+    type: "PublishView", ...preview.path, revision: preview.revision, fieldId: preview.field.id, destination: preview.destination,
+  })).type, "ViewMadePublic");
+  return {
+    addRoom: (name: string) => host.execute({ type: "AddRecord", ...roomsPath, id: randomUUID(), name }),
+    async status() {
+      const status = await host.query({ type: "GetPublicationStatus", ...roomsPath });
+      assert.equal(status.type, "GetPublicationStatus");
+      return status;
+    },
+  };
+}
+
+test("mixed-case host configuration publishes and verifies the canonical Rooms View", async (t) => {
+  const repo = await publicRepoFixture();
+  const { status } = await approveHostedPublication(t, repo, {
+    configured: { ...organization, id: organizationId.toUpperCase() },
+    path: { organizationId, databaseId: databaseId.toUpperCase(), tableId: tableId.toUpperCase() },
+  });
+  await waitFor(async () => (await status()).phase === "Published");
+  assert.match(await repo.yaml(), /Gallery/);
+});
+
+test("a denied public grant reports one sanitized diagnostic per failure episode", async (t) => {
+  const repo = await publicRepoFixture();
+  const errors = t.mock.method(console, "error", () => {});
+  let denials = 0;
+  let denialStatus: 401 | 403 | undefined = 403;
+  const { status, addRoom } = await approveHostedPublication(t, repo, {
+    async writeFetch(input, init) {
+      if (denialStatus === undefined) return repo.writeFetch(input, init);
+      denials++;
+      return new Response("fictional-private-diagnostic", { status: denialStatus });
+    },
+  });
+  await waitFor(async () => denials >= 2 && (await status()).retrying);
+  assert.equal((await status()).completedRevision, null);
+  const diagnostic = ["Cells publication could not write to the public repository. Check the Group Host write grant."];
+  const reported = () => errors.mock.calls.map(({ arguments: args }) => args);
+  assert.deepEqual(reported(), [diagnostic]);
+
+  denialStatus = undefined;
+  await waitFor(async () => (await status()).phase === "Published");
+  const priorDenials = denials;
+  denialStatus = 401;
+  await addRoom("Pottery studio");
+  await waitFor(async () => denials >= priorDenials + 2 && (await status()).retrying);
+  assert.equal((await status()).phase, "Update pending");
+  assert.deepEqual(reported(), [diagnostic, diagnostic]);
+});
+
+test("temporary public write outages recover without a grant diagnostic", async (t) => {
+  const repo = await publicRepoFixture();
+  const errors = t.mock.method(console, "error", () => {});
+  repo.controls.blocked = true;
+  const { status } = await approveHostedPublication(t, repo);
+  await waitFor(async () => (await status()).retrying);
+  assert.equal((await status()).completedRevision, null);
+  repo.controls.blocked = false;
+  await waitFor(async () => (await status()).phase === "Published");
+  assert.equal(errors.mock.callCount(), 0);
 });

@@ -33,8 +33,11 @@ export async function openCellsOnStore(
 ): Promise<Cells & { close(): Promise<void> }> {
   let delivery: Awaited<ReturnType<typeof openPublicationConsumer>> | undefined;
   try {
+    const configured = preconfiguredOrganization && {
+      ...preconfiguredOrganization, id: preconfiguredOrganization.id.toLowerCase(),
+    };
     const binding = publishing && publishingConfigSchema.parse({ path: publishing.path, destination: publishing.destination });
-    if (binding && binding.path.organizationId !== preconfiguredOrganization?.id.toLowerCase()) {
+    if (binding && binding.path.organizationId !== configured?.id) {
       throw new Error("Publication path must belong to the configured Organization");
     }
     await checkStore(store);
@@ -52,12 +55,12 @@ export async function openCellsOnStore(
         }
       },
     };
-    const cells = createCells({ accountId, store: committed, newId: randomUUID, preconfiguredOrganization,
+    const cells = createCells({ accountId, store: committed, newId: randomUUID, preconfiguredOrganization: configured,
       publishing: binding, retrying: () => delivery?.retrying() ?? false });
-    if (publishing && binding && preconfiguredOrganization?.accountId === accountId) {
+    if (publishing && binding && configured?.accountId === accountId) {
       const { openPublicationConsumer } = await import("./delivery.js");
       delivery = await openPublicationConsumer({
-        accountId, preconfiguredOrganization, store, publishing: binding, writeFetch: publishing.writeFetch,
+        accountId, preconfiguredOrganization: configured, store, publishing: binding, writeFetch: publishing.writeFetch,
       });
     }
     return {

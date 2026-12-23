@@ -3,6 +3,8 @@ import { isDeepStrictEqual } from "node:util";
 import { publishingStream, type PublicDestination, type TablePath } from "@cells/application";
 import { publicEndpoint, readRecord, readRooms, roomsLexicon, schemaCollection } from "../../../scripts/rooms-yaml.mjs";
 
+export class PublicWriteDenied extends Error {}
+
 export async function deliverRooms(
   path: TablePath,
   destination: PublicDestination,
@@ -23,6 +25,7 @@ export async function deliverRooms(
       body: JSON.stringify({ repo, collection: target, rkey, record, validate: false }),
     });
     await response.body?.cancel();
+    if (response.status === 401 || response.status === 403) throw new PublicWriteDenied("Public repository write authorization failed");
     if (!response.ok) throw new Error(`Public repository write failed (${response.status})`);
   }
 

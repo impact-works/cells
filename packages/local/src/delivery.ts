@@ -2,7 +2,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { getInMemoryEventStore } from "@event-driven-io/emmett";
 import { createPublicationDelivery, databaseStream, publishingStream,
   type CellsEvent, type OrganizationAccess, type PublishingConfig, type StreamStore } from "@cells/application";
-import { deliverRooms } from "./public-repo.js";
+import { deliverRooms, PublicWriteDenied } from "./public-repo.js";
 
 type DeliveryEvent = Extract<CellsEvent, { type: "ViewMadePublic" | "RecordAdded" }>;
 type ConsumerOptions = {
@@ -21,16 +21,17 @@ export async function openPublicationConsumer(options: ConsumerOptions) {
   const stop = new AbortController();
   let deliveryRetry = false;
   let feedRetry = false;
+  let grantReported = false;
 
-  async function retry(work: () => Promise<void>, observe: (pending: boolean) => void) {
+  async function retry(work: () => Promise<void>, observe: (pending: boolean, error?: unknown) => void) {
     for (let interval = 50; !stop.signal.aborted; interval = Math.min(1_000, interval * 2)) {
       try {
         await work();
         observe(false);
         return;
-      } catch {
+      } catch (error) {
         if (stop.signal.aborted) return;
-        observe(true);
+        observe(true, error);
         await delay(interval, undefined, { signal: stop.signal }).catch(() => undefined);
       }
     }
@@ -47,7 +48,14 @@ export async function openPublicationConsumer(options: ConsumerOptions) {
         if (!stop.signal.aborted) await publication.recordPublication({
           type: "RecordPublication", revision: work.revision, destination: work.destination,
         });
-      }, (pending) => { deliveryRetry = pending; });
+      }, (pending, error) => {
+        deliveryRetry = pending;
+        if (!pending) grantReported = false;
+        if (error instanceof PublicWriteDenied && !grantReported) {
+          grantReported = true;
+          console.error("Cells publication could not write to the public repository. Check the Group Host write grant.");
+        }
+      });
     },
   });
 
