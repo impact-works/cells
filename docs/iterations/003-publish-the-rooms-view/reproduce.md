@@ -13,12 +13,15 @@ npx playwright install chromium
 npm run test:demo
 ```
 
-The live checks create disposable Compose projects separate from the interactive demo. Keep loopback ports 42601 (Group Host tests), 42602 and 4174 (browser journey) free. Run one copy of each suite at a time. The [Ubuntu job](../../../.github/workflows/rooms.yml) runs both.
+Each suite uses disposable Compose projects separate from the interactive demo. Run one copy of each at a time. Reserve loopback port 42601 for Group Host tests and 42602 and 4174 for Playwright. The [Ubuntu job](../../../.github/workflows/rooms.yml) runs both.
 
-Each Group Host test starts one disposable Group Host, creates fictional NCLT with Matt as its founder, and creates an unlisted private Space. The fixture uses the host's OAuth pushed request and member-approval endpoints. The scoped grant can read and create `test.nclt.event` records in the designated Space and create `com.atproto.lexicon.schema` and `test.nclt.room` records in the same group's public repository. The disposable identity vouches for Matt through service auth. The real Group Host applies the roles, checks the DPoP proofs and handles the writes.
+Each Group Host test provisions fictional NCLT, founder Matt and an unlisted private Space, then tears down its project. A disposable identity vouches for Matt through service auth. The fixture uses OAuth pushed requests and member approval. Group Host enforces roles, DPoP proofs and the grant.
 
-The first test races two exact-version appends and verifies the winning event. A second process opens the same owner-only config, rotates the refresh token, appends another private event and publishes a second Room. The test checks that public records and the Lexicon can be read anonymously and that a write outside the grant fails.
+- In the designated Space, read and create `test.nclt.event` records.
+- In the group’s public repository, create `com.atproto.lexicon.schema` and `test.nclt.room` records.
 
-The second test runs Cells over MCP stdio, confirms the form and stops Cells before the independent reader generates YAML for three Rooms. A fresh Cells process rotates the refresh token and reopens the completed View without changing the public repository commit. It then adds Pottery studio. The reader finds four Rooms once each and compares all three original IDs. Adding a Tenant leaves the public commit and YAML unchanged. The tests check anonymous access to the restricted Space, public collection names and the public CAR export. Each test tears down its own project.
+## What passes
 
-The Playwright journey checks the actual launch link, the three private seed records, a conflicting launch, confirmation and two independent YAML reads with the same Cells process running. It verifies that adding Pottery studio preserves the published IDs. The app obtains its scoped grant via Matt’s local PDS and Group Host. The YAML process reads only the public connection details.
+- **Group Host.** Two exact-version appends race. Verify the winner. A second process reopens the owner-only config, rotates the refresh token, appends privately and publishes a second Room. Anonymous readers see the Lexicon and records. A write outside the grant fails.
+- **MCP.** Confirm publication over stdio and stop Cells. The independent reader returns three Rooms as YAML. Restart rotates the refresh token and reopens the View without changing the public commit. Adding Pottery studio yields four distinct Rooms with original IDs intact. Adding a Tenant leaves YAML and commit unchanged. Check denied anonymous private reads, public collection names and CAR export.
+- **Playwright.** Open the launch link, check three private Rooms, reject a second launch and confirm publication. With Cells running, compare YAML before and after adding Pottery studio. Original IDs must survive. Cells uses Matt’s local PDS and Group Host grant. The reader gets only public connection details.

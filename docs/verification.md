@@ -1,84 +1,84 @@
 # Verify Cells
 
-Use Node.js 24 or later and npm. Run the full suite from the root of a clean checkout at the revision you want to review.
+Use Node.js 24 or later and npm in a clean checkout. For first-time browser setup, run `npm ci` and `npx playwright install chromium`, or point `CELLS_CHROMIUM_EXECUTABLE` at a compatible browser’s absolute path.
+
+From the repository root, run the full suite with
 
 ```sh
 npm run verify
 ```
 
-The full run installs locked dependencies with `npm ci`. It checks the runner, types, application unit tests, shared scenarios through the in-memory, SQLite, MCP and Chromium drivers, Chromium browser tests, the UI build, the landing page and the dependency audit. The landing-page test regenerates its offline previews.
-
-Have a Playwright-compatible Chromium available for the full run or browser focus. For first-time browser setup, run `npm ci` and then `npx playwright install chromium`. If you already have a compatible executable, set `CELLS_CHROMIUM_EXECUTABLE` to its absolute path. The runner records the version returned by the launched browser.
+This runs `npm ci` and all checks below. Live AT Protocol and Group Host tests have separate runbooks.
 
 ## Focused runs
 
-```sh
-npm run verify -- browser
-npm run verify -- scenarios
-npm run verify -- typecheck
-```
+Pass one focus, for example `npm run verify -- browser`. Focused runs use installed dependencies. Run `npm ci` first if needed. Only `runner` and `landing` need just Node.js and npm.
 
-`browser` builds the UI once and runs both the browser scenarios and browser tests. `scenarios` runs the three non-browser drivers. The other focuses are `unit`, `build`, `landing`, `audit` and `runner`. Focused runs use the current dependencies, so run `npm ci` first if needed. The `runner` and `landing` focuses need only Node.js and npm.
+| Focus | Checks |
+| --- | --- |
+| `runner` | Verification runner tests |
+| `typecheck`, `unit`, `build` | TypeScript, application tests or UI build respectively |
+| `scenarios` | Shared examples on memory (`npm test`), SQLite (`npm run test:direct:file`) and MCP (`npm run test:mcp`) |
+| `browser` | One UI build, Chromium version, shared examples and browser tests |
+| `landing` | Landing page tests and offline preview regeneration |
+| `audit` | Dependency audit |
 
-For a source archive without Git metadata, supply the provenance when you run verification. Use an exact revision or an archive identifier a reviewer can trace.
+The runner records Git HEAD and initial working-tree status. It tests files on disk. Keep them unchanged during the run and share local changes with reviewers. For an archive without Git metadata, supply a traceable revision or archive ID. The report attributes it to the caller.
 
 ```sh
 npm run verify -- browser --archive "git archive from <full commit ID>"
 ```
 
-The report attributes archive provenance to the caller. In a Git checkout it records HEAD and the initial working-tree status. A dirty checkout tests the files on disk, including local changes, so keep inputs unchanged during the run and share the relevant changes when asking someone to review a dirty run.
-
 ## Read the evidence
 
-Open the `report.md` path printed at startup. Each run gets its own folder under `.verification/`. Set `CELLS_VERIFY_EVIDENCE` to another evidence parent directory when needed. The runner uses a fresh absolute `screens/` directory in that folder for `CELLS_SCREENSHOTS`.
+Open the `report.md` path printed at startup. Each run gets a directory under `.verification/` or `CELLS_VERIFY_EVIDENCE`. The runner sets `CELLS_SCREENSHOTS` to its absolute `screens/` path. Share the whole run directory to keep links to combined logs, screenshots and the [visual review guide](visual-review.md) intact. The guide is copied when present.
 
-The report records which commands passed, failed or were blocked, plus their exit codes when available. It links the raw combined output for each attempted command and every screenshot found under `screens/`. When the source includes the [visual review guide](visual-review.md), the run folder includes a copy for offline review. Share the whole folder to preserve the relative links.
+The report updates after each check with status and available exit codes. Independent checks continue after a failure. Dependants are blocked. The runner returns the first failing command’s exit code or a nonzero code for launch or provenance errors. After interruption, inspect the last checkpoint, logs and screenshots.
 
-Independent checks continue after a failure. Checks with a failed prerequisite are marked blocked. A completed verification exits with the first failing command’s nonzero code, or a nonzero runner code when it cannot start a command or establish provenance. The report updates as checks progress. After an abrupt termination, the last checkpoint, any available logs and the `screens/` directory remain in the run folder.
-
-On hosts with a managed scratch workflow, follow the host instructions for disposable installs, builds and tests. Run from a checkout or source archive inside the admitted job and retain the run folder using the host’s supported evidence workflow.
+On managed hosts, run installs, builds and tests inside the admitted scratch job using a checkout or archive. Retain evidence through the host’s supported workflow.
 
 ## Iteration 002 · Emmett AT Protocol adapter
 
-On 22 December 2026, both managed scratch jobs passed using clean archives of Cells commit `f2395eb477a87e2529a5581c30a05ca533bcc2cc` and Node.js v24.21.0. See the [design](iterations/002-emmett-atproto/design.md) and [disposable PDS runbook](iterations/002-emmett-atproto/reproduce.md).
+**22 December 2026.** Both managed scratch jobs passed on clean archives of `f2395eb477a87e2529a5581c30a05ca533bcc2cc` with Node.js v24.21.0. See the [design](iterations/002-emmett-atproto/design.md) and [PDS runbook](iterations/002-emmett-atproto/reproduce.md).
 
 | Check | Observed result |
 | --- | --- |
-| Live private Space | Three tests passed on published `@atproto/pds@0.7.2` and `@atproto/dev-env@0.10.2`, with one loopback PDS, one personal Space and one event repository. Verified duplicate-create rollback, denied anonymous and unrelated Account reads, absence from public reads and repo export, concurrent batches, stale and ahead-of-head rejection, and ordering over 53 events across pages. |
-| Wildflower replay | The committed-reply-loss case recovered without duplication. A process started in an empty directory rediscovered the same Organization, Database, Table, Field and three row IDs from the PDS and replayed all six events in order. |
-| Shared store and application checks | Four store tests and all four AT Protocol Cucumber scenarios passed. |
-| Full Cells regression suite | `npm run verify` exited 0. It passed clean install, runner checks, typecheck, 40 unit tests, four scenarios each on memory, SQLite, MCP and Chromium, the UI build, 20 browser tests on Chromium 156.0.8078.4, landing-page checks and audit. |
+| Live Space | Three tests passed on one loopback PDS, personal Space and event repository. Verified duplicate-create rollback, denied anonymous and unrelated Account reads, absence from public reads and repo export, concurrent batches, stale and ahead-of-head rejection, and ordering across pages of 53 events. |
+| Wildflower replay | A lost reply after commit caused no duplicate. From an empty directory, a new process rediscovered the Organization, Database, Table, Field and three row IDs and replayed six events in order. |
+| Shared checks | Four store tests and four AT Protocol scenarios passed. |
+| `npm run verify` | Exit 0. Clean install, runner, types, 40 unit tests, four scenarios per driver, build, 20 browser tests on Chromium 156.0.8078.4, landing and audit passed. |
 
-The published packages match the versions at the upstream revision cited in the design. The live run used the published distributions. Byte equivalence to that source revision remains unverified.
+Published `@atproto/pds@0.7.2` and `@atproto/dev-env@0.10.2` matched the design’s upstream versions. Byte equivalence remains unverified.
 
-The adapter contract tests were written before implementation. Managed scratch refused the initial pre-implementation test command with exit 125 at the root filesystem capacity threshold. The initial failing result was never observed. The later passing results above are from `f2395eb`.
+Contract tests preceded implementation. Scratch refused the first run at the root filesystem capacity threshold (exit 125), so the initial failure was unobserved.
 
-The SQLite test hosts initially inherited `CELLS_STORAGE=atproto` and both targeted tests failed without Space connection details. With the SQLite backend set explicitly in those child processes, a fresh managed scratch install and UI build passed. Under the same ambient setting, `browser to MCP restart` and `MCP stdio reports startup failures by SQLite code without disclosing private values` both passed.
+Two SQLite tests initially inherited `CELLS_STORAGE=atproto` and failed for missing connection details. After selecting SQLite explicitly in the children, a fresh scratch install and UI build passed. Under the same ambient setting, both `browser to MCP restart` and `MCP stdio reports startup failures by SQLite code without disclosing private values` passed.
 
 ## Iteration 003 · Publish the Rooms View
 
-On 23 December 2026, managed scratch verified clean archives of Cells commit `5da9f5b8b0bea4388c804a97cf93bf0857b9d39a` with Node.js v24.21.0. The browser was Chromium 156.0.8078.47. The [Group Host runbook](iterations/003-publish-the-rooms-view/reproduce.md) describes both the automated and interactive checks.
+**23 December 2026.** Managed scratch verified clean archives of `5da9f5b8b0bea4388c804a97cf93bf0857b9d39a` with Node.js v24.21.0 and Chromium 156.0.8078.47. All three commands exited 0. See the [Group Host runbook](iterations/003-publish-the-rooms-view/reproduce.md).
 
 | Command | Observed result |
 | --- | --- |
-| `npm run verify -- --archive 5da9f5b8b0bea4388c804a97cf93bf0857b9d39a` | Exit 0. The clean install, verification runner, typecheck, 66 unit tests, four sets of 15 shared scenarios, UI build, 22 browser tests, landing-page checks and audit passed. Every shared driver ran all 11 publishing scenarios and the four private Table scenarios. |
-| `npm run test:group-host` | Exit 0. Both tests passed on the pinned loopback Group Host 0.15.0 build at `538c4f5`. Cells over MCP accepted the review, and the independent reader returned three Rooms twice while Cells was stopped. A new Cells process rotated the refresh token and replayed the completed View without changing the public repository commit. Pottery studio appeared automatically, with all three original IDs preserved. A Tenant save left the public YAML and commit unchanged. Anonymous private reads were denied, the public collection list showed only the Lexicon and Rooms, and the CAR passed the private marker checks. |
-| `npm run test:atproto` through the disposable 002 PDS runner | Exit 0. Three live adapter tests, seven store tests and all four private Table scenarios passed on the published `@atproto/dev-env@0.10.2` and `@atproto/pds@0.7.2` packages. |
+| `npm run verify -- --archive 5da9f5b8b0bea4388c804a97cf93bf0857b9d39a` | Clean install, runner, types, 66 unit tests, build, 22 browser tests, landing and audit passed. All four drivers passed 11 publishing and four private Table scenarios each. |
+| `npm run test:group-host` | Both tests passed on loopback Group Host 0.15.0 at `538c4f5`. After MCP approval, the reader returned three Rooms twice with Cells stopped. Restart rotated the refresh token and replayed the View without changing the public commit. Pottery studio appeared automatically with all original IDs intact. A Tenant save changed neither YAML nor commit. Anonymous private reads failed. Public collections contained only the Lexicon and Rooms. The CAR passed private marker checks. |
+| `npm run test:atproto` | The disposable 002 runner passed three live adapter tests, seven store tests and four private Table scenarios on the published packages above. |
 
-The managed run saved the report, sanitized live logs and screenshots under `$BB_THREAD_STORAGE/003/5da9f5b8b0bea4388c804a97cf93bf0857b9d39a/`. The browser run is `2026-12-23T08-35-26-283Z-wHakKr`. It captured the summary, Published and Update pending at both 1440 × 900 and 390 × 844. The first captures showed the Grid view label wrapping at 390 px. The final captures show that label on one line, the confirmation actions visible and the fourth Room present during retry. See the [visual review guide](visual-review.md).
+Evidence under `$BB_THREAD_STORAGE/003/5da9f5b8b0bea4388c804a97cf93bf0857b9d39a/` includes the report, sanitised logs and browser run `2026-12-23T08-35-26-283Z-wHakKr`. Captures cover summary, Published and Update pending at 1440 × 900 and 390 × 844. At 390 px the Grid view label initially wrapped. Final captures show it on one line, visible confirmation actions and the fourth Room during retry.
 
-The live checks use fictional data and disposable loopback hosts. The browser suite uses a loopback repository fixture for delivery failures and the MCP confirmation is exercised with an SDK client. It verifies the server’s authorization and elicitation behavior within the design’s client trust assumption.
+Live tests used fictional data and disposable loopback hosts. Browser failures used a repository fixture. SDK checks cover server authorisation and elicitation under the design’s client trust assumption.
 
-At `56002d6` the browser also recovered from two Escape presses while confirmation was pending. If status checks fail, the grid pauses editing and preserves drafts. A draft interrupted by a status failure or a change to Public needs an explicit save. The client can only act on changes it has observed. A concurrent publication can still occur between two status checks.
+At `56002d6` the browser recovered from two Escape presses during confirmation. Failed status checks pause editing and preserve drafts. A status failure or observed switch to Public requires an explicit save. Publication can still occur between polls.
 
-An additional manual verification used Chromium with the real seeded Group Host. The anonymous script produced three entries with Cells stopped, then four after a fresh grid process added Pottery studio and stopped. The original entries stayed byte-identical. In a separate SDK check using the loopback repository fixture, a late affirmative answer after the full 60-second timeout left the View private with zero public writes. The late reply generated a generic transport diagnostic. The walkthrough outputs are under `$BB_THREAD_STORAGE/003/56002d65acdf3648eefa35b89fe6de16f9235a74/grid/`.
+A manual Chromium check with seeded Group Host returned three YAML entries with Cells stopped, then four after a fresh grid process added Pottery studio and stopped. The first three stayed byte-identical. With the repository fixture, an SDK approval after the 60-second timeout left the View private with zero public writes and a generic transport diagnostic. Outputs are under `$BB_THREAD_STORAGE/003/56002d65acdf3648eefa35b89fe6de16f9235a74/grid/`.
 
 ## Iteration 004 · Rooms on a laptop
 
-The [Ubuntu 24.04 run at 410c644](https://github.com/impact-works/cells/actions/runs/51460255104) passed Compose validation, typecheck, unit tests, both live Group Host tests and the Playwright demo. The browser opened the private Rooms grid directly as Matt, rejected a concurrent launcher and confirmed publication. The independent reader saw three Rooms, then four with the original IDs while Cells remained open. That run allowed removal of the Linux-only fixture. The [live runbook](iterations/003-publish-the-rooms-view/reproduce.md) describes the checks and ports.
+The [Ubuntu 24.04 run at 410c644](https://github.com/impact-works/cells/actions/runs/51460255104) passed Compose validation, typecheck, unit tests, both live Group Host tests and the Playwright demo. Matt opened the private Rooms grid directly, a second launch failed and publication succeeded. With Cells open the reader saw three Rooms, then four with original IDs intact. This allowed removal of the Linux-only fixture. See the [live runbook](iterations/003-publish-the-rooms-view/reproduce.md).
 
-During setup, the real PDS rejected the numeric service DID with HTTP 400. Using localhost for the proof audience and keeping the numeric loopback URL for HTTP fixed provisioning. The first local Group Host attempt failed during dependency loading before assertions ran. Local verification without Docker passed separately with `npm run verify`.
+- The real PDS rejected the numeric service DID (HTTP 400). Using localhost for the proof audience and numeric loopback for HTTP fixed provisioning.
+- The first local Group Host attempt failed loading dependencies before assertions. Local `npm run verify` passed separately without Docker.
+- Interrupting startup reproduced a stale lock. The test passed with the OS releasing the lock on exit.
+- The browser now waits for the fourth YAML entry because Published can persist between polls. Inspection revealed the race. The first Ubuntu run passed.
 
-After review, interrupting a child during startup reproduced a stale lock. The same test passed with the operating system releasing the lock on exit. The browser check now waits for the fourth YAML entry because the previous Published status can remain visible between polls. The timing race was identified by inspection and did not fail in the first Ubuntu run.
-
-Use the [Rooms workflow](../.github/workflows/rooms.yml) for subsequent revisions. The Apple Silicon image emulation and interactive [Mac walkthrough](../README.md#publish-the-rooms-view-on-your-laptop) remain for Matt to verify.
+Use the [Rooms workflow](../.github/workflows/rooms.yml) for later revisions. Apple Silicon emulation and the [Mac walkthrough](../README.md#publish-the-rooms-view-on-your-laptop) remain for Matt to verify.

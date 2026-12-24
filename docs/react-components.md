@@ -1,28 +1,35 @@
 # Reusable React components for Cells
 
-**Research and recommendation.** [React and reusable components are decided](adrs/0006-use-react.md). The libraries and interaction examples below are proposals for the [first iteration](story-maps/from-source-to-shared-data.md#example-slices).
+[React and reusable components are decided](adrs/0006-use-react.md). The libraries and interactions below are proposals for the [first iteration](story-maps/from-source-to-shared-data.md#example-slices).
 
 ## Start with one editor in two Tables
 
-Try the same linked-record picker for a Kid’s Seasons and a Room’s Tenants. It needs an accessible label, the permitted choices, the selected record IDs and a way to report a selection. Keep IDs distinct from display names. Two records may have the same name. Every Linked record Field supports multiple selections in the first iteration.
+Try one linked-record picker for a Kid’s Seasons and a Room’s Tenants. Pass an accessible label, permitted choices, selected IDs and a selection callback. Names can repeat. Every Linked record Field in this iteration supports multiple selections.
 
-Use [React’s component hierarchy](https://react.dev/learn/thinking-in-react) to separate the responsibilities. The grid owns cell navigation. The picker owns its search text and highlighted option. The surrounding editor holds a pending selection until the application confirms or rejects it. Derive the saved selection from the application’s result. This gives [each piece of state one owner](https://react.dev/learn/sharing-state-between-components).
+Give [each piece of state one owner](https://react.dev/learn/sharing-state-between-components) in the [component hierarchy](https://react.dev/learn/thinking-in-react).
 
-Compose small controls with labels, error messages and field-specific content through [props and children](https://react.dev/learn/passing-props-to-a-component). Keep the components in the front end while that is their only consumer. A separate design-system package would introduce another public contract before we know what needs to stay stable.
+| Owner | Responsibility |
+| --- | --- |
+| Grid | Cell navigation |
+| Picker | Search text and highlighted option |
+| Editor | Pending selection until the application responds |
+| Application | Saved selection and the same commands used by MCP |
+
+Compose labels, errors and Field controls with [props and children](https://react.dev/learn/passing-props-to-a-component). Keep them in the front end until another consumer needs a stable contract.
 
 ## Choose the smallest useful foundation
 
-Use labelled native controls for straightforward values. For a searchable Link, start with [React Aria ComboBox](https://react-aria.adobe.com/ComboBox), which supports both single and multiple selection. Evaluate it inside [React Aria Table](https://react-aria.adobe.com/Table). Try the Table’s Tab navigation option for embedded editors so the picker can use arrow keys. This gives us control over styling and composition while reusing keyboard and focus behaviour. We still own how editing starts, ends and recovers from failure.
+Use labelled native controls for simple values. For searchable Links, try [React Aria ComboBox](https://react-aria.adobe.com/ComboBox) with multiple selection in [React Aria Table](https://react-aria.adobe.com/Table). Test Tab navigation so arrow keys work inside the picker. React Aria handles focus and keyboard behaviour. Cells controls styling, composition, starting and ending edits, and recovery.
 
-If most of our work turns out to be spreadsheet navigation and editing, compare [AG Grid’s cell editors](https://www.ag-grid.com/react-data-grid/cell-editing/) on the same examples. Its [read-only edit mode](https://www.ag-grid.com/react-data-grid/value-setters/) can emit edit requests for the application to handle. This offers more editing behaviour up front and ties custom editors to the grid’s lifecycle. Either way, the application remains responsible for accepting changes through the same commands as MCP.
+If spreadsheet navigation and editing dominate the work, compare [AG Grid cell editors](https://www.ag-grid.com/react-data-grid/cell-editing/) on the same examples. Its [read-only edit mode](https://www.ag-grid.com/react-data-grid/value-setters/) emits requests for Cells to handle. It supplies more editing behaviour and couples editors to the grid lifecycle.
 
 ## What would convince us
 
-Use [Storybook stories](https://storybook.js.org/docs/writing-stories) for the empty, selected, no matches, pending and rejected states. Exercise these interactions with [interaction tests](https://storybook.js.org/docs/writing-tests/interaction-testing) and [accessibility checks](https://storybook.js.org/docs/writing-tests/accessibility-testing). Check keyboard and screen reader behaviour manually as well. The [W3C grid pattern](https://www.w3.org/WAI/ARIA/apg/patterns/grid/) explains the conflict between navigation keys and embedded controls.
+Cover empty, selected, no matches, pending and rejected states in [Storybook](https://storybook.js.org/docs/writing-stories). Run [interaction](https://storybook.js.org/docs/writing-tests/interaction-testing) and [accessibility](https://storybook.js.org/docs/writing-tests/accessibility-testing) checks. Test manually with a keyboard and screen reader using the [W3C grid pattern](https://www.w3.org/WAI/ARIA/apg/patterns/grid/).
 
-- With the grid focused, arrow keys move between cells. Open a picker and use those keys to move among choices while the active cell stays put. Cancel and check that focus returns to the cell with its previous value.
-- Choose a Season and check that the existing selection survives when another Season is added. Use the same picker for the Room example without any code that recognises a particular Table name.
-- Search for a missing Season and dismiss the picker. Check that nothing was created. Repeat the search and choose **Create**. Verify that the new Season is selected alongside the original one and is available to pick for another Kid.
-- Simulate a rejected change. The saved value stays intact, the error is announced and the user can recover without losing their place.
+- Arrow keys move between cells. In the picker they move between choices while the active cell stays put. Cancel returns focus and preserves the previous value.
+- Adding another Season keeps the first. The Room example works without Table-specific code.
+- Dismissing a search for a missing Season creates nothing. **Create** adds it alongside the existing selection and makes it available for another Kid.
+- Rejection preserves the saved value, announces the error and lets the user recover in place.
 
-Keep the business outcome in [shared Cucumber features](adrs/0005-share-cucumber-features.md). A driver can check that Sam appears in the Season from either side of the Link. Only the browser needs to know how the picker receives focus.
+Keep outcomes such as finding Sam from either end of a Link in [shared Cucumber features](adrs/0005-share-cucumber-features.md). Check focus in the browser.

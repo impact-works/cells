@@ -2,7 +2,7 @@
 
 ## Disposable reference PDS
 
-The verified setup uses Node.js 24, npm, Python 3, and the published `@atproto/dev-env@0.10.2` and `@atproto/pds@0.7.2` packages. From the Cells worktree, run the following in managed scratch.
+Use Node.js 24, npm and Python 3. From a Cells checkout, run the following in managed scratch. It tests an archive of HEAD against the pinned published packages.
 
 ```sh
 sudo /usr/local/sbin/pa-scratch run -- bash -s -- "$PWD" "$(git rev-parse HEAD)" <<'SH'
@@ -37,13 +37,13 @@ timeout 200 node scripts/atproto-local.mjs ../upstream 2>&1 |
 SH
 ```
 
-The launcher starts one disposable PDS and its local DID directory. It creates two fictional Accounts and one personal Space, then passes the owner and unrelated Account access tokens in the test subprocess environment. Tokens stay in memory and the disposable scratch job removes the server state. Retain only the sanitized command output for evidence.
+The launcher starts a disposable loopback PDS and DID directory, creates two fictional Accounts and one personal Space, then passes both tokens in memory through the test subprocess environment. Scratch removes server state. Retain only sanitised output.
 
-The run expects three live Node tests, the shared store contract for memory, SQLite and AT Protocol, and four application scenarios. Each scenario uses a separate collection in the same Space. The demo checks a clean reader process that receives only the connection settings and the fixture identity. It discovers Wildflower → Wildflower Ski Days → Kids and verifies Sam, Jo and Alex, the original IDs, and the six ordered events from the PDS. The writer's observed state stays in the test parent for comparison.
+Expect three live tests, the shared memory, SQLite and AT Protocol store contract and four application scenarios, each in its own collection in the Space. A clean reader gets only connection settings and fixture identity. It rediscovers Wildflower → Wildflower Ski Days → Kids and verifies Sam, Jo, Alex, their original IDs and six ordered events against the writer’s observations held in the parent process.
 
 ## Select the backend in a local Cells host
 
-For an already-provisioned **disposable** PDS, supply these environment values privately in the trusted host process:
+For an existing **disposable** PDS, set these values privately in the trusted host.
 
 | Environment value | Purpose |
 | --- | --- |
@@ -55,6 +55,6 @@ For an already-provisioned **disposable** PDS, supply these environment values p
 | `CELLS_ATPROTO_COLLECTION` | Dedicated collection name, default `dev.cells.event` |
 | `CELLS_ATPROTO_UNRELATED_TOKEN` | Second PDS Account token for the live access test only |
 
-The HTTP host still needs the built UI. Both entry points retain their positional Account argument. The first argument is unused by AT Protocol storage. The fake Cells Account remains an application fixture, and the PDS credential belongs to the trusted host. Reopen with the same PDS connection and Cells Account. To run verification against the already-provisioned disposable target, use `npm run test:atproto` inside the scratch job. The live tests enforce a loopback target.
+Build the UI before starting HTTP. Both entry points ignore the first positional argument for AT Protocol storage and take a fake Cells Account second. The PDS credential stays with the host. Reopen with the same connection and Account.
 
-Use the [general verification runner](../../verification.md) in an independent scratch job for regression evidence. Its default suite has no PDS requirement and includes the adapter's unit checks. The [design](design.md) describes the expected isolation, serialization, batch and pagination assumptions.
+For a provisioned loopback target, run `npm run test:atproto` inside scratch. Run [general verification](../../verification.md) in a separate job. It covers adapter units without a PDS. See the [design](design.md) for isolation, serialisation, batch and pagination assumptions.
