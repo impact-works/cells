@@ -30,8 +30,7 @@ const listRecords = "com.atproto.space.listRecords";
 const applyWrites = "com.atproto.space.applyWrites";
 
 function streamVersion(events: StreamEvent[]): bigint {
-  events.sort((first, second) => first.metadata.streamPosition < second.metadata.streamPosition ? -1
-    : first.metadata.streamPosition > second.metadata.streamPosition ? 1 : 0);
+  events.sort((a, b) => Number(a.metadata.streamPosition - b.metadata.streamPosition));
   if (events.some(({ metadata }, i) => metadata.streamPosition !== BigInt(i + 1))) {
     throw new Error("Non-contiguous AT Protocol event stream");
   }

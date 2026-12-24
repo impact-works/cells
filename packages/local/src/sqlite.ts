@@ -1,8 +1,8 @@
 import { SQL } from "@event-driven-io/dumbo";
-import { isExpectedVersionConflictError } from "@event-driven-io/emmett";
 import { getSQLiteEventStore } from "@event-driven-io/emmett-sqlite";
 import { sqlite3EventStoreDriver } from "@event-driven-io/emmett-sqlite/sqlite3";
-import { type CellsEvent, type StreamStore, VersionConflict } from "@cells/application";
+import type { StreamStore } from "@cells/application";
+import { emmettStreams } from "./emmett.js";
 
 export async function openSQLiteStore(file: string): Promise<StreamStore & { close(): Promise<void> }> {
   const driver = sqlite3EventStoreDriver;
@@ -27,18 +27,7 @@ export async function openSQLiteStore(file: string): Promise<StreamStore & { clo
   }
 
   return {
-    async append(stream, version, event) {
-      try {
-        await store.appendToStream(stream, [event], { expectedStreamVersion: version });
-      } catch (error) {
-        if (isExpectedVersionConflictError(error)) throw new VersionConflict(error);
-        throw error;
-      }
-    },
-    async read(stream) {
-      const { currentStreamVersion, events } = await store.readStream<CellsEvent>(stream);
-      return { version: currentStreamVersion, events: events.map(({ type, data }) => ({ type, data }) as CellsEvent) };
-    },
+    ...emmettStreams(store),
     async listStreams(prefix) {
       const { rows } = await pool.execute.query<{ stream_id: string }>(SQL`
         SELECT stream_id FROM emt_streams

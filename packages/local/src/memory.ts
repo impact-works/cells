@@ -1,25 +1,17 @@
-import { getInMemoryEventStore, isExpectedVersionConflictError } from "@event-driven-io/emmett";
-import { type CellsEvent, type StreamStore, VersionConflict } from "@cells/application";
+import { getInMemoryEventStore } from "@event-driven-io/emmett";
+import type { StreamStore } from "@cells/application";
+import { emmettStreams } from "./emmett.js";
 
 export function openMemoryStore(): StreamStore {
-  const store = getInMemoryEventStore();
+  const store = emmettStreams(getInMemoryEventStore());
   const streams = new Set<string>();
   return {
     async append(stream, version, event) {
-      try {
-        await store.appendToStream(stream, [structuredClone(event)], { expectedStreamVersion: version });
-      } catch (error) {
-        if (isExpectedVersionConflictError(error)) throw new VersionConflict(error);
-        throw error;
-      }
+      await store.append(stream, version, structuredClone(event));
       streams.add(stream);
     },
     async read(stream) {
-      const { currentStreamVersion, events } = await store.readStream<CellsEvent>(stream);
-      return {
-        version: currentStreamVersion,
-        events: structuredClone(events.map(({ type, data }) => ({ type, data }) as CellsEvent)),
-      };
+      return structuredClone(await store.read(stream));
     },
     async listStreams(prefix) {
       return [...streams].filter((stream) => stream.startsWith(prefix)).sort();

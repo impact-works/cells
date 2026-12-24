@@ -19,66 +19,67 @@ export async function openPublicationConsumer(options: ConsumerOptions) {
   const source = getInMemoryEventStore();
   const consumer = source.consumer<DeliveryEvent>({ pulling: { batchDeadlineInMs: 25 } });
   const stop = new AbortController();
-  let deliveryRetry = false;
-  let feedRetry = false;
-  let grantReported = false;
+  const retries = new Set<string>();
 
-  async function retry(work: () => Promise<void>, observe: (pending: boolean, error?: unknown) => void) {
+  async function retry(task: "feed" | "delivery", work: () => Promise<void>) {
+    let grantReported = false;
     for (let interval = 50; !stop.signal.aborted; interval = Math.min(1_000, interval * 2)) {
       try {
         await work();
-        observe(false);
+        retries.delete(task);
         return;
       } catch (error) {
         if (stop.signal.aborted) return;
-        observe(true, error);
+        retries.add(task);
+        if (task === "delivery" && error instanceof PublicWriteDenied && !grantReported) {
+          grantReported = true;
+          console.error("Cells publication could not write to the public repository. Check the Group Host write grant.");
+        }
         await delay(interval, undefined, { signal: stop.signal }).catch(() => undefined);
       }
     }
   }
 
+  async function deliver() {
+    const work = await publication.outstanding();
+    if (!work) return;
+    const { revision, destination, rooms } = work;
+    await deliverRooms(path, destination, rooms, writeFetch, AbortSignal.any([stop.signal, AbortSignal.timeout(15_000)]));
+    if (!stop.signal.aborted) await publication.recordPublication({ type: "RecordPublication", revision, destination });
+  }
+
   consumer.reactor({
     processorId: "publish-rooms",
-    async eachBatch() {
-      await retry(async () => {
-        const work = await publication.outstanding();
-        if (!work) return;
-        await deliverRooms(path, work.destination, work.rooms, writeFetch,
-          AbortSignal.any([stop.signal, AbortSignal.timeout(15_000)]));
-        if (!stop.signal.aborted) await publication.recordPublication({
-          type: "RecordPublication", revision: work.revision, destination: work.destination,
-        });
-      }, (pending, error) => {
-        deliveryRetry = pending;
-        if (!pending) grantReported = false;
-        if (error instanceof PublicWriteDenied && !grantReported) {
-          grantReported = true;
-          console.error("Cells publication could not write to the public repository. Check the Group Host write grant.");
-        }
-      });
-    },
+    eachBatch: () => retry("delivery", deliver),
   });
 
   const database = databaseStream(path);
   const publishing = publishingStream(path);
+
+  function relevant(stream: string, event: CellsEvent): event is DeliveryEvent {
+    return (stream === publishing && event.type === "ViewMadePublic")
+      || (stream === database && event.type === "RecordAdded" && event.data.tableId === path.tableId);
+  }
+
   const positions = new Map<string, bigint>();
   let dirty = false;
   let feeding: Promise<void> | undefined;
 
+  async function feedStreams() {
+    for (const stream of [publishing, database]) {
+      if (stop.signal.aborted) return;
+      const { version, events } = await store.read(stream);
+      const start = Number(positions.get(stream) ?? 0n);
+      const pending = events.slice(start).filter((event) => relevant(stream, event));
+      if (pending.length) await source.appendToStream(stream, pending);
+      positions.set(stream, version);
+    }
+  }
+
   async function feed() {
     while (dirty && !stop.signal.aborted) {
       dirty = false;
-      await retry(async () => {
-        for (const stream of [publishing, database]) {
-          if (stop.signal.aborted) return;
-          const { version, events } = await store.read(stream);
-          const pending = events.slice(Number(positions.get(stream) ?? 0n)).filter((event): event is DeliveryEvent =>
-            (event.type === "ViewMadePublic" && stream === publishing)
-              || (event.type === "RecordAdded" && event.data.tableId === path.tableId && stream === database));
-          if (pending.length) await source.appendToStream(stream, pending);
-          positions.set(stream, version);
-        }
-      }, (pending) => { feedRetry = pending; });
+      await retry("feed", feedStreams);
     }
   }
 
@@ -101,11 +102,14 @@ export async function openPublicationConsumer(options: ConsumerOptions) {
   }
   return {
     notify,
+    onAppend(stream: string, event: CellsEvent) {
+      if (relevant(stream, event)) notify();
+    },
     async whenCaughtUp() {
       await feeding;
       await consumer.whenCaughtUp({ timeout: 4_000 });
     },
-    retrying: () => deliveryRetry || feedRetry,
+    retrying: () => retries.size > 0,
     async close() {
       stop.abort();
       await feeding;

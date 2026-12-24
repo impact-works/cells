@@ -1,8 +1,14 @@
+import { approval } from "@cells/application/review";
 import { useEffect, useRef, useState } from "react";
 import type { PublicationPreview, PublicationStatus, TablePath } from "@cells/application";
-import { publishView, query, RequestError } from "./client.js";
+import { isUnavailable, publicationStatus, publishView, query } from "./client.js";
+import { useDialog } from "./useDialog.js";
 
 type ReviewOutcome = "cancelled" | "unconfirmed" | "published";
+
+function needsPolling(status: PublicationStatus) {
+  return status.canPublish || status.phase !== "Private";
+}
 
 export function PublicationControl({ path, initialStatus, disabled, onUnavailable, onStatus }: {
   path: TablePath;
@@ -15,52 +21,43 @@ export function PublicationControl({ path, initialStatus, disabled, onUnavailabl
   const [status, setStatus] = useState(initialStatus);
   const [confirmed, setConfirmed] = useState(false);
   const [check, setCheck] = useState<"current" | "checking" | "failed">("current");
-  const [review, setReview] = useState<PublicationPreview>();
-  const [opening, setOpening] = useState(false);
-  const [openingFailed, setOpeningFailed] = useState(false);
+  const [review, setReview] = useState<"loading" | "failed" | PublicationPreview>();
   const [refresh, setRefresh] = useState(0);
   const trigger = useRef<HTMLButtonElement>(null);
   const activePoll = useRef<AbortController>(null);
 
   useEffect(() => {
-    if (!initialStatus.canPublish && initialStatus.phase === "Private") return;
+    if (!needsPolling(initialStatus)) return;
     const controller = new AbortController();
     activePoll.current = controller;
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
       try {
-        const current = await query({ type: "GetPublicationStatus", organizationId, databaseId, tableId },
-          AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]));
+        const current = await publicationStatus({ organizationId, databaseId, tableId }, controller.signal);
         if (controller.signal.aborted) return;
         setStatus(current);
         setCheck("current");
         onStatus(current);
-        if (!current.canPublish && current.phase === "Private") return;
+        if (!needsPolling(current)) return;
       } catch (error) {
         if (controller.signal.aborted) return;
-        if (error instanceof RequestError && error.status === 404) {
-          onUnavailable();
-          return;
-        }
+        if (isUnavailable(error)) return onUnavailable();
         setCheck("failed");
         onStatus(null);
       }
-      timer = setTimeout(() => { void poll(); }, 400);
+      timer = setTimeout(poll, 400);
     }
     void poll();
     return () => { controller.abort(); clearTimeout(timer); };
   }, [organizationId, databaseId, tableId, initialStatus, onUnavailable, onStatus, refresh]);
 
   async function openReview() {
-    setOpening(true);
-    setOpeningFailed(false);
+    setReview("loading");
     try {
       setReview(await query({ type: "PreviewPublication", ...path }));
     } catch (error) {
-      if (error instanceof RequestError && error.status === 404) onUnavailable();
-      else setOpeningFailed(true);
-    } finally {
-      setOpening(false);
+      if (isUnavailable(error)) onUnavailable();
+      else setReview("failed");
     }
   }
 
@@ -76,17 +73,9 @@ export function PublicationControl({ path, initialStatus, disabled, onUnavailabl
     requestAnimationFrame(() => trigger.current?.focus());
   }
 
-  const isPublic = confirmed || status.phase !== "Private";
   const checkMessage = check === "failed" ? "Couldn’t check publication status." : "Checking publication…";
-  return <>
-    {check !== "current" && !isPublic && <div className="publication-control" role="status">{checkMessage}</div>}
-    {check === "current" && !isPublic && status.canPublish && <div className="publication-control">
-      <span>Private</span>
-      {openingFailed && <span role="alert">Couldn’t load the summary.</span>}
-      <button ref={trigger} className="secondary-button" disabled={disabled || opening}
-        onClick={() => void openReview()}>{opening ? "Loading…" : "Publish"}</button>
-    </div>}
-    {isPublic && <div className="publication-control" role="status" aria-label="Publication status">
+  if (confirmed || status.phase !== "Private") {
+    return <div className="publication-control" role="status" aria-label="Publication status">
       <span className="publication-public">Public</span>
       {check === "current" && status.phase !== "Private" ? <>
         <span>{status.phase === "Publishing" ? "Publishing…" : status.phase}</span>
@@ -94,8 +83,18 @@ export function PublicationControl({ path, initialStatus, disabled, onUnavailabl
           ? "Cells will retry automatically."
           : "New Rooms become public automatically."}</span>
       </> : <span className="publication-hint">{checkMessage}</span>}
+    </div>;
+  }
+
+  return <>
+    {check !== "current" && <div className="publication-control" role="status">{checkMessage}</div>}
+    {check === "current" && status.canPublish && <div className="publication-control">
+      <span>Private</span>
+      {review === "failed" && <span role="alert">Couldn’t load the summary.</span>}
+      <button ref={trigger} className="secondary-button" disabled={disabled || review === "loading"}
+        onClick={openReview}>{review === "loading" ? "Loading…" : "Publish"}</button>
     </div>}
-    {!isPublic && review && <PublicationReview preview={review} reviewAgain={setReview} close={closeReview} onUnavailable={onUnavailable} />}
+    {typeof review === "object" && <PublicationReview preview={review} reviewAgain={setReview} close={closeReview} onUnavailable={onUnavailable} />}
   </>;
 }
 
@@ -105,45 +104,22 @@ function PublicationReview({ preview, reviewAgain, close, onUnavailable }: {
   close(outcome: ReviewOutcome): void;
   onUnavailable(): void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const { dialog, state, submit, dismiss } = useDialog(
+    (failed) => close(failed ? "unconfirmed" : "cancelled"), onUnavailable,
+  );
   const cancel = useRef<HTMLButtonElement>(null);
-  const [state, setState] = useState<"ready" | "pending" | "stale" | "failed">("ready");
-  const inFlight = useRef(false);
-
-  useEffect(() => { dialog.current?.showModal(); }, []);
   useEffect(() => { if (state === "stale") cancel.current?.focus(); }, [state]);
 
   async function confirm() {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setState("pending");
-    try {
-      const result = await publishView({
-        type: "PublishView", ...preview.path, fieldId: preview.field.id,
-        revision: preview.revision, destination: preview.destination,
-      });
-      if (result.type === "ReviewRequired") {
-        reviewAgain(result.preview);
-        setState("stale");
-      } else close("published");
-    } catch (error) {
-      if (error instanceof RequestError && error.status === 404) onUnavailable();
-      else setState("failed");
-    } finally {
-      inFlight.current = false;
+    const result = await publishView(approval(preview));
+    if (result.type === "ReviewRequired") {
+      reviewAgain(result.preview);
+      return "stale" as const;
     }
+    close("published");
   }
 
-  function dismiss() {
-    close(state === "failed" ? "unconfirmed" : "cancelled");
-  }
-
-  return <dialog ref={dialog} className="create-dialog publication-review" aria-labelledby="publication-title"
-    onCancel={(event) => { event.preventDefault(); if (!inFlight.current) dismiss(); }}
-    onClose={() => {
-      if (inFlight.current || state !== "ready") dialog.current?.showModal();
-      else close("cancelled");
-    }}>
+  return <dialog {...dialog} className="create-dialog publication-review" aria-labelledby="publication-title">
     <h2 id="publication-title">Publish the {preview.tableName} Default View?</h2>
     <p className="publication-context">{preview.organizationName} · {preview.databaseName}</p>
     <p>{preview.message}</p>
@@ -151,7 +127,7 @@ function PublicationReview({ preview, reviewAgain, close, onUnavailable }: {
     {state === "failed" && <p role="alert">Couldn’t confirm publication. Try again.</p>}
     <div className="dialog-actions">
       <button ref={cancel} type="button" autoFocus className="secondary-button" disabled={state === "pending"} onClick={dismiss}>Cancel</button>
-      <button type="button" className="primary-button" disabled={state === "pending"} onClick={() => void confirm()}>
+      <button type="button" className="primary-button" disabled={state === "pending"} onClick={() => void submit(confirm)}>
         {state === "pending" ? "Confirming…" : state === "failed" ? "Retry" : "Publish"}
       </button>
     </div>

@@ -1,7 +1,7 @@
 import { useCallback, useImperativeHandle, useRef, useState, type Ref } from "react";
 import type { PublicationStatus, TablePath, TableView } from "@cells/application";
 import { PublicationControl } from "./PublicationControl.js";
-import { execute, query, RequestError } from "./client.js";
+import { execute, isUnavailable, query } from "./client.js";
 
 type Draft = {
   id: string;
@@ -41,54 +41,49 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
     if (restoreFocus) requestAnimationFrame(() => add.current?.focus());
   }
 
-  function finish(action: "save" | "refresh" | "dismiss", restoreFocus: boolean) {
-    if (inFlight.current) return inFlight.current;
-    if (!draft) return Promise.resolve(true);
-    const original = draft;
-    let acknowledged = original.state === "refresh-failed";
-    setDraft({ ...original, state: action === "save" ? "saving" : "refreshing" });
+  const retryRefresh = draft?.state === "refresh-failed";
 
-    inFlight.current = (async () => {
-      try {
-        if (action === "save") {
-          await execute({ type: "AddRecord", ...path, id: original.id, name: original.name });
-          acknowledged = true;
-        }
-        setTable(await query({ type: "OpenTable", ...path }));
-        closeDraft(restoreFocus);
-        return true;
-      } catch (error) {
-        if (error instanceof RequestError && error.status === 404) onUnavailable();
-        else {
-          const state = acknowledged ? "refresh-failed" : action === "dismiss" ? "dismiss-failed" : "failed";
-          setDraft({ ...original, state });
-        }
-        return false;
-      } finally {
-        inFlight.current = undefined;
+  async function finish(original: Draft, action: "explicit" | "automatic" | "dismiss") {
+    let acknowledged = retryRefresh;
+    const write = action !== "dismiss" && !acknowledged;
+    setDraft({ ...original, state: write ? "saving" : "refreshing" });
+    try {
+      if (write) {
+        await execute({ type: "AddRecord", ...path, id: original.id, name: original.name });
+        acknowledged = true;
       }
-    })();
-    return inFlight.current;
+      setTable(await query({ type: "OpenTable", ...path }));
+      closeDraft(action !== "automatic");
+      return true;
+    } catch (error) {
+      if (isUnavailable(error)) onUnavailable();
+      else {
+        const state = acknowledged ? "refresh-failed" : action === "dismiss" ? "dismiss-failed" : "failed";
+        setDraft({ ...original, state });
+      }
+      return false;
+    } finally {
+      inFlight.current = undefined;
+    }
   }
 
-  function save(restoreFocus: boolean, explicit = false) {
-    if (!draft?.name.trim() || composing.current) return undefined;
-    if (draft.state === "refresh-failed") return finish("refresh", restoreFocus);
-    if (!publication.current || (draft.confirmSave && !explicit)) return undefined;
-    return finish("save", restoreFocus);
+  function save(mode: "explicit" | "automatic") {
+    if (!draft?.name.trim() || composing.current) return;
+    if (!retryRefresh && (!publication.current || (draft.confirmSave && mode === "automatic"))) return;
+    return inFlight.current ??= finish(draft, mode);
   }
 
   function dismiss() {
     if (inFlight.current || !draft) return;
     if (draft.state === "ready") closeDraft(true);
-    else void finish("dismiss", true);
+    else inFlight.current = finish(draft, "dismiss");
   }
 
   useImperativeHandle(ref, () => ({
     saveBeforeLeaving() {
       if (inFlight.current) return inFlight.current;
       if (!draft?.name.trim()) return undefined;
-      if (draft.state === "ready") return save(false) ?? Promise.resolve(false);
+      if (draft.state === "ready") return save("automatic") ?? Promise.resolve(false);
       return Promise.resolve(false);
     },
   }));
@@ -97,7 +92,8 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
     : draft?.state === "refresh-failed" ? "Record saved. Couldn’t refresh the Table."
     : draft?.state === "dismiss-failed" ? "Couldn’t refresh the Table before closing the draft."
     : undefined;
-  const needsConfirmation = draft?.state === "ready" && draft.confirmSave;
+  const message = problem ?? (draft?.state === "ready" && draft.confirmSave
+    ? "Review the publication status before saving this record." : undefined);
   const count = table.records.length;
   return (
     <>
@@ -133,17 +129,17 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
               {draft && <tr className="draft-row">
                 <th scope="row" className="row-number">{count + 1}</th>
                 <td className="draft-cell">
-                  <input autoFocus aria-label="Record name" aria-describedby={problem || needsConfirmation ? "save-status" : undefined}
+                  <input autoFocus aria-label="Record name" aria-describedby={message ? "save-status" : undefined}
                     placeholder="Enter a name" value={draft.name} readOnly={draft.state !== "ready" || checkingPublication}
                     onChange={(event) => setDraft({ ...draft, name: event.target.value })}
                     onCompositionStart={() => { composing.current = true; }}
                     onCompositionEnd={() => { composing.current = false; }}
-                    onBlur={() => { if (draft.state === "ready" && document.hasFocus()) void save(false); }}
+                    onBlur={() => { if (draft.state === "ready" && document.hasFocus()) void save("automatic"); }}
                     onKeyDown={(event) => {
                       if (event.nativeEvent.isComposing || composing.current) return;
                       if (event.key === "Enter") {
                         event.preventDefault();
-                        void save(true, true);
+                        void save("explicit");
                       } else if (event.key === "Escape") {
                         event.preventDefault();
                         dismiss();
@@ -162,21 +158,13 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
           </table>
           {draft?.state === "saving" && <div className="save-message" role="status">Saving…</div>}
           {draft?.state === "refreshing" && <div className="save-message" role="status">Refreshing Table…</div>}
-          {needsConfirmation && <div className="save-message">
-            <span role="status" id="save-status">Review the publication status before saving this record.</span>
+          {draft && message && <div className={problem ? "save-message failed" : "save-message"}>
+            <span role={problem ? "alert" : "status"} id="save-status">{message}</span>
             <div className="save-actions">
               <button className="secondary-button" onClick={dismiss}>Cancel</button>
-              <button className="primary-button" disabled={checkingPublication || !draft.name.trim()}
-                onClick={() => void save(true, true)}>Save record</button>
-            </div>
-          </div>}
-          {problem && <div className="save-message failed">
-            <span role="alert" id="save-status">{problem}</span>
-            <div className="save-actions">
-              <button className="secondary-button" onClick={dismiss}>Cancel</button>
-              <button className="primary-button" disabled={checkingPublication && draft?.state !== "refresh-failed"}
-                onClick={() => void save(true, true)}>
-                {draft?.state === "refresh-failed" ? "Retry refresh" : "Retry save"}
+              <button className="primary-button" disabled={!retryRefresh && (checkingPublication || !draft.name.trim())}
+                onClick={() => void save("explicit")}>
+                {retryRefresh ? "Retry refresh" : problem ? "Retry save" : "Save record"}
               </button>
             </div>
           </div>}

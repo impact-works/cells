@@ -8,6 +8,19 @@ type Frontend = { index: Buffer; assets: ReadonlyMap<string, { type: string; byt
 
 class InvalidRequest extends Error {}
 
+async function handleRequest(cells: Cells, path: "/api/query" | "/api/execute", body: unknown) {
+  if (path === "/api/query") {
+    const query = querySchema.safeParse(body);
+    if (query.success) return cells.query(query.data);
+  } else {
+    const publish = publishViewSchema.safeParse(body);
+    if (publish.success) return cells.publishView(publish.data);
+    const command = commandSchema.safeParse(body);
+    if (command.success) return cells.execute(command.data);
+  }
+  throw new InvalidRequest();
+}
+
 async function jsonBody(request: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
   let bytes = 0;
@@ -31,7 +44,7 @@ function json(response: ServerResponse, status: number, body: unknown) {
   response.end(JSON.stringify(body));
 }
 
-export function createHttpServer(cells: Pick<Cells, "execute" | "query" | "publishView">, { index, assets }: Frontend) {
+export function createHttpServer(cells: Cells, { index, assets }: Frontend) {
   const server = createServer({ requestTimeout: 15_000 }, async (request, response) => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("X-Content-Type-Options", "nosniff");
@@ -49,17 +62,8 @@ export function createHttpServer(cells: Pick<Cells, "execute" | "query" | "publi
         return json(response, 400, { error: "Invalid request" });
       }
       try {
-        const body = await jsonBody(request);
-        if (path === "/api/execute") {
-          const publish = publishViewSchema.safeParse(body);
-          if (publish.success) return json(response, 200, await cells.publishView(publish.data));
-          const command = commandSchema.safeParse(body);
-          if (!command.success) throw new InvalidRequest();
-          return json(response, 200, await cells.execute(command.data));
-        }
-        const query = querySchema.safeParse(body);
-        if (!query.success) throw new InvalidRequest();
-        return json(response, 200, await cells.query(query.data));
+        const result = await handleRequest(cells, path, await jsonBody(request));
+        return json(response, 200, result);
       } catch (error) {
         if (error instanceof InvalidRequest) return json(response, 400, { error: "Invalid request" });
         if (error instanceof Unavailable) return json(response, 404, { error: "Unavailable" });

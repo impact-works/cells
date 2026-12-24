@@ -7,6 +7,10 @@ export class RequestError extends Error {
   }
 }
 
+export function isUnavailable(error: unknown) {
+  return error instanceof RequestError && error.status === 404;
+}
+
 async function request<Result>(endpoint: string, body: Command | PublishView | Query, signal?: AbortSignal): Promise<Result> {
   const response = await fetch("/api/" + endpoint, {
     method: "POST",
@@ -23,6 +27,10 @@ export const publishView = (command: PublishView) => request<PublishViewResult>(
 export const query = <Q extends Query>(input: Q, signal?: AbortSignal) =>
   request<Extract<ReadModel, { type: Q["type"] }>>("query", input, signal);
 
+export function publicationStatus(path: TablePath, signal: AbortSignal) {
+  return query({ type: "GetPublicationStatus", ...path }, AbortSignal.any([signal, AbortSignal.timeout(10_000)]));
+}
+
 export const homeHref = (id: string) => `/organizations/${id}`;
 export const databaseHref = ({ organizationId, databaseId }: DatabasePath) =>
   `${homeHref(organizationId)}/databases/${databaseId}`;
@@ -30,19 +38,19 @@ export const tableHref = ({ tableId, ...database }: TablePath) => `${databaseHre
 
 type Load<T> = { state: "loading" } | { state: "loaded"; data: T } | { state: "failed"; error: unknown };
 
-export function useLoad<T>(read: (signal: AbortSignal) => Promise<T>, revision = 0): Load<T> {
-  const [snapshot, setSnapshot] = useState<{ revision: number; result: Load<T> }>({
-    revision, result: { state: "loading" },
-  });
+// Each route mounts a fresh screen. A reload clears its data before reading again.
+export function useLoad<T>(read: (signal: AbortSignal) => Promise<T>) {
+  const [load, setLoad] = useState<Load<T>>({ state: "loading" });
   useEffect(() => {
+    if (load.state !== "loading") return;
     const controller = new AbortController();
     read(controller.signal).then(
-      (data) => { if (!controller.signal.aborted) setSnapshot({ revision, result: { state: "loaded", data } }); },
-      (error: unknown) => { if (!controller.signal.aborted) setSnapshot({ revision, result: { state: "failed", error } }); },
+      (data) => { if (!controller.signal.aborted) setLoad({ state: "loaded", data }); },
+      (error: unknown) => { if (!controller.signal.aborted) setLoad({ state: "failed", error }); },
     );
     return () => controller.abort();
-  }, [read, revision]);
-  return snapshot.revision === revision ? snapshot.result : { state: "loading" };
+  }, [read, load.state]);
+  return { load, reload: () => setLoad({ state: "loading" }) };
 }
 
 export function applicationLink(event: MouseEvent): HTMLAnchorElement | undefined {

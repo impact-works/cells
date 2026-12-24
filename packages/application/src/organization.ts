@@ -1,5 +1,5 @@
-import type { NamedEntity } from "./index.js";
-import { organizationStream, organizationStreamPrefix, type CellsEvent, type StreamStore } from "./store.js";
+import type { NamedEntity } from "./schema.js";
+import { databaseStreamPrefix, organizationStream, organizationStreamPrefix, type CellsEvent, type StreamStore } from "./store.js";
 
 export type OrganizationAccess = NamedEntity & { accountId: string };
 export type OrganizationEvent = { type: "OrganizationCreated"; data: OrganizationAccess };
@@ -32,7 +32,7 @@ export async function checkStore(store: StreamStore): Promise<void> {
   }
 }
 
-export async function loadOrganization(
+async function loadOrganization(
   store: StreamStore, organizationId: string, accountId: string, configured?: OrganizationAccess,
 ): Promise<{ version: bigint; organization?: OrganizationAccess }> {
   if (configured && (configured.id !== organizationId || configured.accountId !== accountId)) throw new Unavailable();
@@ -44,6 +44,19 @@ export async function loadOrganization(
   }
   checkOrganizationHistory(events);
   return { version, organization: configured ?? local };
+}
+
+export async function prepareOrganization(
+  store: StreamStore, accountId: string, { id, name }: NamedEntity, configured?: OrganizationAccess,
+): Promise<{ version: bigint; event?: OrganizationEvent }> {
+  const { version, organization } = await loadOrganization(store, id, accountId, configured);
+  if (organization) {
+    if (organization.name !== name) throw new ConflictingId();
+    return { version };
+  }
+  // Databases may belong to a host-configured Organization with no local creation event.
+  if ((await store.listStreams(databaseStreamPrefix(id))).length) throw new Unavailable();
+  return { version, event: { type: "OrganizationCreated", data: { id, accountId, name } } };
 }
 
 export async function requireOrganization(

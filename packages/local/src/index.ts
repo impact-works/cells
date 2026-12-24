@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { checkStore, createCells, databaseStream, publishingConfigSchema, publishingStream,
+import { checkStore, createCells, publishingConfigSchema,
   type Cells, type OrganizationAccess, type PublishingConfig, type StreamStore, type TablePath } from "@cells/application";
 import type { AtprotoEventStoreOptions } from "emmett-atproto";
 import type { openPublicationConsumer } from "./delivery.js";
@@ -47,20 +47,17 @@ export async function openCellsOnStore(
         try {
           await store.append(stream, version, event);
         } finally {
-          // An append can commit before its reply fails. The consumer reads the
-          // committed stream, so a notification never implies a successful save.
-          if (binding && ((event.type === "ViewMadePublic" && stream === publishingStream(binding.path))
-            || (event.type === "RecordAdded" && stream === databaseStream(binding.path)
-            && event.data.tableId === binding.path.tableId))) delivery?.notify();
+          // A failed reply can hide a commit. The consumer rereads the stream.
+          delivery?.onAppend(stream, event);
         }
       },
     };
-    const cells = createCells({ accountId, store: committed, newId: randomUUID, preconfiguredOrganization: configured,
-      publishing: binding, retrying: () => delivery?.retrying() ?? false });
+    const options = { accountId, preconfiguredOrganization: configured, publishing: binding };
+    const cells = createCells({ ...options, store: committed, newId: randomUUID, retrying: () => delivery?.retrying() ?? false });
     if (publishing && binding && configured?.accountId === accountId) {
       const { openPublicationConsumer } = await import("./delivery.js");
       delivery = await openPublicationConsumer({
-        accountId, preconfiguredOrganization: configured, store, publishing: binding, writeFetch: publishing.writeFetch,
+        ...options, store, publishing: binding, writeFetch: publishing.writeFetch,
       });
     }
     return {

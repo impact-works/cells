@@ -20,24 +20,16 @@ const tokenSchema = z.object({
 });
 
 async function loadConfig(path: string) {
-  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  await using file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  const info = await file.stat();
+  if (!info.isFile() || (info.mode & 0o077) !== 0 || info.uid !== process.getuid?.()) {
+    throw new Error("Group Host config must be accessible only to its owner");
+  }
+  const text = await file.readFile("utf8");
   try {
-    const info = await file.stat();
-    if (!info.isFile() || (info.mode & 0o077) !== 0 || info.uid !== process.getuid?.()) {
-      throw new Error("Group Host config must be accessible only to its owner");
-    }
-    const text = await file.readFile("utf8");
-    let contents: unknown;
-    try {
-      contents = JSON.parse(text);
-    } catch {
-      throw new Error("Invalid Group Host config");
-    }
-    const decoded = configSchema.safeParse(contents);
-    if (!decoded.success) throw new Error("Invalid Group Host config");
-    return decoded.data;
-  } finally {
-    await file.close();
+    return configSchema.parse(JSON.parse(text));
+  } catch {
+    throw new Error("Invalid Group Host config");
   }
 }
 
@@ -68,7 +60,7 @@ export async function openGroupHost(configPath: string): Promise<{
     throw new Error("Expected a loopback Group Host with a Space owned by its group");
   }
   const { d, ...publicKey } = config.key;
-  const key = await importJWK({ ...publicKey, d }, "ES256");
+  const key = await importJWK(config.key, "ES256");
   if (!(key instanceof CryptoKey)) throw new Error("Expected a Group Host proof key");
   const prove = groupHostProof(key, publicKey);
   let session: { token: string; expiresAt: number } | undefined;

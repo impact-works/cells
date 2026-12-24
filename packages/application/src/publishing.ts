@@ -1,11 +1,10 @@
+import type { PublicationPreview } from "./review.js";
 import { z } from "zod";
-import type { Field, TablePath } from "./index.js";
+import { id, tablePathSchema, type TablePath } from "./schema.js";
 import { Unavailable, type OrganizationAccess } from "./organization.js";
 import { readTableHistory } from "./queries.js";
 import { VersionConflict, type StreamStore } from "./store.js";
 
-const id = z.uuid().toLowerCase();
-const pathSchema = z.strictObject({ organizationId: id, databaseId: id, tableId: id });
 const revisionSchema = z.string().regex(/^[1-9]\d{0,19}$/);
 const destinationSchema = z.strictObject({
   origin: z.url().refine((value) => {
@@ -15,28 +14,16 @@ const destinationSchema = z.strictObject({
   repo: z.string().regex(/^did:plc:[a-z2-7]{24}$/),
   collection: z.string().regex(/^test\.nclt\.[a-zA-Z][a-zA-Z0-9]*$/),
 });
-export const publishingConfigSchema = z.strictObject({ path: pathSchema, destination: destinationSchema });
+export const publishingConfigSchema = z.strictObject({ path: tablePathSchema, destination: destinationSchema });
 
 export type PublicDestination = z.infer<typeof destinationSchema>;
 export type PublishingConfig = z.infer<typeof publishingConfigSchema>;
 
 export const publishViewSchema = z.strictObject({
-  type: z.literal("PublishView"), ...pathSchema.shape, fieldId: id, revision: revisionSchema, destination: destinationSchema,
+  type: z.literal("PublishView"), ...tablePathSchema.shape, fieldId: id, revision: revisionSchema, destination: destinationSchema,
 });
 export type PublishView = z.infer<typeof publishViewSchema>;
 
-export type PublicationPreview = {
-  type: "PreviewPublication";
-  path: TablePath;
-  field: Field;
-  revision: string;
-  recordCount: number;
-  organizationName: string;
-  databaseName: string;
-  tableName: string;
-  message: string;
-  destination: PublicDestination;
-};
 export type PublicationStatus = {
   type: "GetPublicationStatus";
   phase: "Private" | "Publishing" | "Published" | "Update pending";
@@ -50,15 +37,10 @@ export type PublishViewResult =
   | { type: "ViewMadePublic" }
   | { type: "ReviewRequired"; preview: PublicationPreview };
 
-type ViewMadePublic = {
-  type: "ViewMadePublic";
-  data: { path: TablePath; accountId: string; fieldId: string; revision: string; destination: PublicDestination };
-};
-type PublicationCompleted = {
-  type: "PublicationCompleted";
-  data: { revision: string; destination: PublicDestination };
-};
-export type PublishingEvent = ViewMadePublic | PublicationCompleted;
+type Publication = { revision: string; destination: PublicDestination };
+export type PublishingEvent =
+  | { type: "ViewMadePublic"; data: Publication & { path: TablePath; accountId: string; fieldId: string } }
+  | { type: "PublicationCompleted"; data: Publication };
 
 export function publishingStream(path: TablePath) {
   return `Publishing-${path.organizationId}/${path.databaseId}/${path.tableId}`;
@@ -68,7 +50,7 @@ function sameDestination(left: PublicDestination, right: PublicDestination) {
   return left.origin === right.origin && left.repo === right.repo && left.collection === right.collection;
 }
 
-type PublishingOptions = {
+export type PublishingOptions = {
   store: StreamStore;
   accountId: string;
   preconfiguredOrganization?: OrganizationAccess;
@@ -79,15 +61,12 @@ type PublishingOptions = {
 export function createPublishing({ store, accountId, preconfiguredOrganization, publishing, retrying }: PublishingOptions) {
   const binding = publishing && publishingConfigSchema.parse(publishing);
 
-  function configuredFor(path: TablePath) {
-    return binding && publishingStream(path) === publishingStream(binding.path) ? binding.destination : undefined;
-  }
-
-  async function inspect(path: TablePath) {
+  async function inspect({ organizationId, databaseId, tableId }: TablePath) {
+    const path = { organizationId, databaseId, tableId };
     const table = await readTableHistory(store, accountId, path, preconfiguredOrganization);
     const field = table.view.fields[0]!;
     const stream = publishingStream(path);
-    const destination = configuredFor(path);
+    const destination = binding && stream === publishingStream(binding.path) ? binding.destination : undefined;
     const { version, events } = await store.read(stream);
     const first = events[0];
     const publicView = first?.type === "ViewMadePublic" ? first.data : undefined;
@@ -99,7 +78,9 @@ export function createPublishing({ store, accountId, preconfiguredOrganization, 
     return { path, ...table, field, stream, version, publicView, completed, destination };
   }
 
-  function summarize({ path, view, field, revision, organizationName, databaseName, destination }: Awaited<ReturnType<typeof inspect>>): PublicationPreview {
+  type State = Awaited<ReturnType<typeof inspect>>;
+
+  function summarize({ path, view, field, revision, organizationName, databaseName, destination }: State): PublicationPreview {
     if (!destination) throw new Unavailable();
     const recordCount = view.records.length;
     let disclosure = `Anyone will be able to read and copy the Name of all ${recordCount} Rooms, including the Names of Rooms you add later.`;
@@ -109,10 +90,16 @@ export function createPublishing({ store, accountId, preconfiguredOrganization, 
       disclosure = "Anyone will be able to read and copy the Name of the one Room and the Names of Rooms you add later.";
     }
     return {
-      type: "PreviewPublication", path: { organizationId: path.organizationId, databaseId: path.databaseId, tableId: path.tableId },
-      field, revision: String(revision), recordCount, organizationName, databaseName, tableName: view.table.name, destination: { ...destination },
+      type: "PreviewPublication", path, field, revision: String(revision), recordCount,
+      organizationName, databaseName, tableName: view.table.name, destination: { ...destination },
       message: `${disclosure} Others can keep copies.`,
     };
+  }
+
+  function phaseOf({ publicView, completed, revision }: State) {
+    if (!publicView) return "Private";
+    if (!completed) return "Publishing";
+    return BigInt(completed) >= revision ? "Published" : "Update pending";
   }
 
   return {
@@ -120,8 +107,9 @@ export function createPublishing({ store, accountId, preconfiguredOrganization, 
       return summarize(await inspect(path));
     },
     async status(path: TablePath): Promise<PublicationStatus> {
-      const { revision, publicView, completed, destination } = await inspect(path);
-      const phase = !publicView ? "Private" : !completed ? "Publishing" : BigInt(completed) >= revision ? "Published" : "Update pending";
+      const state = await inspect(path);
+      const { revision, publicView, completed, destination } = state;
+      const phase = phaseOf(state);
       return {
         type: "GetPublicationStatus", phase, revision: String(revision), initialRevision: publicView?.revision ?? null,
         completedRevision: completed ?? null, retrying: !!(publicView && phase !== "Published" && retrying?.()),
@@ -130,14 +118,16 @@ export function createPublishing({ store, accountId, preconfiguredOrganization, 
     },
     async publish(command: PublishView): Promise<PublishViewResult> {
       const state = await inspect(command);
-      if (!state.destination || state.field.id !== command.fieldId) throw new Unavailable();
-      if (!sameDestination(state.destination, command.destination)) return { type: "ReviewRequired", preview: summarize(state) };
+      const { fieldId, revision, destination } = command;
+      if (!state.destination || state.field.id !== fieldId) throw new Unavailable();
+      // A matching approval covers later Rooms, even when the original reply was lost.
+      if (!sameDestination(state.destination, destination) || (!state.publicView && String(state.revision) !== revision)) {
+        return { type: "ReviewRequired", preview: summarize(state) };
+      }
       if (state.publicView) return { type: "ViewMadePublic" };
-      if (String(state.revision) !== command.revision) return { type: "ReviewRequired", preview: summarize(state) };
-      const { path, field, destination, revision } = summarize(state);
       try {
         await store.append(state.stream, state.version, {
-          type: "ViewMadePublic", data: { path, destination, fieldId: field.id, revision, accountId },
+          type: "ViewMadePublic", data: { path: state.path, destination, fieldId, revision, accountId },
         });
       } catch (error) {
         const committed = await inspect(command).catch(() => undefined);
@@ -154,11 +144,11 @@ export function createPublishing({ store, accountId, preconfiguredOrganization, 
         rooms: view.records.map(({ id, values }) => ({ id, name: values[publicView.fieldId]! })),
       };
     },
-    async recordPublication(command: { type: "RecordPublication"; destination: PublicDestination; revision: string }) {
+    async recordPublication(command: Publication & { type: "RecordPublication" }) {
       if (!binding) throw new Unavailable();
       const { destination, revision } = command;
       const position = BigInt(revisionSchema.parse(revision));
-      for (let attempt = 0; ; ++attempt) {
+      for (let attempt = 1; ; attempt++) {
         const { path, stream, version, publicView, completed, affectsView } = await inspect(binding.path);
         if (!publicView || !sameDestination(destination, publicView.destination) || position < BigInt(publicView.revision)
           || !affectsView(position)) throw new Unavailable();
@@ -167,7 +157,7 @@ export function createPublishing({ store, accountId, preconfiguredOrganization, 
           await store.append(stream, version, { type: "PublicationCompleted", data: { revision, destination } });
           return;
         } catch (error) {
-          if (error instanceof VersionConflict && attempt < 4) continue;
+          if (error instanceof VersionConflict && attempt < 5) continue;
           const committed = await inspect(path).catch(() => undefined);
           if (committed?.completed && BigInt(committed.completed) >= position) return;
           throw error;

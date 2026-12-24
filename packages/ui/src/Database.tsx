@@ -4,27 +4,27 @@ import mark from "./icon.svg";
 import { CreateDialog } from "./CreateDialog.js";
 import { Grid, type GridHandle } from "./Grid.js";
 import { Notice } from "./Notice.js";
-import { applicationLink, databaseHref, query, RequestError, tableHref, useLoad } from "./client.js";
+import { applicationLink, databaseHref, isUnavailable, publicationStatus, query, RequestError, tableHref, useLoad } from "./client.js";
 
 type Props = { path: DatabasePath; tableId?: string; navigate(path: string): void };
 
+function revealActiveTab(tab: HTMLAnchorElement | null) {
+  tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
 export function Database({ path, tableId, navigate }: Props) {
   const [creating, setCreating] = useState(false);
-  const [revision, setRevision] = useState(0);
   const [unavailable, setUnavailable] = useState(false);
   const grid = useRef<GridHandle>(null);
   const hideUnavailable = useCallback(() => setUnavailable(true), []);
-  const revealActiveTab = useCallback((tab: HTMLAnchorElement | null) => {
-    tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, []);
   const { organizationId, databaseId } = path;
   const read = useCallback(async (signal: AbortSignal) => {
+    const selected = tableId ? { organizationId, databaseId, tableId } : undefined;
     const [list, tableList, table, publication] = await Promise.all([
       query({ type: "ListDatabases", organizationId }, signal),
       query({ type: "ListTables", organizationId, databaseId }, signal),
-      tableId ? query({ type: "OpenTable", organizationId, databaseId, tableId }, signal) : undefined,
-      tableId ? query({ type: "GetPublicationStatus", organizationId, databaseId, tableId },
-        AbortSignal.any([signal, AbortSignal.timeout(10_000)])) : undefined,
+      selected && query({ type: "OpenTable", ...selected }, signal),
+      selected && publicationStatus(selected, signal),
     ]);
     const database = list.databases.find(({ id }) => id === databaseId);
     if (!database) throw new RequestError(404);
@@ -49,15 +49,11 @@ export function Database({ path, tableId, navigate }: Props) {
     else void saved.then((canLeave) => { if (canLeave) setCreating(true); });
   }
 
-  const load = useLoad(read, revision);
-  if (unavailable) return <Notice title={tableId ? "Table unavailable" : "Database unavailable"} />;
-  if (load.state === "loading") return <Notice title={tableId ? "Loading Table…" : "Loading Database…"} loading />;
-  if (load.state === "failed") {
-    const entity = tableId ? "Table" : "Database";
-    const error = load.error;
-    return <Notice title={error instanceof RequestError && error.status === 404
-      ? `${entity} unavailable` : `Couldn’t open ${entity}`} />;
-  }
+  const { load, reload } = useLoad(read);
+  const entity = tableId ? "Table" : "Database";
+  if (unavailable || (load.state === "failed" && isUnavailable(load.error))) return <Notice title={`${entity} unavailable`} />;
+  if (load.state === "loading") return <Notice title={`Loading ${entity}…`} loading />;
+  if (load.state === "failed") return <Notice title={`Couldn’t open ${entity}`} />;
   const { database, tables, table, publication } = load.data;
   return (
     <div className="database" onClick={follow}>
@@ -90,9 +86,9 @@ export function Database({ path, tableId, navigate }: Props) {
         command={(id, name) => ({ type: "CreateTable", ...path, id, name })}
         close={(refresh) => {
           setCreating(false);
-          if (refresh) setRevision((previous) => previous + 1);
+          if (refresh) reload();
         }}
-        onUnavailable={() => setUnavailable(true)}
+        onUnavailable={hideUnavailable}
         created={(id) => navigate(tableHref({ ...path, tableId: id }))} />}
     </div>
   );

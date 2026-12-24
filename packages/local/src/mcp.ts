@@ -1,4 +1,5 @@
-import { commandSchema, querySchema, publishViewSchema, ConflictingId, Unavailable, type Cells } from "@cells/application";
+import { approval } from "@cells/application/review";
+import { commandSchema, querySchema, tablePathSchema, ConflictingId, Unavailable, type Cells } from "@cells/application";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -21,7 +22,7 @@ async function reply(operation: string, run: () => Promise<Record<string, unknow
   }
 }
 
-export function createMcpServer(cells: Pick<Cells, "execute" | "query" | "publishView">): McpServer {
+export function createMcpServer(cells: Cells): McpServer {
   const server = new McpServer({ name: "cells", version: "0.0.0" });
 
   const commands = {
@@ -56,10 +57,9 @@ export function createMcpServer(cells: Pick<Cells, "execute" | "query" | "publis
       reply(name, () => cells.query(querySchema.parse({ ...args, type }))));
   }
 
-  const { shape: path } = publishViewSchema.pick({ organizationId: true, databaseId: true, tableId: true });
   server.registerTool("publish_view", {
     description: "Make a Table’s Default View public after the user confirms a fresh summary.",
-    inputSchema: z.strictObject(path, toolInputOptions),
+    inputSchema: z.strictObject(tablePathSchema.shape, toolInputOptions),
   }, (args, { signal }) => reply("publish_view", async () => {
     const status = await cells.query({ type: "GetPublicationStatus", ...args });
     if (status.type !== "GetPublicationStatus") throw new Error("Unexpected publication status");
@@ -86,10 +86,7 @@ export function createMcpServer(cells: Pick<Cells, "execute" | "query" | "publis
     if (signal.aborted || answer?.action !== "accept" || answer.content?.publish !== true || Object.keys(answer.content).length !== 1) {
       return { type: "PublicationCancelled" };
     }
-    return cells.publishView({
-      type: "PublishView", ...preview.path, fieldId: preview.field.id,
-      revision: preview.revision, destination: preview.destination,
-    });
+    return cells.publishView(approval(preview));
   }));
 
   return server;

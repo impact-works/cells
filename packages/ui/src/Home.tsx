@@ -8,7 +8,6 @@ type Props = { organizationId?: string; navigate(path: string): void };
 
 export function Home({ organizationId, navigate }: Props) {
   const [creation, setCreation] = useState<"Organization" | "Database">();
-  const [revision, setRevision] = useState(0);
   const [unavailable, setUnavailable] = useState(false);
   const read = useCallback(async (signal: AbortSignal) => {
     const { organizations } = await query({ type: "ListOrganizations" }, signal);
@@ -18,7 +17,7 @@ export function Home({ organizationId, navigate }: Props) {
       : [];
     return { organizations, selected, databases };
   }, [organizationId]);
-  const load = useLoad(read, revision);
+  const { load, reload } = useLoad(read);
   if (unavailable) return <Notice title="Organization unavailable" />;
   if (load.state === "loading") return <Notice title="Loading Cells…" loading />;
   if (load.state === "failed") return <Notice title="Couldn’t open Cells" />;
@@ -27,7 +26,7 @@ export function Home({ organizationId, navigate }: Props) {
 
   function closeCreation(refresh: boolean) {
     setCreation(undefined);
-    if (refresh) setRevision((previous) => previous + 1);
+    if (refresh) reload();
   }
 
   return (

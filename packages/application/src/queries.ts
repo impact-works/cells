@@ -1,36 +1,49 @@
-import { listDatabases, requireDatabase, requireTable } from "./database.js";
-import type { Query, ReadModel, TablePath, TableView } from "./index.js";
+import { listDatabases, requireDatabase, requireTable, tablesIn } from "./database.js";
+import type { PublicationStatus } from "./publishing.js";
+import type { PublicationPreview } from "./review.js";
+import type { NamedEntity, Query, TablePath, TableView } from "./schema.js";
 import { listOrganizations, requireOrganization, type OrganizationAccess } from "./organization.js";
-import { databaseStream, type StreamStore } from "./store.js";
+import { databaseStream, type CellsEvent, type StreamStore } from "./store.js";
+
+export type ReadModel =
+  | { type: "ListOrganizations"; organizations: NamedEntity[] }
+  | { type: "ListDatabases"; databases: NamedEntity[] }
+  | { type: "ListTables"; tables: NamedEntity[] }
+  | TableView | PublicationPreview | PublicationStatus;
+
+function named({ id, name }: NamedEntity): NamedEntity {
+  return { id, name };
+}
 
 export async function readTableHistory(
   store: StreamStore, accountId: string, path: TablePath, configured?: OrganizationAccess,
 ) {
   const organization = await requireOrganization(store, path.organizationId, accountId, configured);
   const { events } = await store.read(databaseStream(path));
-  const { id, name, primaryField } = requireTable(events, path);
-  const database = requireDatabase(events, path);
-  const records: TableView["records"] = [];
-  const positions = new Set<bigint>();
+  const { database, table } = requireTable(events, path);
+  const view: TableView = {
+    type: "OpenTable", table: named(table), fields: [{ ...table.primaryField }], records: [],
+  };
+  function affectsTable(event: CellsEvent | undefined) {
+    return (event?.type === "TableCreated" && event.data.id === table.id)
+      || (event?.type === "RecordAdded" && event.data.tableId === table.id);
+  }
+
   let revision = 0n;
   for (const [index, event] of events.entries()) {
-    if (event.type === "TableCreated" && event.data.id === id) {
-      revision = BigInt(index + 1);
-      positions.add(revision);
-    }
-    if (event.type === "RecordAdded" && event.data.tableId === id) {
-      revision = BigInt(index + 1);
-      positions.add(revision);
-      records.push({ id: event.data.id, values: { ...event.data.values } });
+    if (!affectsTable(event)) continue;
+    revision = BigInt(index + 1);
+    if (event.type === "RecordAdded") {
+      const { id, values } = event.data;
+      view.records.push({ id, values: { ...values } });
     }
   }
   return {
-    view: { type: "OpenTable", table: { id, name }, fields: [{ ...primaryField }], records },
-    revision,
-    affectsView: (position: bigint) => positions.has(position),
+    view, revision,
+    affectsView: (position: bigint) => affectsTable(events[Number(position - 1n)]),
     organizationName: organization.name,
     databaseName: database.name,
-  } satisfies { view: TableView; revision: bigint; affectsView(position: bigint): boolean; organizationName: string; databaseName: string };
+  };
 }
 
 export async function readTable(
@@ -51,15 +64,10 @@ export async function readModel(
   await requireOrganization(store, query.organizationId, accountId, configured);
   if (query.type === "ListDatabases") {
     const databases = await listDatabases(store, query.organizationId);
-    return { type: query.type, databases: databases.map(({ id, name }) => ({ id, name })) };
+    return { type: query.type, databases: databases.map(named) };
   }
 
   const { events } = await store.read(databaseStream(query));
   requireDatabase(events, query);
-  return {
-    type: query.type,
-    tables: events.filter((event) => event.type === "TableCreated")
-      .filter(({ data }) => data.databaseId === query.databaseId)
-      .map(({ data: { id, name } }) => ({ id, name })),
-  };
+  return { type: query.type, tables: tablesIn(events, query.databaseId).map(named) };
 }
