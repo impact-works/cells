@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -56,7 +56,7 @@ export async function publicRepoFixture() {
   };
   function put(collection: string, key: string, value: Record<string, unknown>) {
     const uri = `at://${repo}/${collection}/${key}`;
-    const record = { uri, value, cid: `fixture-${key}` };
+    const record = { uri, value, cid: createHash("sha256").update(JSON.stringify(value)).digest("hex") };
     records.set(`${collection}/${key}`, record);
     return record;
   }
@@ -69,7 +69,8 @@ export async function publicRepoFixture() {
     const endpoint = url.pathname.replace("/xrpc/", "");
     const params = url.searchParams;
     const collection = params.get("collection");
-    if (request.method === "POST" && endpoint === "com.atproto.repo.createRecord") {
+    const isPut = endpoint === "com.atproto.repo.putRecord";
+    if (request.method === "POST" && (isPut || endpoint === "com.atproto.repo.createRecord")) {
       controls.writeRequests++;
       if (request.headers.authorization !== `Bearer ${writeToken}`) return send(401, { error: "AuthenticationRequired" });
       const chunks = [];
@@ -78,9 +79,14 @@ export async function publicRepoFixture() {
       if (body.repo !== repo || (body.collection !== roomCollection && body.collection !== schemaCollection)) {
         return send(403, { error: "ScopeMissing" });
       }
+      if (isPut && body.collection !== roomCollection) return send(403, { error: "ScopeMissing" });
       if (controls.blocked) return send(503, { error: "Unavailable" });
       await controls.beforeWrite?.();
-      if (records.has(`${body.collection}/${body.rkey}`)) return send(400, { error: "RecordAlreadyExists" });
+      const current = records.get(`${body.collection}/${body.rkey}`);
+      if (!isPut && current) return send(400, { error: "RecordAlreadyExists" });
+      if (isPut && "swapRecord" in body && body.swapRecord !== (current?.cid ?? null)) {
+        return send(400, { error: "InvalidSwap" });
+      }
       const { uri, cid } = put(body.collection, body.rkey, body.record);
       if (controls.loseReply) {
         controls.loseReply = false;

@@ -6,6 +6,7 @@ import { setTimeout } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 import { createCells, createPublicationDelivery, publishingStream, Unavailable, type Cells } from "@cells/application";
 import { openPublicationConsumer } from "../packages/local/src/delivery.js";
+import { deliverRooms } from "../packages/local/src/public-repo.js";
 import { openMemoryStore } from "../packages/local/src/memory.js";
 import { session } from "./support/resources.js";
 import { organization, publicRepoFixture, roomsPath, roomCollection, roomSchema, schemaCollection, type PublicRepoFixture } from "./support/public-repo.js";
@@ -25,6 +26,12 @@ async function rooms(cells: Cells) {
   return {
     cells,
     add: (name: string) => cells.execute({ type: "AddRecord", ...roomsPath, id: randomUUID(), name }),
+    async edit(recordId: string, value: string) {
+      const view = await cells.query({ type: "OpenTable", ...roomsPath });
+      assert.equal(view.type, "OpenTable");
+      await cells.execute({ type: "EditCell", ...roomsPath, id: randomUUID(),
+        recordId, fieldId: view.fields[0]!.id, value });
+    },
     async preview() {
       const preview = await cells.query({ type: "PreviewPublication", ...roomsPath });
       assert.equal(preview.type, "PreviewPublication", "An administrator can review the configured View");
@@ -159,6 +166,55 @@ test("a binding changed while Matt reviews a private View requires confirmation 
   assert.equal(result.type, "ReviewRequired");
   assert.deepEqual(result.preview.destination, replacement);
   assert.deepEqual(await f.store.listStreams("Publishing-"), []);
+});
+
+test("delivery knows Names from the approved revision onward and excludes private spellings", async () => {
+  const f = await setup();
+  const { id } = await f.add("Studio under review");
+  await f.edit(id, "Metal studio");
+  await approve(f);
+  await f.edit(id, "Metal workshop");
+  await f.edit(id, "Metal fabrication");
+
+  const work = await createPublicationDelivery(f.options).outstanding();
+  assert.deepEqual(work?.rooms, [{ id, name: "Metal fabrication", earlierNames: new Set(["Metal studio", "Metal workshop"]) }]);
+});
+
+test("a lost public correction reply recovers by anonymous reads without repeating the write", async () => {
+  await using repo = await session(publicRepoFixture());
+  const deliver = (name: string, earlierNames = new Set<string>()) => deliverRooms(
+    roomsPath, repo.destination, [{ id: "room", name, earlierNames }], repo.writeFetch, AbortSignal.timeout(4_000),
+  );
+  await deliver("Gallery");
+  const before = await repo.yaml();
+  const writes = repo.controls.writeRequests;
+
+  repo.controls.loseReply = true;
+  await assert.rejects(deliver("", new Set(["Gallery"])));
+  assert.equal(await repo.yaml(), before.replace('name: "Gallery"', 'name: ""'));
+  await deliver("", new Set(["Gallery"]));
+  assert.equal(repo.controls.writeRequests, writes + 1);
+});
+
+test("an older correction cannot overwrite a newer Name committed after its public read", async () => {
+  await using repo = await session(publicRepoFixture());
+  const deliver = (name: string, earlierNames = new Set<string>()) => deliverRooms(
+    roomsPath, repo.destination, [{ id: "room", name, earlierNames }], repo.writeFetch, AbortSignal.timeout(4_000),
+  );
+  await deliver("Metal studio");
+  const before = await repo.yaml();
+  const earlierNames = new Set(["Metal studio"]);
+  repo.controls.beforeWrite = async () => {
+    repo.controls.beforeWrite = undefined;
+    await deliver("Metal fabrication", earlierNames);
+  };
+
+  await assert.rejects(deliver("Metal workshop", earlierNames), /write failed \(400\)/);
+  const after = before.replace('name: "Metal studio"', 'name: "Metal fabrication"');
+  assert.equal(await repo.yaml(), after);
+
+  await assert.rejects(deliver("Metal workshop", earlierNames), /Unexpected content/);
+  assert.equal(await repo.yaml(), after);
 });
 
 test("only advancing, relevant confirmations at the approved destination append completion events", async () => {

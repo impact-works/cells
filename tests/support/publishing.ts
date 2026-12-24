@@ -334,3 +334,49 @@ Then("each contains only two entries named {string} with different stable IDs", 
     assert.deepEqual(rooms, this.publicRooms);
   }
 });
+
+async function soleRoom(world: CellsWorld) {
+  const table = await world.openTable();
+  assert.equal(table.records.length, 1);
+  return { record: table.records[0]!, fieldId: table.fields[0]!.id };
+}
+
+async function editName(world: CellsWorld, value: string) {
+  const { record, fieldId } = await soleRoom(world);
+  await world.driver.editCell(roomsPath, record.id, fieldId, value);
+}
+
+When("Matt clears its Name Cell", async function () {
+  await editName(this, "");
+});
+
+Then("Rooms still contains one record with a blank Name", async function () {
+  const { record, fieldId } = await soleRoom(this);
+  assert.equal(record.values[fieldId], "");
+});
+
+async function checkCorrectedRoom(world: CellsWorld, name: string) {
+  await waitForStatus(world, "Published");
+  assert.deepEqual(await yamlRooms(world), [{ id: world.publicRooms[0]!.id, name }]);
+}
+
+Then("the website script eventually lists the same public ID once with an empty Name", async function () {
+  await checkCorrectedRoom(this, "");
+});
+
+When("Matt edits its Name Cell to {string} and then to {string}", async function (first: string, second: string) {
+  await editName(this, first);
+  await editName(this, second);
+});
+
+Then("Matt sees {string} and Public with Update pending", async function (name: string) {
+  const { record, fieldId } = await soleRoom(this);
+  assert.equal(record.values[fieldId], name);
+  const status = await waitForStatus(this, "Update pending", true);
+  assert.equal(status.completedRevision, this.publicationStatus.completedRevision);
+  assert.deepEqual(await yamlRooms(this), this.publicRooms);
+});
+
+Then("the website script eventually lists only {string} under the original public ID", async function (name: string) {
+  await checkCorrectedRoom(this, name);
+});

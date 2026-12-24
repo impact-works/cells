@@ -30,6 +30,11 @@ test("a member-approved Group Host session keeps create-only history private and
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ repo, collection: target, rkey, record, validate: false }),
     });
+  const publicUpdate = (target: string, rkey: string, record: object, swapRecord: string) =>
+    publicFetch(new URL("/xrpc/com.atproto.repo.putRecord", pds), {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ repo, collection: target, rkey, record, validate: false, swapRecord }),
+    });
 
   const ready = Promise.withResolvers<void>();
   let arrived = 0;
@@ -58,8 +63,21 @@ test("a member-approved Group Host session keeps create-only history private and
   const anonymous = await readPrivate();
   assert.equal(anonymous.status, 401);
   assert.ok(!(await anonymous.text()).includes(privateMarker));
-  assert.equal((await publicWrite(schemaCollection, roomCollection, schema)).status, 200);
-  assert.equal((await publicWrite(roomCollection, "fixture-room", room)).status, 200);
+  const publishedSchema = await publicWrite(schemaCollection, roomCollection, schema);
+  assert.equal(publishedSchema.status, 200);
+  const createdRoom = await publicWrite(roomCollection, "fixture-room", room);
+  assert.equal(createdRoom.status, 200);
+  const { uri, cid } = await createdRoom.json();
+  const correctedRoom = { ...room, name: "Metal workshop" };
+  const update = await publicUpdate(roomCollection, "fixture-room", correctedRoom, cid);
+  assert.equal(update.status, 200);
+  assert.equal((await update.json()).uri, uri);
+  const stale = await publicUpdate(roomCollection, "fixture-room", room, cid);
+  assert.equal(stale.status, 400);
+  assert.equal((await stale.json()).error, "InvalidSwap");
+  const schemaUpdate = await publicUpdate(schemaCollection, roomCollection, { ...schema, lexicon: 2 }, (await publishedSchema.json()).cid);
+  assert.equal(schemaUpdate.status, 403);
+  assert.equal((await schemaUpdate.json()).error, "ScopeMissing");
   const outsideScope = await publicWrite("test.nclt.tenant", "fixture-tenant", { $type: "test.nclt.tenant", privateMarker });
   assert.equal(outsideScope.status, 403);
   assert.equal((await outsideScope.json()).error, "ScopeMissing");
@@ -81,7 +99,7 @@ test("a member-approved Group Host session keeps create-only history private and
   const rooms = await readPublic("listRecords", { collection: roomCollection });
   assert.equal(rooms.status, 200);
   assert.deepEqual((await rooms.json()).records.map(({ uri, value }: { uri: string; value: object }) => ({ uri, value })), [
-    { uri: `at://${repo}/${roomCollection}/fixture-room`, value: room },
+    { uri: `at://${repo}/${roomCollection}/fixture-room`, value: correctedRoom },
     { uri: `at://${repo}/${roomCollection}/after-restart`, value: { $type: roomCollection, name: "Wood studio" } },
   ]);
   const publicRepo = await readPublic("describeRepo", {});
@@ -123,7 +141,7 @@ test("the NCLT Rooms Default View supplies independent YAML with Cells stopped a
       assert.equal(params.message, [
         "Publish the Rooms Default View?",
         "NCLT · 606 Arts Space",
-        "Anyone will be able to read and copy the Name of all 3 Rooms, including the Names of Rooms you add later. Others can keep copies.",
+        "Anyone will be able to read and copy the Name of all 3 Rooms, including the Names of Rooms you add later. Blank Names and future edits will also be public. Others can keep copies.",
       ].join("\n\n"));
       prompts++;
       return { action: "accept", content: { publish: true } };
@@ -159,7 +177,10 @@ test("the NCLT Rooms Default View supplies independent YAML with Cells stopped a
   assert.deepEqual(await call("create_database", { organizationId, id: databaseId, name: "606 Arts Space" }), { id: databaseId });
   assert.deepEqual(await call("create_table", { organizationId, databaseId, id: tableId, name: "Rooms" }), { id: tableId });
   const originalNames = ["Metal studio", "Wood studio", "Gallery"];
-  for (const name of originalNames) await call("add_record", { ...roomsPath, id: randomUUID(), name });
+  const metalId = randomUUID();
+  for (const name of originalNames) {
+    await call("add_record", { ...roomsPath, id: name === "Metal studio" ? metalId : randomUUID(), name });
+  }
 
   const unpublished = await anonymous("com.atproto.repo.listRecords", { repo, collection: roomCollection });
   assert.equal(unpublished.status, 200);
@@ -181,14 +202,25 @@ test("the NCLT Rooms Default View supplies independent YAML with Cells stopped a
   assert.ok(await refreshTokenChanged(config, refreshToken), "The fresh Cells process must rotate its refresh token");
   assert.deepEqual(await publicSnapshot(), completed);
 
+  const table = await call("open_table");
+  const [nameField] = table.fields as { id: string }[];
+  assert.ok(nameField);
+  await call("edit_cell", { ...roomsPath, id: randomUUID(), recordId: metalId, fieldId: nameField.id, value: "Metal workshop" });
+  const corrected = await waitPublished();
+  assert.notEqual(corrected.completedRevision, initial.completedRevision);
+  const correctedNames = ["Metal workshop", "Wood studio", "Gallery"];
+  const { "Metal studio": metalPublicId, ...neighbours } = first;
+  const correctedEntries = entries(await yaml(), correctedNames);
+  assert.deepEqual(correctedEntries, { ...neighbours, "Metal workshop": metalPublicId });
+
   await call("add_record", { ...roomsPath, id: randomUUID(), name: "Pottery studio" });
   const updated = await waitPublished();
-  assert.notEqual(updated.completedRevision, initial.completedRevision);
+  assert.notEqual(updated.completedRevision, corrected.completedRevision);
   assert.equal(updated.initialRevision, initial.initialRevision);
   const four = await yaml();
-  const { "Pottery studio": fourth, ...previous } = entries(four, [...originalNames, "Pottery studio"]);
+  const { "Pottery studio": fourth, ...previous } = entries(four, [...correctedNames, "Pottery studio"]);
   assert.ok(fourth);
-  assert.deepEqual(previous, first);
+  assert.deepEqual(previous, correctedEntries);
   const updatedCommit = await publicSnapshot();
   const tenantsId = randomUUID();
   await call("create_table", { organizationId, databaseId, id: tenantsId, name: "Tenants" });
@@ -216,7 +248,7 @@ test("the NCLT Rooms Default View supplies independent YAML with Cells stopped a
   assert.equal(car.status, 200);
   const bytes = Buffer.from(await car.arrayBuffer());
   for (const privateText of ["Example Arts Society", "606 Arts Space", "Tenants", "ViewMadePublic", "PublicationCompleted",
-    "RecordAdded", organizationId, databaseId, tableId]) {
+    "RecordAdded", "CellEdited", organizationId, databaseId, tableId, metalId]) {
     assert.ok(!bytes.includes(privateText), "Public CAR exposed private data");
   }
 });

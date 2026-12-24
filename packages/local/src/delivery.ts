@@ -4,7 +4,7 @@ import { createPublicationDelivery, databaseStream, publishingStream,
   type CellsEvent, type OrganizationAccess, type PublishingConfig, type StreamStore } from "@cells/application";
 import { deliverRooms, PublicWriteDenied } from "./public-repo.js";
 
-type DeliveryEvent = Extract<CellsEvent, { type: "ViewMadePublic" | "RecordAdded" }>;
+type DeliveryEvent = Extract<CellsEvent, { type: "ViewMadePublic" | "RecordAdded" | "CellEdited" }>;
 type ConsumerOptions = {
   store: StreamStore;
   accountId: string;
@@ -58,7 +58,8 @@ export async function openPublicationConsumer(options: ConsumerOptions) {
 
   function relevant(stream: string, event: CellsEvent): event is DeliveryEvent {
     return (stream === publishing && event.type === "ViewMadePublic")
-      || (stream === database && event.type === "RecordAdded" && event.data.tableId === path.tableId);
+      || (stream === database && (event.type === "RecordAdded" || event.type === "CellEdited")
+        && event.data.tableId === path.tableId);
   }
 
   const positions = new Map<string, bigint>();

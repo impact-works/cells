@@ -11,7 +11,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { chromium } from "playwright";
 
-test("Matt publishes three Rooms and adds a fourth without leaving the demo", { timeout: 840_000 }, async (t) => {
+test("Matt publishes Rooms, corrects a Name in place and adds a fourth Room", { timeout: 840_000 }, async (t) => {
   const env = { ...process.env, CELLS_DEMO_TEST_ID: randomUUID() };
   const args = ["--import", "tsx", "scripts/demo.ts"];
   const invoke = (...more: string[]) => promisify(execFile)(process.execPath, [...args, ...more], { env, timeout: 70_000 });
@@ -49,20 +49,31 @@ test("Matt publishes three Rooms and adds a fourth without leaving the demo", { 
   assert.equal(entries(first).length, 3);
   for (const name of names) assert.ok(first.includes(`name: "${name}"`));
 
-  await page.getByRole("button", { name: "Add record" }).click();
+  async function waitForYaml(matches: (output: string) => boolean) {
+    const deadline = Date.now() + 30_000;
+    let output = (await invoke("yaml")).stdout;
+    while (!matches(output) && Date.now() < deadline) {
+      await delay(250);
+      output = (await invoke("yaml")).stdout;
+    }
+    await published.waitFor();
+    return output;
+  }
+
+  await page.getByRole("cell", { name: "Metal studio", exact: true }).dblclick();
   const draft = page.getByRole("textbox", { name: "Record name" });
+  await draft.fill("Metal workshop");
+  await draft.press("Enter");
+  await page.getByRole("cell", { name: "Metal workshop", exact: true }).waitFor();
+  const corrected = await waitForYaml((output) => output.includes('name: "Metal workshop"'));
+  assert.equal(corrected, first.replace('name: "Metal studio"', 'name: "Metal workshop"'));
+
+  await page.getByRole("button", { name: "Add record" }).click();
   await draft.fill("Pottery studio");
   await draft.press("Enter");
   await page.getByRole("cell", { name: "Pottery studio" }).waitFor();
-  // The previous revision may still say Published until the next status poll.
-  const deadline = Date.now() + 30_000;
-  let updated = entries((await invoke("yaml")).stdout);
-  while (updated.length === 3 && Date.now() < deadline) {
-    await delay(250);
-    updated = entries((await invoke("yaml")).stdout);
-  }
-  await published.waitFor();
+  const updated = entries(await waitForYaml((output) => entries(output).length === 4));
   assert.equal(updated.length, 4);
-  for (const entry of entries(first)) assert.ok(updated.includes(entry));
+  for (const entry of entries(corrected)) assert.ok(updated.includes(entry));
   assert.ok(updated.some(entry => entry.endsWith('name: "Pottery studio"')));
 });
