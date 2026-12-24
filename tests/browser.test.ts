@@ -67,6 +67,20 @@ test("Add record saves a blank row even if typing is cancelled", async (t) => {
   assert.deepEqual(attempts.map(({ type }) => type), ["AddRecord"]);
 });
 
+test("Retry add opens the original blank row after a lost reply", async (t) => {
+  const app = await session(t);
+  await createRoster(app);
+  const { page } = app;
+  await page.route("**/api/execute", route => loseCommittedReply(route, app.origin), { times: 1 });
+  await button(page, "Add record").click();
+  const retry = button(page, "Retry add");
+  await retry.waitFor();
+  assert.ok(await retry.evaluate(element => element === document.activeElement));
+  await page.keyboard.press("Enter");
+  await editorFor(page).waitFor();
+  assert.deepEqual(await nameCellsFor(page).allTextContents(), [""]);
+});
+
 test("Name Cell edits support replacement typing, Enter, Tab, Escape and Delete", async (t) => {
   const app = await session(t);
   const path = await createRoster(app);
@@ -101,6 +115,7 @@ test("Name Cell edits support replacement typing, Enter, Tab, Escape and Delete"
   await draft.press("Escape");
   await draft.waitFor({ state: "hidden" });
   assert.equal(await cells.nth(1).textContent(), " T. ");
+  await cells.nth(1).and(page.locator(":focus")).waitFor({ timeout: 3_000 });
 
   await cells.nth(1).dblclick();
   await page.getByRole("columnheader", { name: "Name" }).click();
@@ -846,6 +861,35 @@ for (const outcome of ["failed write", "changed preview"] as const) {
     await status.getByText("Published", { exact: true }).waitFor();
   });
 }
+
+test("a private Name save overtaken by publication needs confirmation", async (t) => {
+  const { app: { page }, repo } = await roomsSession(t);
+  const tab = await otherRoomsTab(page);
+  await page.bringToFront();
+  const draft = await editName(page, "Gallery", "Unreviewed draft");
+  // Hold the save in transit until the other tab has made Rooms public.
+  const resume = Promise.withResolvers<void>();
+  await page.route("**/api/execute", async (route) => {
+    await resume.promise;
+    await route.continue();
+  }, { times: 1 });
+  const sent = page.waitForRequest("**/api/execute");
+  const reply = page.waitForResponse("**/api/execute");
+  await page.getByRole("columnheader", { name: "Name" }).click();
+  await sent;
+  try {
+    await publishRooms(tab);
+    await publicationStatus(tab).getByText("Published", { exact: true }).waitFor();
+  } finally {
+    resume.resolve();
+  }
+  assert.equal((await reply).status(), 412);
+  await publicationStatus(page).getByText("Public", { exact: true }).waitFor();
+  assert.equal(await draft.inputValue(), "Unreviewed draft");
+  assert.match(await repo.yaml(), /name: "Gallery"/);
+  await button(page, "Save Name").click();
+  await page.getByRole("cell", { name: "Unreviewed draft" }).waitFor();
+});
 
 for (const outage of [true, false]) {
   test(`Rooms draft needs an explicit save after ${outage ? "publication status fails" : "another tab publishes"}`, async (t) => {

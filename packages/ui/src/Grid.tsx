@@ -1,7 +1,7 @@
 import { useCallback, useImperativeHandle, useRef, useState, type Ref } from "react";
 import type { PublicationStatus, TablePath, TableView } from "@cells/application";
 import { PublicationControl } from "./PublicationControl.js";
-import { execute, isUnavailable, query } from "./client.js";
+import { execute, isUnavailable, query, RequestError } from "./client.js";
 
 type Cell = { recordId: string; fieldId: string };
 type Change = { kind: "add" } | ({ kind: "edit"; original: string; value: string } & Cell);
@@ -75,7 +75,10 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
           await execute({ type: "AddRecord", ...path, id: original.id, name: "" });
         } else {
           const { id, recordId, fieldId, value } = original;
-          await execute({ type: "EditCell", ...path, id, recordId, fieldId, value });
+          await execute({
+            type: "EditCell", ...path, id, recordId, fieldId, value,
+            onlyIfPrivate: publication.current?.phase === "Private" ? true : undefined,
+          });
         }
         acknowledged = true;
       }
@@ -92,7 +95,9 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
       return true;
     } catch (error) {
       if (isUnavailable(error)) onUnavailable();
-      else {
+      else if (error instanceof RequestError && error.status === 412) {
+        setDraft({ ...original, state: "ready", confirmSave: true });
+      } else {
         const state = acknowledged ? "refresh-failed" : action === "dismiss" ? "dismiss-failed" : "failed";
         setDraft((draft) => ({ ...(draft ?? original), state }));
       }
@@ -232,7 +237,7 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
             <span role={problem ? "alert" : "status"} id="save-status">{message}</span>
             <div className="save-actions">
               <button className="secondary-button" onClick={dismiss}>Cancel</button>
-              <button className="primary-button" disabled={!retryRefresh && checkingPublication}
+              <button className="primary-button" autoFocus={draft.kind === "add"} disabled={!retryRefresh && checkingPublication}
                 onClick={() => void save("explicit", draft.kind === "edit" ? draft : "add")}>
                 {retryRefresh ? "Retry refresh" : draft.kind === "add" ? "Retry add" : problem ? "Retry save" : "Save Name"}
               </button>

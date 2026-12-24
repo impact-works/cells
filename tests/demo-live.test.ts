@@ -72,7 +72,8 @@ test("Matt publishes Rooms, corrects a Name in place and adds a fourth Room", { 
   await draft.fill("Pottery studio");
   await draft.press("Enter");
   await page.getByRole("cell", { name: "Pottery studio" }).waitFor();
-  const updated = entries(await waitForYaml((output) => entries(output).length === 4));
+  // The fourth Room can appear blank before its first edit reaches the public repo.
+  const updated = entries(await waitForYaml((output) => output.includes('name: "Pottery studio"')));
   assert.equal(updated.length, 4);
   for (const entry of entries(corrected)) assert.ok(updated.includes(entry));
   assert.ok(updated.some(entry => entry.endsWith('name: "Pottery studio"')));
