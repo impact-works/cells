@@ -1,9 +1,8 @@
+import { testDirectory } from "./support/resources.js";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -127,8 +126,7 @@ test("real adapter rejects holes, arbitrates concurrent batches and reads multip
 
 test("Colleen recovers a lost reply and a clean process rediscovers all Wildflower IDs and rows", async (t) => {
   const config = atprotoTestConfig();
-  const folder = await mkdtemp(join(tmpdir(), "cells-pds-reader-"));
-  t.after(() => rm(folder, { recursive: true, force: true }));
+  const folder = await testDirectory(t, "cells-pds-reader-");
   let discardNextReply = false;
   let lost = 0;
   const cells = await openCells({
@@ -148,7 +146,9 @@ test("Colleen recovers a lost reply and a clean process rediscovers all Wildflow
       },
     },
   });
-  const [organizationId, databaseId, tableId] = Array.from({ length: 3 }, () => randomUUID()) as [string, string, string];
+  const organizationId = randomUUID();
+  const databaseId = randomUUID();
+  const tableId = randomUUID();
   const names = ["Sam", "Jo", "Alex"];
   const rowIds = names.map(() => randomUUID());
   let written: Awaited<ReturnType<typeof observeWildflower>>;

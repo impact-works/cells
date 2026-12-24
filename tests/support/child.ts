@@ -2,7 +2,7 @@ import { on } from "node:events";
 import { commandSchema, querySchema, publishViewSchema, Unavailable, type Command, type Query, type ReadModel, type PublishView, type PublishViewResult } from "@cells/application";
 import { atprotoConfigFromEnv } from "../../packages/local/src/atproto.js";
 import { openCells } from "@cells/local";
-import { fixtureWriteFetch, organization, roomsPath } from "./public-repo.js";
+import { childOptions } from "./public-repo.js";
 
 export type Request = { execute: Command } | { query: Query } | { publish: PublishView };
 export type Reply =
@@ -14,15 +14,10 @@ if (!process.send || !accountId || (storage !== "atproto" && !(storage === "file
   throw new Error("Expected storage, Account and IPC channel");
 }
 
-const fake = process.env.CELLS_TEST_PUBLIC_REPO && JSON.parse(process.env.CELLS_TEST_PUBLIC_REPO);
-const fixture = fake ? {
-  preconfiguredOrganization: organization,
-  publishing: { path: roomsPath, destination: fake.destination, writeFetch: fixtureWriteFetch(fake.writeToken) },
-} : undefined;
 const requests = on(process, "message", { close: ["disconnect"] });
 const cells = await (storage === "atproto"
   ? openCells({ atproto: atprotoConfigFromEnv(), accountId })
-  : openCells({ file, accountId, ...fixture }));
+  : openCells({ file, ...childOptions(accountId) }));
 try {
   for await (const [request] of requests) {
     let reply: Reply;

@@ -3,14 +3,14 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createConnection } from "node:net";
 import { test, type TestContext } from "node:test";
-import type { Route } from "playwright";
+import type { Page, Route, ViewportSize } from "playwright";
 import type { Command } from "@cells/application";
-import { editorFor, nameCellsFor, openBrowser, screenshot, tablePath } from "./support/browser.js";
+import { assertAbsent, beginDraft, button, createNamed, editorFor, nameCellsFor, openBrowser, screenshot, tablePath } from "./support/browser.js";
 import { createHttpServer } from "../packages/local/src/http-server.js";
 import { publicRepoFixture, roomsPath, type PublicRepoFixture } from "./support/public-repo.js";
 import { openMcpClient } from "./support/mcp.js";
 
-async function session(t: TestContext, viewport?: { width: number; height: number }, repo?: PublicRepoFixture) {
+async function session(t: TestContext, viewport?: ViewportSize, repo?: PublicRepoFixture) {
   const app = await openBrowser(viewport, repo);
   t.after(() => app.driver.close());
   return app;
@@ -24,19 +24,23 @@ async function createRoster(app: Awaited<ReturnType<typeof session>>) {
   return { organizationId, databaseId, tableId };
 }
 
+function failRequest(route: Route) {
+  return route.fulfill({ status: 503, json: { error: "Request failed" } });
+}
+
 async function loseCommittedReply(route: Route, origin: string | undefined, hold?: Promise<void>) {
   assert.ok(origin);
   const response = await route.fetch({ headers: { ...route.request().headers(), origin } });
   assert.ok(response.ok(), `The underlying write returned ${response.status()}`);
   await hold;
-  await route.fulfill({ status: 503, json: { error: "Request failed" } });
+  await failRequest(route);
 }
 
 test("draft saves once and retains its identity on retry", async (t) => {
   const app = await session(t);
   await createRoster(app);
   const { page } = app;
-  const add = page.getByRole("button", { name: "Add record", exact: true });
+  const add = button(page, "Add record");
   const draft = editorFor(page);
   const nameCells = nameCellsFor(page);
   await screenshot(page, "desktop-empty-table");
@@ -75,17 +79,15 @@ test("draft saves once and retains its identity on retry", async (t) => {
     release.resolve();
   }
 
-  const retryButton = page.getByRole("button", { name: "Retry save" });
+  const retryButton = button(page, "Retry save");
   await retryButton.waitFor();
   assert.equal(await draft.inputValue(), "Sam");
   await screenshot(page, "desktop-failed-draft");
   await retryButton.click();
   await draft.waitFor({ state: "hidden" });
   assert.equal(attempts.length, 2);
-  const [original, retry] = attempts;
-  assert.ok(original && retry);
-  assert.equal(retry.id, original.id);
-  assert.deepEqual(retry, original);
+  assert.ok(attempts[0]?.id);
+  assert.deepEqual(attempts[1], attempts[0]);
   assert.equal(await nameCells.count(), 1);
   assert.equal(await nameCells.first().innerText(), "Sam");
   assert.ok(await page.getByText("1 record", { exact: true }).isVisible());
@@ -112,9 +114,7 @@ test("private link unavailable", async (t) => {
   assert.equal(await page.getByText("Table unavailable").count(), 1);
   await screenshot(page, "desktop-table-unavailable");
   const denied = await page.locator("main").innerText();
-  for (const privateName of ["Wildflower", "Wildflower Ski Days", "Kids", "Sam"]) {
-    assert.equal(await page.getByText(privateName, { exact: true }).count(), 0);
-  }
+  await assertAbsent(page, "Wildflower", "Wildflower Ski Days", "Kids", "Sam");
   assert.equal(await page.getByRole("table").count(), 0);
   await app.go(tablePath({ ...path, tableId: randomUUID() }));
   await page.getByText("Table unavailable").waitFor();
@@ -164,23 +164,24 @@ test("creation dialogs retry the original name and ID once", async (t) => {
   });
 
   for (const [entity, name] of [["Organization", "Wildflower"], ["Database", "Wildflower Ski Days"], ["Table", "Kids"]] as const) {
-    await page.getByRole("button", { name: `Create ${entity}`, exact: true }).click();
+    await button(page, `Create ${entity}`).click();
     const dialog = page.getByRole("dialog", { name: `Create ${entity}`, exact: true });
     const input = dialog.getByRole("textbox", { name: "Name", exact: true });
     await input.fill(name);
     await input.press("Enter");
     await input.press("Enter");
-    const retry = dialog.getByRole("button", { name: "Retry" });
+    const retry = button(dialog, "Retry");
     await retry.waitFor();
     assert.equal(await input.inputValue(), name);
     await retry.click();
     await dialog.waitFor({ state: "hidden" });
     assert.deepEqual(attempts.at(-1), attempts.at(-2));
-    await page.getByRole("link", { name, exact: true }).waitFor();
-    assert.equal(await page.getByRole("link", { name, exact: true }).count(), 1);
+    const link = page.getByRole("link", { name, exact: true });
+    await link.waitFor();
+    assert.equal(await link.count(), 1);
     if (entity === "Database") {
       await screenshot(page, "desktop-home-with-data");
-      await page.getByRole("link", { name, exact: true }).click();
+      await link.click();
     }
   }
   assert.equal(attempts.length, 6);
@@ -223,8 +224,7 @@ test("navigation clears a private grid while the next Table loads", async (t) =>
   await page.getByRole("link", { name: "Seasons", exact: true }).click();
   try {
     await page.getByText("Loading Table…", { exact: true }).waitFor();
-    assert.equal(await page.getByText("Sam", { exact: true }).count(), 0);
-    assert.equal(await page.getByText("Kids", { exact: true }).count(), 0);
+    await assertAbsent(page, "Sam", "Kids");
   } finally {
     release.resolve();
   }
@@ -240,12 +240,10 @@ test("narrow screens keep home and the grid usable", async (t) => {
   await screenshot(page, "narrow-initial-empty-home");
   const path = await createRoster(app);
   await screenshot(page, "narrow-empty-table");
-  const draft = editorFor(page);
-  await page.route("**/api/execute", (route) => route.fulfill({ status: 503, json: { error: "Request failed" } }), { times: 1 });
-  await page.getByRole("button", { name: "Add record", exact: true }).click();
-  await draft.fill("Sam");
+  await page.route("**/api/execute", failRequest, { times: 1 });
+  const draft = await beginDraft(page, "Sam");
   await draft.press("Enter");
-  const retry = page.getByRole("button", { name: "Retry save" });
+  const retry = button(page, "Retry save");
   await retry.waitFor();
   assert.equal(await draft.inputValue(), "Sam");
   await screenshot(page, "narrow-failed-draft");
@@ -318,15 +316,12 @@ test("a narrow Table strip scrolls and reveals each newly selected Table", async
   const { page } = app;
   const strip = page.getByRole("navigation", { name: "Tables", exact: true });
   const links = strip.locator(".table-links");
-  const create = strip.getByRole("button", { name: "Create Table", exact: true });
+  const create = button(strip, "Create Table");
   const activeTab = strip.locator('a[aria-current="page"]');
   const initialHeight = (await strip.boundingBox())?.height;
 
   async function addTable(name: string) {
-    await create.click();
-    const dialog = page.getByRole("dialog", { name: "Create Table", exact: true });
-    await dialog.getByRole("textbox", { name: "Name", exact: true }).fill(name);
-    await dialog.getByRole("button", { name: "Create", exact: true }).click();
+    await createNamed(page, "Table", name);
     await activeTab.and(strip.getByRole("link", { name, exact: true })).waitFor();
   }
 
@@ -373,16 +368,11 @@ test("access denial clears an already open private Table", async (t) => {
   const { page } = app;
   await app.changeHostAccount("matt");
 
-  await page.getByRole("button", { name: "Add record", exact: true }).click();
-  const draft = editorFor(page);
-  await draft.fill("Taylor");
+  const draft = await beginDraft(page, "Taylor");
   await draft.press("Enter");
-  const unavailable = page.getByRole("heading", { name: "Table unavailable" });
-  await unavailable.waitFor();
+  await page.getByRole("heading", { name: "Table unavailable" }).waitFor();
   assert.equal(await page.getByRole("table").count(), 0);
-  for (const privateName of ["Wildflower Ski Days", "Kids", "Sam", "Taylor"]) {
-    assert.equal(await page.getByText(privateName, { exact: true }).count(), 0);
-  }
+  await assertAbsent(page, "Wildflower Ski Days", "Kids", "Sam", "Taylor");
 });
 
 test("dismissing a failed record draft shows a write that already committed", async (t) => {
@@ -391,11 +381,9 @@ test("dismissing a failed record draft shows a write that already committed", as
   const { page } = app;
   await page.route("**/api/execute", (route) => loseCommittedReply(route, app.origin), { times: 1 });
 
-  await page.getByRole("button", { name: "Add record", exact: true }).click();
-  const draft = editorFor(page);
-  await draft.fill("Sam");
+  const draft = await beginDraft(page, "Sam");
   await draft.press("Enter");
-  await page.getByRole("button", { name: "Retry save" }).waitFor();
+  await button(page, "Retry save").waitFor();
   await draft.press("Escape");
   await draft.waitFor({ state: "hidden" });
   assert.deepEqual(await nameCellsFor(page).allInnerTexts(), ["Sam"]);
@@ -408,14 +396,12 @@ test("dismissing a failed creation dialog refreshes the committed list", async (
   await app.go("/");
   await page.route("**/api/execute", (route) => loseCommittedReply(route, app.origin), { times: 1 });
 
-  await page.getByRole("button", { name: "Create Organization", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Create Organization" });
-  await dialog.getByRole("textbox", { name: "Name" }).fill("Wildflower");
-  await dialog.getByRole("button", { name: "Create", exact: true }).click();
-  await dialog.getByRole("button", { name: "Retry", exact: true }).waitFor();
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-  await page.getByRole("link", { name: "Wildflower", exact: true }).waitFor();
-  assert.equal(await page.getByRole("link", { name: "Wildflower", exact: true }).count(), 1);
+  const dialog = await createNamed(page, "Organization", "Wildflower");
+  await button(dialog, "Retry").waitFor();
+  await button(dialog, "Cancel").click();
+  const link = page.getByRole("link", { name: "Wildflower", exact: true });
+  await link.waitFor();
+  assert.equal(await link.count(), 1);
 });
 
 test("refreshing an acknowledged record does not submit it again", async (t) => {
@@ -427,14 +413,12 @@ test("refreshing an acknowledged record does not submit it again", async (t) => 
     writes++;
     return route.continue();
   });
-  await page.route("**/api/query", (route) => route.fulfill({ status: 503, json: { error: "Request failed" } }), { times: 1 });
-  await page.getByRole("button", { name: "Add record", exact: true }).click();
-  const draft = editorFor(page);
-  await draft.fill("Sam");
+  await page.route("**/api/query", failRequest, { times: 1 });
+  const draft = await beginDraft(page, "Sam");
   await draft.press("Enter");
   await page.getByRole("alert").getByText("Record saved. Couldn’t refresh the Table.").waitFor();
   assert.equal(await draft.inputValue(), "Sam");
-  await page.getByRole("button", { name: "Retry refresh" }).click();
+  await button(page, "Retry refresh").click();
   await draft.waitFor({ state: "hidden" });
   assert.deepEqual(await nameCellsFor(page).allInnerTexts(), ["Sam"]);
   assert.equal(writes, 1);
@@ -449,12 +433,10 @@ test("a Table link waits for the draft save and leaves failures visible", async 
   const release = Promise.withResolvers<void>();
   await page.route("**/api/execute", async (route) => {
     await release.promise;
-    await route.fulfill({ status: 503, json: { error: "Request failed" } });
+    await failRequest(route);
   }, { times: 1 });
-  const draft = editorFor(page);
   const seasons = page.getByRole("link", { name: "Seasons", exact: true });
-  await page.getByRole("button", { name: "Add record", exact: true }).click();
-  await draft.fill("Sam");
+  const draft = await beginDraft(page, "Sam");
   try {
     await seasons.click();
     await page.getByText("Saving…", { exact: true }).waitFor();
@@ -462,13 +444,12 @@ test("a Table link waits for the draft save and leaves failures visible", async 
   } finally {
     release.resolve();
   }
-  await page.getByRole("button", { name: "Retry save" }).waitFor();
+  await button(page, "Retry save").waitFor();
   assert.equal(await draft.inputValue(), "Sam");
-  await page.getByRole("button", { name: "Retry save" }).click();
+  await button(page, "Retry save").click();
   await page.getByRole("cell", { name: "Sam" }).waitFor();
 
-  await page.getByRole("button", { name: "Add record", exact: true }).click();
-  await draft.fill("Taylor");
+  await beginDraft(page, "Taylor");
   await seasons.click();
   await page.waitForURL("**" + tablePath({ ...kids, tableId }));
   await page.getByRole("link", { name: "Kids", exact: true }).click();
@@ -480,7 +461,7 @@ test("composition Enter keeps the draft and blur keeps the chosen cell focused",
   const path = await createRoster(app);
   await app.driver.addRecord(path, "Sam");
   const { page } = app;
-  await page.getByRole("button", { name: "Add record", exact: true }).click();
+  await button(page, "Add record").click();
   const draft = editorFor(page);
   await page.locator('input[aria-label="Record name"]:focus').waitFor();
   await draft.fill("Taylor");
@@ -506,16 +487,11 @@ test("denied Table creation clears the open private grid", async (t) => {
   assert.ok(await page.getByRole("cell", { name: "Sam" }).isVisible());
   await app.changeHostAccount("matt");
 
-  await page.getByRole("button", { name: "Create Table", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Create Table", exact: true });
-  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Seasons");
-  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  const dialog = await createNamed(page, "Table", "Seasons");
   await page.getByRole("heading", { name: "Table unavailable", exact: true }).waitFor();
   assert.equal(await dialog.count(), 0);
   assert.equal(await page.getByRole("table").count(), 0);
-  for (const label of ["Wildflower Ski Days", "Kids", "Sam"]) {
-    assert.equal(await page.getByText(label, { exact: true }).count(), 0);
-  }
+  await assertAbsent(page, "Wildflower Ski Days", "Kids", "Sam");
 });
 
 test("denied Database creation clears the open private Organization", async (t) => {
@@ -526,15 +502,10 @@ test("denied Database creation clears the open private Organization", async (t) 
   assert.ok(await page.getByRole("link", { name: "Wildflower Ski Days" }).isVisible());
   await app.changeHostAccount("matt");
 
-  await page.getByRole("button", { name: "Create Database", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Create Database", exact: true });
-  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Summer");
-  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  const dialog = await createNamed(page, "Database", "Summer");
   await page.getByRole("heading", { name: "Organization unavailable", exact: true }).waitFor();
   assert.equal(await dialog.count(), 0);
-  for (const label of ["Wildflower", "Wildflower Ski Days"]) {
-    assert.equal(await page.getByText(label, { exact: true }).count(), 0);
-  }
+  await assertAbsent(page, "Wildflower", "Wildflower Ski Days");
 });
 
 test("the HTTP host shuts down with an unused socket", async (t) => {
@@ -593,18 +564,45 @@ test("HTTP logs unexpected errors without disclosing private values", async (t) 
   }
 });
 
+async function roomsSession(t: TestContext, names = ["Gallery"], viewport?: ViewportSize) {
+  const repo = await publicRepoFixture();
+  // Close the host before its repository, even if setup fails.
+  const app = await session(t, viewport, repo).finally(() => t.after(repo.close));
+  const { driver } = app;
+  await driver.useAccount("matt");
+  assert.ok(app.origin);
+  const { organizationId, databaseId } = roomsPath;
+  assert.equal(await driver.createDatabase({ organizationId }, "606 Arts Space"), databaseId);
+  assert.equal(await driver.createTable({ organizationId, databaseId }, "Rooms"), roomsPath.tableId);
+  for (const name of names) await driver.addRecord(roomsPath, name);
+  return { app, repo };
+}
+
+const roomReview = (page: Page) => page.getByRole("dialog", { name: "Publish the Rooms Default View?" });
+const publicationStatus = (page: Page) => page.getByRole("status", { name: "Publication status" });
+
+async function otherRoomsTab(page: Page) {
+  const tab = await page.context().newPage();
+  await tab.goto(new URL(tablePath(roomsPath), page.url()).href);
+  return tab;
+}
+
+async function publishRooms(tab: Page) {
+  await button(tab, "Publish").click();
+  await button(roomReview(tab), "Publish").click();
+}
+
+function onStatus(handle: (route: Route) => Promise<void>) {
+  return (route: Route) => route.request().postDataJSON().type === "GetPublicationStatus"
+    ? handle(route) : route.continue();
+}
+
+const refusePublicationStatus = onStatus((route) => route.fulfill({ status: 503, json: { error: "Unavailable" } }));
+
 for (const [size, width, height] of [["desktop", 1440, 900], ["narrow", 390, 844]] as const) {
   test(`${size} Rooms review, publication and automatic update`, async (t) => {
-    const repo = await publicRepoFixture();
-    const app = await session(t, { width, height }, repo);
-    t.after(() => repo.close());
+    const { app, repo } = await roomsSession(t, ["Metal studio", "Wood studio", "Gallery"], { width, height });
     const { driver } = app;
-    await driver.useAccount("matt");
-    const { organizationId, databaseId } = roomsPath;
-    assert.equal(await driver.createDatabase({ organizationId }, "606 Arts Space"), databaseId);
-    assert.equal(await driver.createTable({ organizationId, databaseId }, "Rooms"), roomsPath.tableId);
-    for (const name of ["Metal studio", "Wood studio", "Gallery"]) await driver.addRecord(roomsPath, name);
-    const { page } = app;
 
     if (size === "desktop") {
       await app.stopHost();
@@ -621,16 +619,16 @@ for (const [size, width, height] of [["desktop", 1440, 900], ["narrow", 390, 844
       await driver.restart();
     }
 
+    const { page } = app;
     await driver.openTable(roomsPath);
-    await app.page.getByText("Private", { exact: true }).waitFor();
+    await page.getByText("Private", { exact: true }).waitFor();
     const preview = await driver.previewPublication(roomsPath);
     assert.equal(preview.type, "PreviewPublication");
     assert.equal(preview.recordCount, 3);
-    const active = app.page;
-    const review = active.getByRole("dialog", { name: "Publish the Rooms Default View?" });
-    await screenshot(active, `${size}-publication-summary`);
+    const review = roomReview(page);
+    await screenshot(page, `${size}-publication-summary`);
     const attempts: unknown[] = [];
-    await active.route("**/api/execute", async (route) => {
+    await page.route("**/api/execute", async (route) => {
       const command = route.request().postDataJSON();
       if (command.type !== "PublishView") return route.continue();
       attempts.push(command);
@@ -639,124 +637,100 @@ for (const [size, width, height] of [["desktop", 1440, 900], ["narrow", 390, 844
     });
     // Keep the last private status until Matt explicitly retries the lost reply.
     const privateStatus = await driver.publicationStatus(roomsPath);
-    const holdStatus = (route: Route) => route.request().postDataJSON().type === "GetPublicationStatus"
-      ? route.fulfill({ json: privateStatus }) : route.continue();
-    await active.route("**/api/query", holdStatus);
+    const holdStatus = onStatus((route) => route.fulfill({ json: privateStatus }));
+    await page.route("**/api/query", holdStatus);
     try {
       await driver.publicationStatus(roomsPath);
-      await review.getByRole("button", { name: "Publish", exact: true }).click();
-      await review.getByRole("button", { name: "Retry", exact: true }).click();
+      await button(review, "Publish").click();
+      await button(review, "Retry").click();
       await review.waitFor({ state: "hidden" });
     } finally {
-      await active.unroute("**/api/query", holdStatus);
+      await page.unroute("**/api/query", holdStatus);
     }
     assert.equal(attempts.length, 2);
     assert.deepEqual(attempts[0], attempts[1]);
-    const status = active.getByRole("status", { name: "Publication status" });
+    const status = publicationStatus(page);
     await status.getByText("Public", { exact: true }).waitFor();
     await status.getByText("Published", { exact: true }).waitFor();
-    const gridLabel = active.getByText("Grid view", { exact: true });
+    const gridLabel = page.getByText("Grid view", { exact: true });
     assert.equal(await gridLabel.evaluate((label) => {
       const text = document.createRange();
       text.selectNodeContents(label);
       return text.getClientRects().length;
     }), 1);
-    await screenshot(active, `${size}-publication-published`);
+    await screenshot(page, `${size}-publication-published`);
 
     repo.controls.blocked = true;
     await driver.addRecord(roomsPath, "Pottery studio");
     await status.getByText("Update pending", { exact: true }).waitFor();
     await status.getByText("Cells will retry automatically.", { exact: true }).waitFor();
-    await active.getByRole("cell", { name: "Pottery studio" }).waitFor();
-    await screenshot(active, `${size}-publication-update-pending`);
+    await page.getByRole("cell", { name: "Pottery studio" }).waitFor();
+    await screenshot(page, `${size}-publication-update-pending`);
     repo.controls.blocked = false;
     await status.getByText("Published", { exact: true }).waitFor();
 
     if (size === "desktop") {
-      const refuseStatus = async (route: Route) => {
-        if (route.request().postDataJSON().type !== "GetPublicationStatus") return route.continue();
-        await route.fulfill({ status: 503, json: { error: "Request failed" } });
-      };
-      await active.route("**/api/query", refuseStatus);
-      await active.reload();
-      await active.getByRole("heading", { name: "Couldn’t open Table" }).waitFor();
-      assert.equal(await active.getByRole("button", { name: "Add record" }).count(), 0);
-      await active.unroute("**/api/query", refuseStatus);
+      const add = page.getByRole("button", { name: "Add record" });
+      const refuseStatus = onStatus(failRequest);
+      await page.route("**/api/query", refuseStatus);
+      await page.reload();
+      await page.getByRole("heading", { name: "Couldn’t open Table" }).waitFor();
+      assert.equal(await add.count(), 0);
+      await page.unroute("**/api/query", refuseStatus);
 
       const received = Promise.withResolvers<void>();
       const release = Promise.withResolvers<void>();
-      await active.route("**/api/query", async (route) => {
-        if (route.request().postDataJSON().type === "GetPublicationStatus") {
-          received.resolve();
-          await release.promise;
-        }
+      await page.route("**/api/query", onStatus(async (route) => {
+        received.resolve();
+        await release.promise;
         await route.continue();
-      });
-      await active.reload();
+      }));
+      await page.reload();
       try {
         await received.promise;
-        assert.equal(await active.getByRole("button", { name: "Add record" }).count(), 0);
+        assert.equal(await add.count(), 0);
       } finally {
         release.resolve();
       }
       await status.getByText("Public", { exact: true }).waitFor();
-      await active.getByRole("button", { name: "Add record" }).waitFor();
+      await add.waitFor();
 
       await app.changeHostAccount("colleen");
-      await active.getByRole("heading", { name: "Table unavailable" }).waitFor();
-      for (const label of ["606 Arts Space", "Rooms", "Gallery", "Pottery studio", "Public"]) {
-        assert.equal(await active.getByText(label, { exact: true }).count(), 0);
-      }
+      await page.getByRole("heading", { name: "Table unavailable" }).waitFor();
+      await assertAbsent(page, "606 Arts Space", "Rooms", "Gallery", "Pottery studio", "Public");
     } else {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
     }
   });
 }
 
-async function roomsSession(t: TestContext) {
-  const repo = await publicRepoFixture();
-  t.after(() => repo.close());
-  const app = await session(t, undefined, repo);
-  await app.driver.useAccount("matt");
-  const { organizationId, databaseId } = roomsPath;
-  await app.driver.createDatabase({ organizationId }, "606 Arts Space");
-  await app.driver.createTable({ organizationId, databaseId }, "Rooms");
-  await app.driver.addRecord(roomsPath, "Gallery");
-  return app;
-}
-
 test("Rooms review closes when another tab makes the View public", async (t) => {
-  const { page, origin } = await roomsSession(t);
-  assert.ok(origin);
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
-  const review = page.getByRole("dialog", { name: "Publish the Rooms Default View?" });
+  const { app } = await roomsSession(t);
+  const { page } = app;
+  await button(page, "Publish").click();
+  const review = roomReview(page);
   await review.getByText(/Name of the one Room/).waitFor();
 
-  const tab = await page.context().newPage();
-  await tab.goto(origin + tablePath(roomsPath));
-  await tab.getByRole("button", { name: "Publish", exact: true }).click();
-  await tab.getByRole("dialog").getByRole("button", { name: "Publish", exact: true }).click();
+  const tab = await otherRoomsTab(page);
+  await publishRooms(tab);
 
-  const status = page.getByRole("status", { name: "Publication status" });
+  const status = publicationStatus(page);
   await status.getByText("Public", { exact: true }).waitFor();
   await review.waitFor({ state: "hidden", timeout: 3_000 });
 });
 
 for (const outcome of ["failed write", "changed preview"] as const) {
   test(`Rooms review recovers from two Escapes during a delayed ${outcome}`, async (t) => {
-    const app = await roomsSession(t);
-    const { page, origin } = app;
-    assert.ok(origin);
-    await page.getByRole("button", { name: "Publish", exact: true }).click();
-    const review = page.getByRole("dialog", { name: "Publish the Rooms Default View?" });
+    const { app } = await roomsSession(t);
+    const { page } = app;
+    await button(page, "Publish").click();
+    const review = roomReview(page);
     await review.getByText(/Name of the one Room/).waitFor();
 
     if (outcome === "changed preview") {
-      const tab = await page.context().newPage();
-      await tab.goto(origin + tablePath(roomsPath));
-      await tab.getByRole("button", { name: "Add record", exact: true }).click();
-      await editorFor(tab).fill("Pottery studio");
-      await editorFor(tab).press("Enter");
+      const tab = await otherRoomsTab(page);
+      const draft = await beginDraft(tab, "Pottery studio");
+      await draft.press("Enter");
       await tab.getByRole("cell", { name: "Pottery studio", exact: true }).waitFor();
       await tab.close();
       await page.bringToFront();
@@ -772,7 +746,7 @@ for (const outcome of ["failed write", "changed preview"] as const) {
     }, { times: 1 });
 
     try {
-      await review.getByRole("button", { name: "Publish", exact: true }).click();
+      await button(review, "Publish").click();
       await request;
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
@@ -780,39 +754,32 @@ for (const outcome of ["failed write", "changed preview"] as const) {
       release.resolve();
     }
 
-    const status = page.getByRole("status", { name: "Publication status" });
+    const status = publicationStatus(page);
     if (outcome === "failed write") {
       await page.route("**/api/query", refusePublicationStatus);
-      await review.getByRole("button", { name: "Retry", exact: true }).click({ timeout: 3_000 });
+      await button(review, "Retry").click({ timeout: 3_000 });
       await review.waitFor({ state: "hidden" });
       await status.getByText("Public", { exact: true }).waitFor({ timeout: 3_000 });
       await status.getByText("Couldn’t check publication status.", { exact: true }).waitFor({ timeout: 3_000 });
-      assert.ok(await page.getByRole("button", { name: "Add record", exact: true }).isDisabled());
+      assert.ok(await button(page, "Add record").isDisabled());
       await page.unroute("**/api/query", refusePublicationStatus);
     } else {
       await review.getByText(/Name of all 2 Rooms/).waitFor({ timeout: 3_000 });
-      await review.getByRole("button", { name: "Publish", exact: true }).click();
+      await button(review, "Publish").click();
     }
     await status.getByText("Published", { exact: true }).waitFor();
   });
 }
 
-async function refusePublicationStatus(route: Route) {
-  if (route.request().postDataJSON().type !== "GetPublicationStatus") return route.continue();
-  await route.fulfill({ status: 503, json: { error: "Unavailable" } });
-}
-
 for (const outage of [true, false]) {
   test(`Rooms draft needs an explicit save after ${outage ? "publication status fails" : "another tab publishes"}`, async (t) => {
-    const app = await roomsSession(t);
-    const { page, origin } = app;
-    assert.ok(origin);
-    const tab = await page.context().newPage();
-    await tab.goto(origin + tablePath(roomsPath));
+    const { app } = await roomsSession(t);
+    const { page } = app;
+    const tab = await otherRoomsTab(page);
     await tab.getByText("Private", { exact: true }).waitFor();
 
     await page.bringToFront();
-    const add = page.getByRole("button", { name: "Add record", exact: true });
+    const add = button(page, "Add record");
     const unknown = page.getByText("Couldn’t check publication status.", { exact: true });
     if (outage) {
       await page.route("**/api/query", refusePublicationStatus);
@@ -821,9 +788,7 @@ for (const outage of [true, false]) {
       await page.unroute("**/api/query", refusePublicationStatus);
       await page.getByText("Private", { exact: true }).waitFor();
     }
-    await add.click();
-    const draft = editorFor(page);
-    await draft.fill("Studio: North");
+    const draft = await beginDraft(page, "Studio: North");
     let writes = 0;
     await page.route("**/api/execute", (route) => {
       if (route.request().postDataJSON().type === "AddRecord") writes++;
@@ -841,23 +806,21 @@ for (const outage of [true, false]) {
       assert.equal(await draft.inputValue(), "Studio: North");
     }
 
-    await tab.getByRole("button", { name: "Publish", exact: true }).click();
-    const review = tab.getByRole("dialog", { name: "Publish the Rooms Default View?" });
-    await review.getByRole("button", { name: "Publish", exact: true }).click();
-    await tab.getByRole("status", { name: "Publication status" }).getByText("Published", { exact: true }).waitFor();
+    await publishRooms(tab);
+    await publicationStatus(tab).getByText("Published", { exact: true }).waitFor();
     if (outage) {
       assert.ok(await unknown.isVisible());
       await page.unroute("**/api/query", refusePublicationStatus);
     }
 
-    const status = page.getByRole("status", { name: "Publication status" });
+    const status = publicationStatus(page);
     await status.getByText("Published", { exact: true }).waitFor();
     await page.bringToFront();
     await draft.focus();
     await page.getByRole("columnheader", { name: "Name" }).click();
     assert.equal(await draft.inputValue({ timeout: 3_000 }), "Studio: North");
     assert.equal(writes, 0);
-    await page.getByRole("button", { name: "Save record", exact: true }).click();
+    await button(page, "Save record").click();
     await page.getByRole("cell", { name: "Studio: North", exact: true }).waitFor();
     assert.equal(writes, 1);
 

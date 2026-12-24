@@ -9,10 +9,8 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import type { DatabasePath, NamedEntity, PublicationPreview, PublicationStatus, PublishView, PublishViewResult, TablePath } from "@cells/application";
 import { chromium, type Browser, type BrowserContext, type BrowserServer, type Locator, type Page, type ViewportSize } from "playwright";
-import type { PrivateTableDriver, TableResult, TestAccount } from "./world.js";
-
+import type { Driver, TableResult, TestAccount } from "./world.js";
 import { roomsPath, type PublicRepoFixture } from "./public-repo.js";
-import type { PublishingDriver } from "./publishing.js";
 
 async function within<T>(work: Promise<T>, milliseconds: number, action: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -29,9 +27,7 @@ async function startHost(file: string, account: TestAccount, port = "0", repo?: 
   const entry = repo ? "./publishing-host.ts" : "../../packages/local/src/http.ts";
   const launcher = fileURLToPath(new URL(entry, import.meta.url));
   const child = spawn(process.execPath, ["--import", "tsx", launcher, file, account, port], {
-    env: { ...process.env, CELLS_STORAGE: "sqlite", ...(repo && {
-      CELLS_TEST_DESTINATION: JSON.stringify(repo.destination), CELLS_TEST_WRITE_TOKEN: repo.writeToken,
-    }) },
+    env: { ...process.env, CELLS_STORAGE: "sqlite", ...repo?.env },
     stdio: ["ignore", "pipe", "inherit"],
   });
   const exited = once(child, "exit");
@@ -73,14 +69,82 @@ export const tablePath = (path: TablePath) => `${databasePath(path)}/tables/${pa
 export const nameCellsFor = (page: Page) => page.getByRole("cell").and(page.locator("[data-field-id]"));
 export const editorFor = (page: Page) => page.getByRole("textbox", { name: "Record name" });
 
-async function visibleEntities(links: Locator): Promise<NamedEntity[]> {
-  return Promise.all((await links.all()).map(async (link) => {
-    assert.ok(await link.isVisible());
-    const href = await link.getAttribute("href");
-    const id = href?.split("/").at(-1);
+export function button(scope: Page | Locator, name: string) {
+  return scope.getByRole("button", { name, exact: true });
+}
+
+export async function beginDraft(page: Page, name: string) {
+  await button(page, "Add record").click();
+  const draft = editorFor(page);
+  await draft.fill(name);
+  return draft;
+}
+
+export async function createNamed(page: Page, entity: string, name: string) {
+  await button(page, `Create ${entity}`).click();
+  const dialog = page.getByRole("dialog", { name: `Create ${entity}`, exact: true });
+  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+  await button(dialog, "Create").click();
+  return dialog;
+}
+
+export async function assertAbsent(page: Page, ...labels: string[]) {
+  for (const label of labels) assert.equal(await page.getByText(label, { exact: true }).count(), 0);
+}
+
+async function visibleEntity(link: Locator): Promise<NamedEntity> {
+  await link.waitFor();
+  const href = await link.getAttribute("href");
+  const id = href?.split("/").at(-1);
+  assert.ok(id);
+  return { id, name: await link.innerText() };
+}
+
+async function visibleEntities(links: Locator) {
+  return Promise.all((await links.all()).map(visibleEntity));
+}
+
+const tables = (page: Page) => page.getByRole("navigation", { name: "Tables", exact: true });
+const grid = (page: Page) => page.getByRole("table", { name: "Grid view", exact: true });
+const unavailable = (page: Page) => page.getByText("Table unavailable", { exact: true });
+
+async function observeTable(page: Page, path: TablePath): Promise<TableResult> {
+  const view = grid(page);
+  await view.or(unavailable(page)).waitFor();
+  if (await unavailable(page).isVisible()) {
+    assert.equal(await unavailable(page).count(), 1);
+    await assertAbsent(page, "Wildflower", "Wildflower Ski Days", "Kids", "Sam");
+    return { type: "Unavailable" };
+  }
+
+  const table = await visibleEntity(tables(page).locator('a[aria-current="page"]'));
+  assert.equal(table.id, path.tableId);
+  const header = view.locator("th[data-field-id]");
+  assert.equal(await header.count(), 1);
+  const fieldId = await header.getAttribute("data-field-id");
+  assert.ok(fieldId);
+  assert.ok(await header.getByTitle("Text").isVisible());
+  assert.equal(await header.getByText("Name", { exact: true }).innerText(), "Name");
+
+  const rows = await view.locator("tr[data-record-id]").all();
+  const records = await Promise.all(rows.map(async (row) => {
+    assert.ok(await row.isVisible());
+    const id = await row.getAttribute("data-record-id");
     assert.ok(id);
-    return { id, name: await link.innerText() };
+    const name = await row.locator(`td[data-field-id="${fieldId}"]`).innerText();
+    return { id, values: { [fieldId]: name } };
   }));
+  return { type: "OpenTable", table, fields: [{ id: fieldId, name: "Name", type: "Text" }], records };
+}
+
+async function stopBrowser(server?: BrowserServer) {
+  if (!server) return;
+  try {
+    await within(server.close(), 4_000, "closing Chromium");
+  } catch (error) {
+    await within(server.kill(), 2_000, "reaping Chromium");
+    throw error;
+  }
 }
 
 export async function openBrowser(viewport: ViewportSize = { width: 1440, height: 900 }, repo?: PublicRepoFixture) {
@@ -124,14 +188,12 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
     account = as;
   }
 
-  async function go(path: string) {
+  async function go(path: string, target = page) {
     assert.ok(host);
-    await page.goto(host.origin + path);
+    await target.goto(host.origin + path);
   }
   const organizations = () => page.getByRole("navigation", { name: "Organizations", exact: true });
   const databases = () => page.getByRole("region", { name: "Databases", exact: true });
-  const tables = () => page.getByRole("navigation", { name: "Tables", exact: true });
-  const grid = () => page.getByRole("table", { name: "Grid view", exact: true });
 
   async function visibleHome() {
     await go("/");
@@ -147,7 +209,7 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
   async function findDatabase(path: DatabasePath) {
     await findOrganization(path.organizationId);
     await databases().locator(`a[href="${databasePath(path)}"]`).click();
-    await tables().waitFor();
+    await tables(page).waitFor();
   }
 
   async function create(entity: string, name: string, id?: string) {
@@ -156,55 +218,29 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
       assert.equal(command.type, `Create${entity}`);
       await route.continue({ postData: JSON.stringify({ ...command, id }) });
     }, { times: 1 });
-    await page.getByRole("button", { name: `Create ${entity}`, exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: `Create ${entity}`, exact: true });
-    await dialog.getByRole("textbox", { name: "Name", exact: true }).fill(name);
-    await dialog.getByRole("button", { name: "Create", exact: true }).click();
+    const dialog = await createNamed(page, entity, name);
     await dialog.waitFor({ state: "hidden" });
   }
 
-  async function observeTable(path: TablePath): Promise<TableResult> {
-    const unavailable = page.getByText("Table unavailable", { exact: true });
-    await grid().or(unavailable).waitFor();
-    if (await unavailable.isVisible()) {
-      assert.equal(await unavailable.count(), 1);
-      for (const privateName of ["Wildflower", "Wildflower Ski Days", "Kids", "Sam"]) {
-        assert.equal(await page.getByText(privateName, { exact: true }).count(), 0);
-      }
-      return { type: "Unavailable" };
+  async function openTable(target: Page, path: TablePath) {
+    const url = target.url();
+    const table = tablePath(path);
+    if (!url.endsWith(table)) {
+      const database = databasePath(path);
+      const inDatabase = url.endsWith(database) || url.includes(database + "/tables/");
+      const link = tables(target).locator(`a[href="${table}"]`);
+      if (inDatabase && await link.count() === 1) await link.click();
+      else await go(table, target);
     }
-
-    const [table] = await visibleEntities(tables().locator('a[aria-current="page"]'));
-    assert.ok(table);
-    assert.equal(table.id, path.tableId);
-    const fields = await Promise.all((await grid().locator("th[data-field-id]").all()).map(async (header) => {
-      const id = await header.getAttribute("data-field-id");
-      assert.ok(id);
-      assert.ok(await header.getByTitle("Text").isVisible());
-      assert.equal(await header.getByText("Name", { exact: true }).innerText(), "Name");
-      return { id, name: "Name", type: "Text" } as const;
-    }));
-    assert.equal(fields.length, 1);
-    const records = await Promise.all((await grid().locator("tr[data-record-id]").all()).map(async (row) => {
-      assert.ok(await row.isVisible());
-      const id = await row.getAttribute("data-record-id");
-      assert.ok(id);
-      const values = Object.fromEntries(await Promise.all(fields.map(async (field) =>
-        [field.id, await row.locator(`td[data-field-id="${field.id}"]`).innerText()],
-      )));
-      return { id, values };
-    }));
-    return { type: "OpenTable", table, fields, records };
+    return observeTable(target, path);
   }
 
-  async function addRecord(path: TablePath, name: string) {
-    await driver.openTable(path);
-    await page.getByRole("button", { name: "Add record", exact: true }).click();
-    const draft = editorFor(page);
-    await draft.fill(name);
+  async function addRecord(target: Page, path: TablePath, name: string) {
+    await openTable(target, path);
+    const draft = await beginDraft(target, name);
     await draft.press("Enter");
     await draft.waitFor({ state: "hidden" });
-    const saved = await observeTable(path);
+    const saved = await observeTable(target, path);
     assert.equal(saved.type, "OpenTable");
     const last = saved.records.at(-1);
     assert.ok(last);
@@ -212,8 +248,6 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
   }
 
   const review = () => page.getByRole("dialog", { name: /Publish the .* Default View/ });
-  const progress = () => page.getByRole("status", { name: "Publication status" });
-  const unavailable = () => page.getByText("Table unavailable", { exact: true });
 
   function submitPublication(command: PublishView) {
     return page.evaluate(async (body) => {
@@ -230,32 +264,41 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
     await review().getByText(preview.message, { exact: true }).waitFor();
   }
 
-  const driver: PublishingDriver = {
+  type Responses = {
+    PreviewPublication: PublicationPreview;
+    PublishView: PublishViewResult;
+    GetPublicationStatus: PublicationStatus;
+  };
+  async function responseFor<T extends keyof Responses>(type: T, tableId?: string): Promise<Responses[T]> {
+    const endpoint = type === "PublishView" ? "/api/execute" : "/api/query";
+    const response = await page.waitForResponse((candidate) => {
+      if (!candidate.url().endsWith(endpoint)) return false;
+      const request = candidate.request().postDataJSON();
+      return request.type === type && (tableId === undefined || request.tableId === tableId);
+    });
+    assert.equal(response.status(), 200);
+    return response.json();
+  }
+
+  const driver: Driver = {
     stop: stopHost,
     async previewPublication(path) {
       if ((await driver.openTable(path)).type === "Unavailable") {
-        assert.equal(await page.getByRole("button", { name: "Publish", exact: true }).count(), 0);
+        assert.equal(await button(page, "Publish").count(), 0);
         assert.equal(await review().count(), 0);
-        for (const name of ["606 Arts Space", "Rooms", "Tenants"]) {
-          assert.equal(await page.getByText(name, { exact: true }).count(), 0);
-        }
+        await assertAbsent(page, "606 Arts Space", "Rooms", "Tenants");
         return { type: "Unavailable" };
       }
-      const result = page.waitForResponse((response) => response.url().endsWith("/api/query")
-        && response.request().postDataJSON().type === "PreviewPublication");
-      await page.getByRole("button", { name: "Publish", exact: true }).click();
-      const response = await result;
-      assert.equal(response.status(), 200);
-      const preview: PublicationPreview = await response.json();
+      const [preview] = await Promise.all([responseFor("PreviewPublication"), button(page, "Publish").click()]);
       await assertSummary(preview);
       return preview;
     },
     async cancelPublication() {
-      await review().getByRole("button", { name: "Cancel", exact: true }).click();
+      await button(review(), "Cancel").click();
       await review().waitFor({ state: "hidden" });
     },
     async publishView(command) {
-      if (await unavailable().isVisible()) {
+      if (await unavailable(page).isVisible()) {
         const denied = await submitPublication(command);
         const missing = await submitPublication({ ...command, tableId: randomUUID() });
         assert.deepEqual(denied, missing);
@@ -268,71 +311,58 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
         assert.equal(response.status, 200);
         return response.body as PublishViewResult;
       }
-      const result = page.waitForResponse((response) => response.url().endsWith("/api/execute")
-        && response.request().postDataJSON().type === "PublishView");
-      await review().getByRole("button", { name: "Publish", exact: true }).click();
-      const response = await result;
-      assert.equal(response.status(), 200);
-      const outcome: PublishViewResult = await response.json();
+      const [outcome] = await Promise.all([responseFor("PublishView"), button(review(), "Publish").click()]);
       if (outcome.type === "ReviewRequired") await assertSummary(outcome.preview);
       else await review().waitFor({ state: "hidden" });
       return outcome;
     },
     async publicationStatus(path) {
-      const received = page.waitForResponse((candidate) => candidate.url().endsWith("/api/query")
-        && candidate.request().postDataJSON().type === "GetPublicationStatus"
-        && candidate.request().postDataJSON().tableId === path.tableId);
-      if (!page.url().endsWith(tablePath(path))) await driver.openTable(path);
-      const response = await received;
-      assert.equal(response.status(), 200);
-      return response.json() as Promise<PublicationStatus>;
+      const [status] = await Promise.all([
+        responseFor("GetPublicationStatus", path.tableId),
+        page.url().endsWith(tablePath(path)) ? undefined : driver.openTable(path),
+      ]);
+      return status;
     },
     async observePublicationStatus(status) {
-      if (status.phase !== "Private") {
-        await progress().getByText("Public", { exact: true }).waitFor();
-        await progress().getByText(status.phase === "Publishing" ? "Publishing…" : status.phase, { exact: true }).waitFor();
-        if (status.retrying) await progress().getByText("Cells will retry automatically.", { exact: true }).waitFor();
-      } else assert.equal(await progress().count(), 0);
+      const progress = page.getByRole("status", { name: "Publication status" });
+      if (status.phase === "Private") return assert.equal(await progress.count(), 0);
+      const phase = status.phase === "Publishing" ? "Publishing…" : status.phase;
+      await progress.getByText("Public", { exact: true }).waitFor();
+      await progress.getByText(phase, { exact: true }).waitFor();
+      if (status.retrying) await progress.getByText("Cells will retry automatically.", { exact: true }).waitFor();
     },
     useAccount: reopen,
     async createOrganization(name) {
       await visibleHome();
       await create("Organization", name);
-      const link = organizations().locator('a[aria-current="page"]');
-      await link.waitFor();
-      const [organization] = await visibleEntities(link);
-      assert.equal(organization?.name, name);
+      const organization = await visibleEntity(organizations().locator('a[aria-current="page"]'));
+      assert.equal(organization.name, name);
       return organization.id;
     },
     async createDatabase(path, name) {
       await findOrganization(path.organizationId);
       await create("Database", name, repo && roomsPath.databaseId);
       const tile = databases().getByRole("link", { name, exact: true }).last();
-      await tile.waitFor();
-      const [database] = await visibleEntities(tile);
-      assert.ok(database);
-      return database.id;
+      return (await visibleEntity(tile)).id;
     },
     async createTable(path, name) {
       await findDatabase(path);
-      const first = await tables().getByRole("link").count() === 0;
+      const first = await tables(page).getByRole("link").count() === 0;
       await create("Table", name, repo && first ? roomsPath.tableId : undefined);
-      await grid().waitFor();
-      const [table] = await visibleEntities(tables().locator('a[aria-current="page"]'));
-      assert.equal(table?.name, name);
+      await grid(page).waitFor();
+      const table = await visibleEntity(tables(page).locator('a[aria-current="page"]'));
+      assert.equal(table.name, name);
       return table.id;
     },
     async addRecord(path, name) {
-      if (!(await review().isVisible())) return addRecord(path, name);
+      if (!(await review().isVisible())) return addRecord(page, path, name);
       // Add the intervening Room in a second tab while the review stays open.
       assert.ok(context);
-      const reviewPage = page;
-      page = await context.newPage();
+      const tab = await context.newPage();
       try {
-        return await addRecord(path, name);
+        return await addRecord(tab, path, name);
       } finally {
-        await page.close();
-        page = reviewPage;
+        await tab.close();
       }
     },
     async listOrganizations() {
@@ -345,33 +375,16 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
     },
     async listTables(path) {
       await findDatabase(path);
-      return visibleEntities(tables().getByRole("link"));
+      return visibleEntities(tables(page).getByRole("link"));
     },
-    async openTable(path) {
-      if (page.url().endsWith(tablePath(path))) return observeTable(path);
-      if (page.url().endsWith(databasePath(path)) || page.url().includes(databasePath(path) + "/tables/")) {
-        const link = tables().locator(`a[href="${tablePath(path)}"]`);
-        if (await link.count() === 1) await link.click();
-        else await go(tablePath(path));
-      } else {
-        await go(tablePath(path));
-      }
-      return observeTable(path);
-    },
+    openTable: (path) => openTable(page, path),
     restart: () => reopen(),
     async close() {
       try {
         await stopHost();
       } finally {
         try {
-          if (browserServer) {
-            try {
-              await within(browserServer.close(), 4_000, "closing Chromium");
-            } catch (error) {
-              await within(browserServer.kill(), 2_000, "reaping Chromium");
-              throw error;
-            }
-          }
+          await stopBrowser(browserServer);
         } finally {
           await rm(directory, { recursive: true, force: true });
         }

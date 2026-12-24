@@ -4,27 +4,26 @@ import {
   openSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync,
 } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-const root = realpathSync(fileURLToPath(new URL("..", import.meta.url)));
+const root = realpathSync(resolve(import.meta.dirname, ".."));
 const npmPath = process.env.npm_execpath;
 
-function npm(id, args, needs = []) {
+function npm(id, args = ["run", id], needs = []) {
   return { id, command: "npm", args, needs };
 }
 
-const install = npm("install", ["ci"]);
+const browserNeeds = ["build", "browser-version"];
 const groups = {
   runner: [{ id: "runner", command: "node", args: ["--test", "scripts/verify.test.mjs"] }],
-  typecheck: [npm("typecheck", ["run", "typecheck"])],
-  unit: [npm("unit", ["run", "unit"])],
+  typecheck: [npm("typecheck")],
+  unit: [npm("unit")],
   scenarios: [
     npm("direct-memory", ["test"]),
     npm("direct-file", ["run", "test:direct:file"]),
     npm("mcp", ["run", "test:mcp"]),
   ],
-  build: [npm("build", ["run", "build"])],
+  build: [npm("build")],
   browser: [
     {
       id: "browser-version",
@@ -35,8 +34,8 @@ const groups = {
         "try { console.log('Chromium ' + browser.version()); } finally { await browser.close(); }",
       ].join("\n")],
     },
-    npm("browser-scenarios", ["run", "test:browser:scenarios"], ["build", "browser-version"]),
-    npm("browser-unit", ["run", "test:browser:unit"], ["build", "browser-version"]),
+    npm("browser-scenarios", ["run", "test:browser:scenarios"], browserNeeds),
+    npm("browser-unit", ["run", "test:browser:unit"], browserNeeds),
   ],
   landing: [npm("landing", ["--prefix", "landing-page", "test"])],
   audit: [npm("audit", ["audit", "--json"])],
@@ -46,7 +45,7 @@ function selectSteps(focus) {
   if (focus === "browser") return [...groups.build, ...groups.browser];
   if (focus !== "full") return groups[focus];
 
-  return [install, ...Object.entries(groups).flatMap(([name, steps]) => {
+  return [npm("install", ["ci"]), ...Object.entries(groups).flatMap(([name, steps]) => {
     if (["runner", "landing", "audit"].includes(name)) return steps;
     return steps.map((step) => ({ ...step, needs: ["install", ...(step.needs ?? [])] }));
   })];
@@ -77,12 +76,9 @@ function markdownText(value) {
 }
 
 function screenshots(directory) {
-  return readdirSync(directory, { withFileTypes: true })
-    .flatMap((entry) => {
-      const path = join(directory, entry.name);
-      if (entry.isDirectory()) return screenshots(path);
-      return entry.isFile() ? [path] : [];
-    })
+  return readdirSync(directory, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
     .sort();
 }
 
@@ -90,10 +86,10 @@ function markdownPath(path) {
   return path.split(sep).map((part) => encodeURIComponent(part).replace(/[()]/g, (c) => c === "(" ? "%28" : "%29")).join("/");
 }
 
-function runStep(step, env, logFile, onChild) {
+function runStep({ command, args, log: logFile }, env, onChild) {
   const log = openSync(logFile, "w");
-  const executable = step.command === "npm" && !npmPath ? "npm" : process.execPath;
-  const args = step.command === "npm" && npmPath ? [npmPath, ...step.args] : step.args;
+  const executable = command === "npm" && !npmPath ? "npm" : process.execPath;
+  if (command === "npm" && npmPath) args = [npmPath, ...args];
   return new Promise((done) => {
     try {
       const child = spawn(executable, args, { cwd: root, env, stdio: ["ignore", log, log] });
@@ -112,6 +108,7 @@ function runStep(step, env, logFile, onChild) {
 
 async function verify(focus, archive) {
   const steps = selectSteps(focus).map((step) => ({ ...step, status: "pending" }));
+  const checks = new Map(steps.map((step) => [step.id, step]));
   const provenance = sourceProvenance(archive);
   const evidenceRoot = resolve(root, process.env.CELLS_VERIFY_EVIDENCE || ".verification");
   mkdirSync(evidenceRoot, { recursive: true });
@@ -126,7 +123,7 @@ async function verify(focus, archive) {
   if (hasGuide) copyFileSync(guide, join(evidence, "visual-review.md"));
 
   const report = join(evidence, "report.md");
-  let browserVersion = steps.some((step) => step.id === "browser-version") ? "unavailable" : "outside this focus";
+  let browserVersion = checks.has("browser-version") ? "unavailable" : "outside this focus";
   let result = "in progress";
   let activeChild;
   let interrupted;
@@ -172,17 +169,16 @@ async function verify(focus, archive) {
     interrupted ??= signal;
     activeChild?.kill(signal);
   }
-  const onInterrupt = () => interrupt("SIGINT");
-  const onTerminate = () => interrupt("SIGTERM");
-  process.on("SIGINT", onInterrupt);
-  process.on("SIGTERM", onTerminate);
+  process.on("SIGINT", interrupt);
+  process.on("SIGTERM", interrupt);
 
+  const env = { ...process.env, CELLS_SCREENSHOTS: screens };
   try {
     writeReport();
     console.log(`Evidence: ${report}`);
     let exitCode = provenance.error ? 1 : 0;
     for (const step of steps) {
-      const unmet = (step.needs ?? []).find((id) => steps.find((candidate) => candidate.id === id).status !== "passed");
+      const unmet = (step.needs ?? []).find((id) => checks.get(id).status !== "passed");
       if (interrupted || provenance.error || unmet) {
         step.status = "blocked";
         step.reason = interrupted ?? (provenance.error ? "source provenance unavailable" : `requires ${unmet}`);
@@ -194,9 +190,7 @@ async function verify(focus, archive) {
       writeFileSync(step.log, "");
       writeReport();
       console.log(`Running ${step.id}`);
-      Object.assign(step, await runStep(step, { ...process.env, CELLS_SCREENSHOTS: screens }, step.log, (child) => {
-        activeChild = child;
-      }));
+      Object.assign(step, await runStep(step, env, (child) => { activeChild = child; }));
       activeChild = undefined;
       step.status = step.code === 0 ? "passed" : "failed";
       if (step.status === "failed" && exitCode === 0) exitCode = step.code ?? 1;
@@ -214,8 +208,8 @@ async function verify(focus, archive) {
     console.log(`Verification ${result}. See ${report}`);
     return exitCode;
   } finally {
-    process.off("SIGINT", onInterrupt);
-    process.off("SIGTERM", onTerminate);
+    process.off("SIGINT", interrupt);
+    process.off("SIGTERM", interrupt);
   }
 }
 

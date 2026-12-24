@@ -1,11 +1,13 @@
+import { approval } from "@cells/application/review";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { openCells } from "@cells/local";
 import { setTimeout } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
-import { createCells, createPublicationDelivery, publishingStream, Unavailable } from "@cells/application";
+import { createCells, createPublicationDelivery, publishingStream, Unavailable, type Cells } from "@cells/application";
 import { openPublicationConsumer } from "../packages/local/src/delivery.js";
 import { openMemoryStore } from "../packages/local/src/memory.js";
+import { session } from "./support/resources.js";
 import { organization, publicRepoFixture, roomsPath, roomCollection, roomSchema, schemaCollection, type PublicRepoFixture } from "./support/public-repo.js";
 
 const { organizationId, databaseId, tableId } = roomsPath;
@@ -14,11 +16,14 @@ const bindings = (destination = { origin: "http://127.0.0.1:7890", repo: "did:pl
 
 async function setup(store = openMemoryStore(), publishing = bindings()) {
   const options = { accountId: "matt", store, newId: randomUUID, preconfiguredOrganization: organization, publishing };
-  const cells = createCells(options);
+  return { options, store, ...await rooms(createCells(options)) };
+}
+
+async function rooms(cells: Cells) {
   await cells.execute({ type: "CreateDatabase", organizationId, id: databaseId, name: "606 Arts Space" });
   await cells.execute({ type: "CreateTable", organizationId, databaseId, id: tableId, name: "Rooms" });
   return {
-    options, cells, store,
+    cells,
     add: (name: string) => cells.execute({ type: "AddRecord", ...roomsPath, id: randomUUID(), name }),
     async preview() {
       const preview = await cells.query({ type: "PreviewPublication", ...roomsPath });
@@ -33,11 +38,17 @@ async function setup(store = openMemoryStore(), publishing = bindings()) {
   };
 }
 
+async function approve(f: Awaited<ReturnType<typeof rooms>>) {
+  const command = approval(await f.preview());
+  assert.equal((await f.cells.publishView(command)).type, "ViewMadePublic");
+  return command;
+}
+
 test("a changed View requires a fresh approval before committing", async () => {
   const f = await setup();
   const original = await f.preview();
   await f.add("Gallery");
-  const stale = await f.cells.publishView({ type: "PublishView", ...roomsPath, fieldId: original.field.id, revision: original.revision, destination: original.destination });
+  const stale = await f.cells.publishView(approval(original));
   assert.equal(stale.type, "ReviewRequired");
   assert.equal(stale.preview.recordCount, 1);
   assert.equal((await f.status()).phase, "Private");
@@ -47,18 +58,18 @@ test("a matching lost-reply retry survives later Rooms; wrong Field, path or Acc
   const f = await setup();
   const current = await f.preview();
   assert.equal(current.recordCount, 0);
-  const approve = { type: "PublishView" as const, ...roomsPath, fieldId: current.field.id, revision: current.revision, destination: current.destination };
-  await assert.rejects(f.cells.publishView({ ...approve, fieldId: randomUUID() }), Unavailable);
-  await assert.rejects(f.cells.publishView({ ...approve, databaseId: randomUUID() }), Unavailable);
-  assert.equal((await f.cells.publishView(approve)).type, "ViewMadePublic");
+  const command = approval(current);
+  await assert.rejects(f.cells.publishView({ ...command, fieldId: randomUUID() }), Unavailable);
+  await assert.rejects(f.cells.publishView({ ...command, databaseId: randomUUID() }), Unavailable);
+  assert.equal((await f.cells.publishView(command)).type, "ViewMadePublic");
   await f.add("Gallery");
-  assert.equal((await f.cells.publishView(approve)).type, "ViewMadePublic");
+  assert.equal((await f.cells.publishView(command)).type, "ViewMadePublic");
   const unrelated = createCells({ ...f.options, accountId: "colleen" });
-  await assert.rejects(unrelated.publishView(approve), Unavailable);
+  await assert.rejects(unrelated.publishView(command), Unavailable);
   await assert.rejects(unrelated.query({ type: "GetPublicationStatus", ...roomsPath }), Unavailable);
   const otherDestination = { ...f.options.publishing.destination, collection: "test.nclt.wrong" };
   const wrongDestination = createCells({ ...f.options, publishing: bindings(otherDestination) });
-  await assert.rejects(wrongDestination.publishView(approve), Unavailable);
+  await assert.rejects(wrongDestination.publishView(command), Unavailable);
   const streams = await f.store.listStreams("Publishing-");
   assert.equal(streams.length, 1);
   assert.deepEqual((await f.store.read(streams[0]!)).events.map(({ type }) => type), ["ViewMadePublic"]);
@@ -77,9 +88,8 @@ test("an older review resolves a publication already approved for the same View"
   assert.deepEqual((await f.store.read(publishingStream(roomsPath))).events.map(({ type }) => type), ["ViewMadePublic"]);
 });
 
-test("the independent reader preserves string Names and sorts by stable keys over public HTTP pages", async (t) => {
-  const repo = await publicRepoFixture();
-  t.after(() => repo.close());
+test("the independent reader preserves string Names and sorts by stable keys over public HTTP pages", async () => {
+  await using repo = await session(publicRepoFixture());
   repo.put(schemaCollection, roomCollection, roomSchema);
   repo.put(roomCollection, "b07", { $type: roomCollection, name: "Studio: North" });
   repo.put(roomCollection, "a77", { $type: roomCollection, name: "007" });
@@ -89,9 +99,8 @@ test("the independent reader preserves string Names and sorts by stable keys ove
   await assert.rejects(repo.yaml(), (error: { stdout?: string }) => error.stdout === "");
 });
 
-test("the independent reader rejects a malformed schema and incompatible records", async (t) => {
-  const repo = await publicRepoFixture();
-  t.after(() => repo.close());
+test("the independent reader rejects a malformed schema and incompatible records", async () => {
+  await using repo = await session(publicRepoFixture());
   await assert.rejects(repo.yaml());
   repo.put(schemaCollection, roomCollection, { ...roomSchema, lexicon: 2 });
   await assert.rejects(repo.yaml());
@@ -108,32 +117,32 @@ async function waitFor(predicate: () => Promise<boolean>) {
   assert.fail("Publication did not reach the expected state");
 }
 
-test("a Room saved during delivery remains pending until a second revision is verified", async (t) => {
-  const repo = await publicRepoFixture();
+async function withDelivery(repo: PublicRepoFixture) {
   const f = await setup(openMemoryStore(), bindings(repo.destination));
+  const start = () => session(openPublicationConsumer({ ...f.options, writeFetch: repo.writeFetch }));
+  return { ...f, start };
+}
+
+test("a Room saved during delivery remains pending until a second revision is verified", async () => {
+  await using repo = await session(publicRepoFixture());
+  const f = await withDelivery(repo);
   await f.add("Gallery");
   const gate = Promise.withResolvers<void>();
-  let delivery: Awaited<ReturnType<typeof openPublicationConsumer>> | undefined;
-  t.after(async () => {
-    gate.resolve();
-    await delivery?.close();
-    await repo.close();
-  });
   const writing = Promise.withResolvers<void>();
   repo.controls.beforeWrite = async () => {
     writing.resolve();
     await gate.promise;
   };
-  delivery = await openPublicationConsumer({
-    ...f.options, writeFetch: repo.writeFetch,
-  });
-  const preview = await f.preview();
-  await f.cells.publishView({ type: "PublishView", ...roomsPath, fieldId: preview.field.id, revision: preview.revision, destination: preview.destination });
-  delivery.notify();
-  await Promise.race([writing.promise, setTimeout(4_000, undefined, { ref: false }).then(() => assert.fail("First delivery did not begin"))]);
-  await f.add("Pottery studio");
-  delivery.notify();
-  gate.resolve();
+  await using delivery = await f.start();
+  try {
+    await approve(f);
+    delivery.notify();
+    await Promise.race([writing.promise, setTimeout(4_000, undefined, { ref: false }).then(() => assert.fail("First delivery did not begin"))]);
+    await f.add("Pottery studio");
+    delivery.notify();
+  } finally {
+    gate.resolve();
+  }
   await waitFor(async () => (await f.status()).phase === "Published");
   const [stream] = await f.store.listStreams("Publishing-");
   const history = (await f.store.read(stream!)).events;
@@ -141,19 +150,12 @@ test("a Room saved during delivery remains pending until a second revision is ve
   assert.match(await repo.yaml(), /Pottery studio/);
 });
 
-async function approve(f: Awaited<ReturnType<typeof setup>>) {
-  const { field, revision, destination } = await f.preview();
-  const command = { type: "PublishView" as const, ...roomsPath, fieldId: field.id, revision, destination };
-  assert.equal((await f.cells.publishView(command)).type, "ViewMadePublic");
-  return command;
-}
-
 test("a binding changed while Matt reviews a private View requires confirmation of the new destination", async () => {
   const f = await setup();
-  const { field, revision, destination } = await f.preview();
-  const replacement = { ...destination, collection: "test.nclt.updated" };
+  const command = approval(await f.preview());
+  const replacement = { ...command.destination, collection: "test.nclt.updated" };
   const host = createCells({ ...f.options, publishing: bindings(replacement) });
-  const result = await host.publishView({ type: "PublishView", ...roomsPath, fieldId: field.id, revision, destination });
+  const result = await host.publishView(command);
   assert.equal(result.type, "ReviewRequired");
   assert.deepEqual(result.preview.destination, replacement);
   assert.deepEqual(await f.store.listStreams("Publishing-"), []);
@@ -183,81 +185,69 @@ test("only advancing, relevant confirmations at the approved destination append 
   assert.equal((await f.status()).completedRevision, "6");
 });
 
-test("a lost public reply is recovered by anonymous reads, and confirmed history replays without writes", async (t) => {
-  const repo = await publicRepoFixture();
-  const f = await setup(openMemoryStore(), bindings(repo.destination));
-  let delivery: Awaited<ReturnType<typeof openPublicationConsumer>> | undefined;
-  t.after(async () => {
-    await delivery?.close();
-    await repo.close();
-  });
+test("a lost public reply is recovered by anonymous reads, and confirmed history replays without writes", async () => {
+  await using repo = await session(publicRepoFixture());
+  const f = await withDelivery(repo);
   await f.add("Gallery");
   await approve(f);
   assert.equal(repo.controls.writeRequests, 0, "Application replay performs no public I/O");
 
   repo.controls.loseReply = true;
-  delivery = await openPublicationConsumer({ ...f.options, writeFetch: repo.writeFetch });
-  await waitFor(async () => (await f.status()).phase === "Published");
-  assert.equal(repo.controls.writeRequests, 2, "One create per schema and Room despite the lost reply");
-  assert.match(await repo.yaml(), /Gallery/);
+  {
+    await using delivery = await f.start();
+    await delivery.whenCaughtUp();
+    assert.equal((await f.status()).phase, "Published");
+    assert.equal(repo.controls.writeRequests, 2, "One create per schema and Room despite the lost reply");
+    assert.match(await repo.yaml(), /Gallery/);
+  }
 
-  await delivery.close();
-  delivery = await openPublicationConsumer({ ...f.options, writeFetch: repo.writeFetch });
-  await delivery.whenCaughtUp();
+  await using reopened = await f.start();
+  await reopened.whenCaughtUp();
   assert.equal(repo.controls.writeRequests, 2);
   assert.equal((await f.store.read(publishingStream(roomsPath))).events.length, 2);
 });
 
-test("restarting after public writes but before verification records one completion without more creates", async (t) => {
-  const repo = await publicRepoFixture();
-  const f = await setup(openMemoryStore(), bindings(repo.destination));
-  let delivery: Awaited<ReturnType<typeof openPublicationConsumer>> | undefined;
-  t.after(async () => {
-    await delivery?.close();
-    await repo.close();
-  });
+test("restarting after public writes but before verification records one completion without more creates", async () => {
+  await using repo = await session(publicRepoFixture());
+  const f = await withDelivery(repo);
   await f.add("Gallery");
   await f.add("Pottery studio");
   const approved = await approve(f);
   repo.controls.incomplete = true;
-  delivery = await openPublicationConsumer({ ...f.options, writeFetch: repo.writeFetch });
-  await waitFor(async () => delivery!.retrying());
-  assert.equal(repo.controls.writeRequests, 3, "The Lexicon and both Rooms were created");
-  const stream = publishingStream(roomsPath);
-  assert.deepEqual((await f.store.read(stream)).events.map(({ type }) => type), ["ViewMadePublic"]);
+  {
+    await using delivery = await f.start();
+    await waitFor(async () => delivery.retrying());
+    assert.equal(repo.controls.writeRequests, 3, "The Lexicon and both Rooms were created");
+    assert.deepEqual((await f.store.read(publishingStream(roomsPath))).events.map(({ type }) => type), ["ViewMadePublic"]);
+  }
 
-  await delivery.close();
   repo.controls.incomplete = false;
-  delivery = await openPublicationConsumer({ ...f.options, writeFetch: repo.writeFetch });
-  await delivery.whenCaughtUp();
-  const history = (await f.store.read(stream)).events;
+  await using reopened = await f.start();
+  await reopened.whenCaughtUp();
+  const history = (await f.store.read(publishingStream(roomsPath))).events;
   assert.deepEqual(history.map(({ type }) => type), ["ViewMadePublic", "PublicationCompleted"]);
   assert.equal((await f.status()).completedRevision, approved.revision);
   assert.equal(repo.controls.writeRequests, 3);
 });
 
-test("unexpected or partially readable public records cannot advance progress", async (t) => {
-  const repo = await publicRepoFixture();
-  const f = await setup(openMemoryStore(), bindings(repo.destination));
-  let delivery: Awaited<ReturnType<typeof openPublicationConsumer>> | undefined;
-  t.after(async () => {
-    await delivery?.close();
-    await repo.close();
-  });
+test("unexpected or partially readable public records cannot advance progress", async () => {
+  await using repo = await session(publicRepoFixture());
+  const f = await withDelivery(repo);
   await f.add("Gallery");
   await f.add("Pottery studio");
   await approve(f);
   repo.controls.incomplete = true;
-  delivery = await openPublicationConsumer({ ...f.options, writeFetch: repo.writeFetch });
-  await waitFor(async () => delivery!.retrying());
-  assert.equal(repo.controls.writeRequests, 3, "The partial read failed after the Lexicon and two Rooms were created");
-  assert.equal((await f.status()).completedRevision, null);
+  {
+    await using delivery = await f.start();
+    await waitFor(async () => delivery.retrying());
+    assert.equal(repo.controls.writeRequests, 3, "The partial read failed after the Lexicon and two Rooms were created");
+    assert.equal((await f.status()).completedRevision, null);
+  }
 
   repo.put(roomCollection, "unexpected", { $type: roomCollection, name: "Unexpected Room" });
   repo.controls.incomplete = false;
-  await delivery.close();
-  delivery = await openPublicationConsumer({ ...f.options, writeFetch: repo.writeFetch });
-  await waitFor(async () => delivery!.retrying());
+  await using reopened = await f.start();
+  await waitFor(async () => reopened.retrying());
   assert.equal(repo.controls.writeRequests, 3, "Unexpected public records are left intact");
   assert.equal((await f.status()).completedRevision, null);
 });
@@ -296,8 +286,8 @@ test("competing confirmations recover a committed approval whose reply was lost"
     },
   };
   const f = await setup(store);
-  const { field, revision, destination } = await f.preview();
-  const confirm = () => f.cells.publishView({ type: "PublishView", ...roomsPath, fieldId: field.id, revision, destination });
+  const command = approval(await f.preview());
+  const confirm = () => f.cells.publishView(command);
   assert.deepEqual(await Promise.all([confirm(), confirm()]), [{ type: "ViewMadePublic" }, { type: "ViewMadePublic" }]);
   assert.deepEqual((await store.read(publishingStream(roomsPath))).events.map(({ type }) => type), ["ViewMadePublic"]);
 });
@@ -305,31 +295,18 @@ test("competing confirmations recover a committed approval whose reply was lost"
 async function approveHostedPublication(t: TestContext, repo: PublicRepoFixture, {
   configured = organization, path = roomsPath, writeFetch = repo.writeFetch,
 } = {}) {
-  let cells: Awaited<ReturnType<typeof openCells>> | undefined;
-  t.after(async () => {
-    await cells?.close();
-    await repo.close();
-  });
-  const host = cells = await openCells({
+  const resources = new AsyncDisposableStack();
+  t.after(() => resources.disposeAsync());
+  resources.defer(() => repo.close());
+  const host = await openCells({
     accountId: "matt", preconfiguredOrganization: configured,
     publishing: { path, destination: repo.destination, writeFetch },
   });
-  await host.execute({ type: "CreateDatabase", organizationId, id: databaseId, name: "606 Arts Space" });
-  await host.execute({ type: "CreateTable", organizationId, databaseId, id: tableId, name: "Rooms" });
-  await host.execute({ type: "AddRecord", ...roomsPath, id: randomUUID(), name: "Gallery" });
-  const preview = await host.query({ type: "PreviewPublication", ...roomsPath });
-  assert.equal(preview.type, "PreviewPublication");
-  assert.equal((await host.publishView({
-    type: "PublishView", ...preview.path, revision: preview.revision, fieldId: preview.field.id, destination: preview.destination,
-  })).type, "ViewMadePublic");
-  return {
-    addRoom: (name: string) => host.execute({ type: "AddRecord", ...roomsPath, id: randomUUID(), name }),
-    async status() {
-      const status = await host.query({ type: "GetPublicationStatus", ...roomsPath });
-      assert.equal(status.type, "GetPublicationStatus");
-      return status;
-    },
-  };
+  resources.defer(() => host.close());
+  const f = await rooms(host);
+  await f.add("Gallery");
+  await approve(f);
+  return f;
 }
 
 test("mixed-case host configuration publishes and verifies the canonical Rooms View", async (t) => {
@@ -347,7 +324,7 @@ test("a denied public grant reports one sanitized diagnostic per failure episode
   const errors = t.mock.method(console, "error", () => {});
   let denials = 0;
   let denialStatus: 401 | 403 | undefined = 403;
-  const { status, addRoom } = await approveHostedPublication(t, repo, {
+  const { status, add } = await approveHostedPublication(t, repo, {
     async writeFetch(input, init) {
       if (denialStatus === undefined) return repo.writeFetch(input, init);
       denials++;
@@ -364,7 +341,7 @@ test("a denied public grant reports one sanitized diagnostic per failure episode
   await waitFor(async () => (await status()).phase === "Published");
   const priorDenials = denials;
   denialStatus = 401;
-  await addRoom("Pottery studio");
+  await add("Pottery studio");
   await waitFor(async () => denials >= priorDenials + 2 && (await status()).retrying);
   assert.equal((await status()).phase, "Update pending");
   assert.deepEqual(reported(), [diagnostic, diagnostic]);

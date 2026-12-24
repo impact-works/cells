@@ -1,12 +1,16 @@
-import { After, Before, World, setDefaultTimeout, setWorldConstructor } from "@cucumber/cucumber";
-import type { PublicationPreview, PublicationStatus, PublishViewResult, DatabasePath, NamedEntity, OrganizationPath, TablePath, TableView } from "@cells/application";
-
+import assert from "node:assert/strict";
+import * as cucumber from "@cucumber/cucumber";
+import type {
+  DatabasePath, NamedEntity, OrganizationPath, PublicationPreview, PublicationStatus,
+  PublishView, PublishViewResult, TablePath, TableView,
+} from "@cells/application";
 import { publicRepoFixture, type PublicRepoFixture } from "./public-repo.js";
 
 export type TestAccount = "colleen" | "matt";
-export type TableResult = TableView | { type: "Unavailable" };
+type Denied = { type: "Unavailable" };
+export type TableResult = TableView | Denied;
 
-export interface PrivateTableDriver {
+export interface Driver {
   useAccount(accountId: TestAccount): Promise<void>;
   createOrganization(name: string): Promise<string>;
   createDatabase(path: OrganizationPath, name: string): Promise<string>;
@@ -16,19 +20,25 @@ export interface PrivateTableDriver {
   listDatabases(path: OrganizationPath): Promise<NamedEntity[]>;
   listTables(path: DatabasePath): Promise<NamedEntity[]>;
   openTable(path: TablePath): Promise<TableResult>;
+  previewPublication(path: TablePath): Promise<PublicationPreview | Denied>;
+  publishView(command: PublishView): Promise<PublishViewResult | Denied>;
+  publicationStatus(path: TablePath): Promise<PublicationStatus>;
+  observePublicationStatus?(status: PublicationStatus): Promise<void>;
+  cancelPublication(): Promise<void>;
+  stop(): Promise<void>;
   restart(): Promise<void>;
   close(): Promise<void>;
 }
 
-export class PrivateTableWorld extends World<{ driver?: "mcp" | "browser"; storage?: "file" | "atproto" }> {
-  driver!: PrivateTableDriver;
+export class CellsWorld extends cucumber.World<{ driver?: "mcp" | "browser"; storage?: "file" | "atproto" }> {
+  driver!: Driver;
   publicRepo?: PublicRepoFixture;
   preview!: PublicationPreview;
   publicationStatus!: PublicationStatus;
-  reviewResult?: PublishViewResult | { type: "Unavailable" };
-  deniedPreview!: PublicationPreview | { type: "Unavailable" };
+  reviewResult?: PublishViewResult | Denied;
+  deniedPreview!: PublicationPreview | Denied;
   tenantsId?: string;
-  publicRooms!: { id: string; name: string }[];
+  publicRooms!: NamedEntity[];
   yaml!: string[];
   organizationId!: string;
   databaseId!: string;
@@ -37,6 +47,17 @@ export class PrivateTableWorld extends World<{ driver?: "mcp" | "browser"; stora
   saved!: TableView;
   reopened!: TableView;
   denied!: TableResult;
+
+  get repo() {
+    assert.ok(this.publicRepo);
+    return this.publicRepo;
+  }
+
+  async openTable() {
+    const table = await this.driver.openTable(this.tablePath);
+    assert.equal(table.type, "OpenTable");
+    return table;
+  }
 
   get databasePath(): DatabasePath {
     return { organizationId: this.organizationId, databaseId: this.databaseId };
@@ -47,10 +68,14 @@ export class PrivateTableWorld extends World<{ driver?: "mcp" | "browser"; stora
   }
 }
 
-setWorldConstructor(PrivateTableWorld);
-setDefaultTimeout(60_000);
+export const Given = cucumber.Given<CellsWorld>;
+export const When = cucumber.When<CellsWorld>;
+export const Then = cucumber.Then<CellsWorld>;
 
-Before({ timeout: 75_000 }, async function (this: PrivateTableWorld, { pickle }) {
+cucumber.setWorldConstructor(CellsWorld);
+cucumber.setDefaultTimeout(60_000);
+
+cucumber.Before<CellsWorld>({ timeout: 75_000 }, async function ({ pickle }) {
   if (pickle.uri.endsWith("publish-rooms.feature")) this.publicRepo = await publicRepoFixture();
   if (this.parameters.driver === "browser") {
     const { openBrowser } = await import("./browser.js");
@@ -64,7 +89,7 @@ Before({ timeout: 75_000 }, async function (this: PrivateTableWorld, { pickle })
   }
 });
 
-After(async function (this: PrivateTableWorld) {
+cucumber.After<CellsWorld>(async function () {
   try {
     await this.driver?.close();
   } finally {

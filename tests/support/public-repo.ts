@@ -6,8 +6,9 @@ import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { roomCollection } from "../../packages/local/src/nclt.js";
-export { roomCollection, nclt as organization, roomsPath } from "../../packages/local/src/nclt.js";
+import type { PublicDestination } from "@cells/application";
+import { nclt as organization, roomCollection, roomsPath } from "../../packages/local/src/nclt.js";
+export { organization, roomCollection, roomsPath };
 export const schemaCollection = "com.atproto.lexicon.schema";
 
 type PublicRecord = { uri: string; cid: string; value: Record<string, unknown> };
@@ -19,6 +20,23 @@ export const roomSchema = {
     type: "object", required: ["name"], properties: { name: { type: "string" } },
   } } },
 };
+
+type RepoAccess = { destination: PublicDestination; writeFetch: typeof fetch };
+
+export function fixtureOptions(accountId: string, repo?: RepoAccess) {
+  if (!repo || accountId !== organization.accountId) return { accountId };
+  return {
+    accountId, preconfiguredOrganization: organization,
+    publishing: { path: roomsPath, destination: repo.destination, writeFetch: repo.writeFetch },
+  };
+}
+
+export function childOptions(accountId: string) {
+  const access = process.env.CELLS_TEST_PUBLIC_REPO;
+  if (!access) return { accountId };
+  const { destination, writeToken } = JSON.parse(access);
+  return fixtureOptions(accountId, { destination, writeFetch: fixtureWriteFetch(writeToken) });
+}
 
 export function fixtureWriteFetch(writeToken: string): typeof fetch {
   return (input, init) => {
@@ -98,6 +116,7 @@ export async function publicRepoFixture() {
   const origin = `http://127.0.0.1:${address.port}`;
   const destination = { origin, repo, collection: roomCollection };
   return {
+    env: { CELLS_TEST_PUBLIC_REPO: JSON.stringify({ destination, writeToken }) },
     controls, destination, writeToken, writeFetch: fixtureWriteFetch(writeToken), put,
     readEndpoint(nsid: string, params: Record<string, string> = {}) {
       return fetch(`${origin}/xrpc/${nsid}?${new URLSearchParams({ repo, ...params })}`);

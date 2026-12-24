@@ -11,19 +11,35 @@ function asAccount(store: StreamStore, accountId = "colleen") {
   return createCells({ store, accountId, newId: randomUUID });
 }
 
-async function prepareRoster(store: StreamStore, padding = "") {
+function roster(padding = "", id = (value: string) => value) {
+  const organizationId = id("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  const databaseId = id("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+  const tableId = id("cccccccc-cccc-4ccc-8ccc-cccccccccccc");
+  const path = { organizationId, databaseId, tableId };
+  const name = (value: string) => padding + value + padding;
+  const organization = { type: "CreateOrganization", id: organizationId, name: name("Wildflower") } as const;
+  const database = { type: "CreateDatabase", id: databaseId, organizationId, name: name("Wildflower Ski Days") } as const;
+  const table = { type: "CreateTable", id: tableId, organizationId, databaseId, name: name("Kids") } as const;
+  const record = { type: "AddRecord", id: id("dddddddd-dddd-4ddd-8ddd-dddddddddddd"), ...path, name: name("Sam") } as const;
+  return { path, organization, database, table, record, commands: [organization, database, table, record] };
+}
+
+async function prepareRoster(padding = "") {
+  const store = openMemoryStore();
   const cells = asAccount(store);
-  const path: TablePath = { organizationId: randomUUID(), databaseId: randomUUID(), tableId: randomUUID() };
-  const organization = { type: "CreateOrganization", id: path.organizationId, name: `${padding}Wildflower${padding}` } as const;
-  const database = {
-    type: "CreateDatabase", id: path.databaseId, organizationId: path.organizationId, name: `${padding}Wildflower Ski Days${padding}`,
-  } as const;
-  const table = {
-    type: "CreateTable", id: path.tableId, organizationId: path.organizationId, databaseId: path.databaseId, name: `${padding}Kids${padding}`,
-  } as const;
-  const record = { type: "AddRecord", id: randomUUID(), ...path, name: `${padding}Sam${padding}` } as const;
-  for (const command of [organization, database, table]) await cells.execute(command);
-  return { cells, path, organization, database, table, record };
+  const fixture = roster(padding);
+  for (const command of [fixture.organization, fixture.database, fixture.table]) await cells.execute(command);
+  return { store, cells, ...fixture };
+}
+
+function loseReply(store: StreamStore): StreamStore {
+  return {
+    ...store,
+    async append(...args) {
+      await store.append(...args);
+      throw new Error("Reply lost after commit");
+    },
+  };
 }
 
 async function openTable(cells: Cells, path: TablePath) {
@@ -33,8 +49,7 @@ async function openTable(cells: Cells, path: TablePath) {
 }
 
 test("equal names retain distinct identities and preserve nonblank text verbatim", async () => {
-  const store = openMemoryStore();
-  const { cells, path, organization, database, table, record } = await prepareRoster(store, "  ");
+  const { cells, path, organization, database, table, record } = await prepareRoster("  ");
   const sameOrganization = { ...organization, id: randomUUID() };
   const sameDatabase = { ...database, id: randomUUID() };
   const sameTable = { ...table, id: randomUUID() };
@@ -63,9 +78,8 @@ test("equal names retain distinct identities and preserve nonblank text verbatim
 for (const type of ["CreateOrganization", "CreateDatabase", "CreateTable", "AddRecord"] as const) {
   for (const name of ["", " \t\n\u00a0"]) {
     test(`${type} rejects a ${name ? "whitespace-only" : "zero-length"} Name`, async () => {
-      const store = openMemoryStore();
-      const { cells, path, organization, database, table, record } = await prepareRoster(store);
-      const command = [organization, database, table, record].find((candidate) => candidate.type === type);
+      const { store, cells, path, organization, commands } = await prepareRoster();
+      const command = commands.find((candidate) => candidate.type === type);
       assert.ok(command);
       await assert.rejects(cells.execute({ ...command, id: randomUUID(), name }), { name: "ZodError" });
       assert.equal((await store.read(databaseStream(path))).version, 2n);
@@ -77,12 +91,11 @@ for (const type of ["CreateOrganization", "CreateDatabase", "CreateTable", "AddR
 }
 
 test("identical creation retries return the original IDs and conflicting reuse fails", async () => {
-  const store = openMemoryStore();
-  const { cells, path, organization, database, table, record } = await prepareRoster(store);
+  const { store, cells, path, database, table, record, commands } = await prepareRoster();
   await cells.execute(record);
   const saved = await openTable(cells, path);
 
-  for (const command of [organization, database, table, record]) {
+  for (const command of commands) {
     assert.deepEqual(await cells.execute(command), { id: command.id });
     await assert.rejects(cells.execute({ ...command, name: "Changed" }), /already used/i);
   }
@@ -101,48 +114,26 @@ test("identical creation retries return the original IDs and conflicting reuse f
 test("UUID case variants preserve one creation intent and resolve the full path", async () => {
   const store = openMemoryStore();
   const cells = asAccount(store);
-  const organizationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-  const databaseId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-  const tableId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-  const recordId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-  const path = { organizationId, databaseId, tableId };
-  const uppercasePath = {
-    organizationId: organizationId.toUpperCase(),
-    databaseId: databaseId.toUpperCase(),
-    tableId: tableId.toUpperCase(),
-  };
-  const commands = [
-    { type: "CreateOrganization", id: organizationId, name: "Wildflower" },
-    { type: "CreateDatabase", id: databaseId, organizationId, name: "Wildflower Ski Days" },
-    { type: "CreateTable", id: tableId, organizationId, databaseId, name: "Kids" },
-    { type: "AddRecord", id: recordId, ...path, name: "Sam" },
-  ] as const;
-  const uppercaseCommands = [
-    { ...commands[0], id: uppercasePath.organizationId },
-    { ...commands[1], id: uppercasePath.databaseId, organizationId: uppercasePath.organizationId },
-    { ...commands[2], id: uppercasePath.tableId, organizationId: uppercasePath.organizationId, databaseId: uppercasePath.databaseId },
-    { ...commands[3], id: recordId.toUpperCase(), ...uppercasePath },
-  ] as const;
-
+  const { path, commands, record } = roster();
+  const uppercase = roster("", (value) => value.toUpperCase());
   for (const command of commands) assert.deepEqual(await cells.execute(command), { id: command.id });
-  for (const command of uppercaseCommands) {
+  for (const command of uppercase.commands) {
     assert.deepEqual(await cells.execute(command), { id: command.id.toLowerCase() });
     await assert.rejects(cells.execute({ ...command, name: "Changed" }), /already used/i);
   }
 
-  const view = await openTable(cells, uppercasePath);
+  const view = await openTable(cells, uppercase.path);
   const [field] = view.fields;
   assert.ok(field);
-  assert.deepEqual(view.records, [{ id: recordId, values: { [field.id]: "Sam" } }]);
+  assert.deepEqual(view.records, [{ id: record.id, values: { [field.id]: "Sam" } }]);
   assert.deepEqual(await cells.query({ type: "ListOrganizations" }), {
-    type: "ListOrganizations", organizations: [{ id: organizationId, name: "Wildflower" }],
+    type: "ListOrganizations", organizations: [{ id: path.organizationId, name: "Wildflower" }],
   });
   assert.equal((await store.read(databaseStream(path))).version, 3n);
 });
 
 test("invalid ancestry is unavailable even for an existing ID and original value", async () => {
-  const store = openMemoryStore();
-  const { cells, path, database, table, record } = await prepareRoster(store);
+  const { store, cells, path, database, table, record } = await prepareRoster();
   await cells.execute(record);
   const otherDatabaseId = randomUUID();
   await cells.execute({ ...database, id: otherDatabaseId });
@@ -158,8 +149,7 @@ test("invalid ancestry is unavailable even for an existing ID and original value
 });
 
 test("Matt cannot read, write or replay a successful command in Wildflower", async () => {
-  const store = openMemoryStore();
-  const { cells, path, organization, database, table, record } = await prepareRoster(store);
+  const { store, cells, path, record, commands } = await prepareRoster();
   await cells.execute(record);
   const matt = asAccount(store, "matt");
   const { version: versionBeforeDenial } = await store.read(databaseStream(path));
@@ -170,10 +160,10 @@ test("Matt cannot read, write or replay a successful command in Wildflower", asy
   const missing = await openTable(matt, { ...path, organizationId: randomUUID() }).catch((error: unknown) => error);
   const denied = await openTable(matt, path).catch((error: unknown) => error);
   assert.ok(denied instanceof Unavailable && missing instanceof Unavailable);
-  assert.deepEqual({ message: denied.message }, { message: missing.message });
+  assert.equal(denied.message, missing.message);
   await assert.rejects(matt.query({ type: "ListDatabases", organizationId: path.organizationId }), Unavailable);
   await assert.rejects(matt.query({ type: "ListTables", organizationId: path.organizationId, databaseId: path.databaseId }), Unavailable);
-  for (const command of [organization, database, table, record, { ...record, id: randomUUID() }]) {
+  for (const command of [...commands, { ...record, id: randomUUID() }]) {
     await assert.rejects(matt.execute(command), Unavailable);
   }
   const { version: versionAfterDenial } = await store.read(databaseStream(path));
@@ -182,8 +172,7 @@ test("Matt cannot read, write or replay a successful command in Wildflower", asy
 });
 
 test("a failed append leaves the saved history unchanged", async () => {
-  const store = openMemoryStore();
-  const { cells, path, record } = await prepareRoster(store);
+  const { store, cells, path, record } = await prepareRoster();
   const before = await store.read(databaseStream(path));
   const failed = new Error("Write failed");
   const failingCells = asAccount({ ...store, async append() { throw failed; } });
@@ -193,15 +182,8 @@ test("a failed append leaves the saved history unchanged", async () => {
 });
 
 test("a commit with a lost reply is found by ID and leaves exactly one Sam", async () => {
-  const store = openMemoryStore();
-  const { cells, path, record } = await prepareRoster(store);
-  const uncertainCells = asAccount({
-    ...store,
-    async append(...args) {
-      await store.append(...args);
-      throw new Error("Reply lost after commit");
-    },
-  });
+  const { store, cells, path, record } = await prepareRoster();
+  const uncertainCells = asAccount(loseReply(store));
 
   assert.deepEqual(await uncertainCells.execute(record), { id: record.id });
   assert.deepEqual(await cells.execute(record), { id: record.id });
@@ -213,8 +195,7 @@ test("a commit with a lost reply is found by ID and leaves exactly one Sam", asy
 });
 
 test("a stale write re-evaluates intent and preserves both valid changes", async () => {
-  const store = openMemoryStore();
-  const { cells, path, record } = await prepareRoster(store);
+  const { store, cells, path, record } = await prepareRoster();
   const concurrentRecord = { ...record, id: randomUUID(), name: "Jo" };
   let interleaved = false;
   const staleCells = asAccount({
@@ -240,8 +221,7 @@ test("a stale write re-evaluates intent and preserves both valid changes", async
 });
 
 test("reading through a fresh application preserves the full Table without appending events", async () => {
-  const store = openMemoryStore();
-  const { cells, path, record } = await prepareRoster(store);
+  const { store, cells, path, record } = await prepareRoster();
   await cells.execute(record);
   const history = await store.read(databaseStream(path));
   assert.equal(history.version, 3n);
@@ -251,8 +231,7 @@ test("reading through a fresh application preserves the full Table without appen
 });
 
 test("a request cannot select the Account or send an invalid parent ID", async () => {
-  const store = openMemoryStore();
-  const { cells, path, record } = await prepareRoster(store);
+  const { store, cells, path, record } = await prepareRoster();
   const impersonated = { ...record, accountId: "matt" };
   await assert.rejects(cells.execute(impersonated));
   await assert.rejects(cells.query({ type: "OpenTable", ...path, tableId: "Kids" }));
@@ -260,8 +239,7 @@ test("a request cannot select the Account or send an invalid parent ID", async (
 });
 
 test("the Organization stream contains only its creation after writing two Databases", async () => {
-  const store = openMemoryStore();
-  const { cells, path, organization, database, record } = await prepareRoster(store);
+  const { store, cells, path, organization, database, record } = await prepareRoster();
   const second = { ...database, id: randomUUID(), name: "Tenant Directory" };
   await cells.execute(second);
   await cells.execute(record);
@@ -296,10 +274,8 @@ test("an old mixed stream is rejected with a fresh-store instruction and left in
   assert.deepEqual(await store.read(organizationStream(organizationId)), before);
 });
 
-
 test("competing Databases cannot claim the same Table, Record or Field ID", async () => {
-  const store = openMemoryStore();
-  const { cells, path, database, table, record } = await prepareRoster(store);
+  const { store, cells, path, database, table, record } = await prepareRoster();
   const second = { ...database, id: randomUUID() };
   await cells.execute(second);
   const otherTable = { ...table, id: randomUUID(), databaseId: second.id };
@@ -319,17 +295,10 @@ test("competing Databases cannot claim the same Table, Record or Field ID", asyn
 });
 
 test("a lost Table reply is recovered with its original Field ID only by its administrator", async () => {
-  const store = openMemoryStore();
-  const { cells, path, table } = await prepareRoster(store);
+  const { store, cells, path, table } = await prepareRoster();
   const command = { ...table, id: randomUUID(), name: "Other Kids" };
   const fieldId = randomUUID();
-  const uncertainCells = createCells({ accountId: "colleen", newId: () => fieldId, store: {
-    ...store,
-    async append(...args) {
-      await store.append(...args);
-      throw new Error("Reply lost after commit");
-    },
-  } });
+  const uncertainCells = createCells({ accountId: "colleen", newId: () => fieldId, store: loseReply(store) });
 
   assert.deepEqual(await uncertainCells.execute(command), { id: command.id });
   await assert.rejects(asAccount(store, "matt").execute(command), Unavailable);
