@@ -145,7 +145,7 @@ test("the NCLT Rooms Default View supplies independent YAML with Cells stopped a
     assert.fail("Rooms did not reach Published");
   }
   function entries(output: string, names: string[]) {
-    const matches = [...output.matchAll(/^- id: (".*")\n  name: (".*")\n/gm)];
+    const matches = [...output.matchAll(/^- id: (".*")\n {2}name: (".*")\n/gm)];
     assert.equal(matches.map(([entry]) => entry).join(""), output);
     const namesToIds = Object.fromEntries(matches.map(([, id, name]) => [JSON.parse(name!), JSON.parse(id!)]));
     assert.deepEqual(Object.keys(namesToIds).sort(), [...names].sort());

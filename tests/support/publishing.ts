@@ -38,7 +38,7 @@ function parseRooms(yaml: string) {
   const rooms: { id: string; name: string }[] = [];
   for (let i = 0; i < lines.length; i += 2) {
     const id = lines[i]?.match(/^- id: (".*")$/)?.[1];
-    const name = lines[i + 1]?.match(/^  name: (".*")$/)?.[1];
+    const name = lines[i + 1]?.match(/^ {2}name: (".*")$/)?.[1];
     assert.ok(id && name);
     const key: unknown = JSON.parse(id);
     const value: unknown = JSON.parse(name);

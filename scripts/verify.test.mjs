@@ -114,6 +114,7 @@ test("a failed install leaves a partial full-run report and independent checks r
   assert.ok(installExit, run.report);
   assert.equal(run.code, Number(installExit));
   assert.match(run.report, /\| runner \|.*\| passed \| 0 \|/);
+  assert.match(run.report, /\| lint \| npm run lint \| blocked \| — \|.*install/);
   assert.match(run.report, /\| typecheck \|.*\| blocked \| — \|.*install/);
   assert.match(run.report, /\| landing \|.*\| passed \| 0 \|/);
   assert.match(readFileSync(join(run.folder, "logs", "landing.log"), "utf8"), /landing ran/);

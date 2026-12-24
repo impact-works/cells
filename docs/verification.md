@@ -17,6 +17,7 @@ Pass one focus, for example `npm run verify -- browser`. Focused runs use instal
 | Focus | Checks |
 | --- | --- |
 | `runner` | Verification runner tests |
+| `lint` | ESLint for JavaScript and TypeScript, including TSX (`npm run lint`) |
 | `typecheck`, `unit`, `build` | TypeScript, application tests or UI build respectively |
 | `scenarios` | Shared examples on memory (`npm test`), SQLite (`npm run test:direct:file`) and MCP (`npm run test:mcp`) |
 | `browser` | One UI build, Chromium version, shared examples and browser tests |

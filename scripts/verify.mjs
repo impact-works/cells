@@ -16,6 +16,7 @@ function npm(id, args = ["run", id], needs = []) {
 const browserNeeds = ["build", "browser-version"];
 const groups = {
   runner: [{ id: "runner", command: "node", args: ["--test", "scripts/verify.test.mjs"] }],
+  lint: [npm("lint")],
   typecheck: [npm("typecheck")],
   unit: [npm("unit")],
   scenarios: [
@@ -72,7 +73,7 @@ function sourceProvenance(archive) {
 }
 
 function markdownText(value) {
-  return value.replace(/[\r\n]+/g, " ").replace(/[\\`*_\[\]<>|]/g, "\\$&");
+  return value.replace(/[\r\n]+/g, " ").replace(/[\\`*_[\]<>|]/g, "\\$&");
 }
 
 function screenshots(directory) {
