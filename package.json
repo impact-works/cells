@@ -6,6 +6,7 @@
   "workspaces": ["packages/*"],
   "scripts": {
     "verify": "node scripts/verify.mjs",
+    "lint": "eslint .",
     "mcp": "node --import tsx packages/local/src/stdio.ts",
     "build": "npm run build --workspace @cells/ui",
     "start": "node --import tsx packages/local/src/http.ts",
@@ -26,12 +27,16 @@
   },
   "devDependencies": {
     "@cucumber/cucumber": "13.3.0",
+    "@eslint/js": "^10.0.1",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@types/node": "^24.0.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
     "jose": "6.3.1",
     "playwright": "1.62.0",
     "tsx": "^4.20.0",
-    "typescript": "~5.9.0"
+    "typescript": "~5.9.0",
+    "typescript-eslint": "^8.77.0"
   },
   "overrides": {
     "@cucumber/cucumber": { "semver": "7.8.6" },

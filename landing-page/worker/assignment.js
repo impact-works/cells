@@ -22,7 +22,9 @@
       } else {
         localStorage.setItem(key, JSON.stringify({id, group, source}))
       }
-    } catch {} // Storage may be blocked. Keep the assignment for this page.
+    } catch {
+      // Storage may be blocked. Keep the assignment for this page.
+    }
   }
 
   document.documentElement.dataset.arm = group

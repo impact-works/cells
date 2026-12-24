@@ -22,6 +22,7 @@ jobs:
           node-version: '24'
       - run: docker compose -f demo/compose.yaml config --quiet
       - run: npm ci
+      - run: npm run lint
       - run: npm run typecheck
       - run: npm run unit
       - run: npm run test:group-host
