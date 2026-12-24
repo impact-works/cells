@@ -533,14 +533,18 @@ test("composition and switching tabs retain the draft, and click away keeps the 
   assert.ok(await draft.evaluate((input) => input === document.activeElement));
   assert.deepEqual(await nameCellsFor(page).allInnerTexts(), ["Sam", ""]);
 
-  const other = await page.context().newPage();
-  await other.bringToFront();
-  assert.equal(await page.evaluate(() => document.hasFocus()), false);
-  await draft.evaluate((input) => input.blur());
+  await draft.evaluate((input) => {
+    // Headless Chromium can report focus even after switching tabs.
+    const hasFocus = document.hasFocus;
+    document.hasFocus = () => false;
+    try {
+      input.blur();
+    } finally {
+      document.hasFocus = hasFocus;
+    }
+  });
   assert.equal(await draft.inputValue(), "Taylor");
   assert.ok(await draft.isEditable());
-  await other.close();
-  await page.bringToFront();
   await draft.focus();
 
   const chosen = page.getByRole("cell", { name: "Sam", exact: true });
