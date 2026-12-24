@@ -25,6 +25,7 @@ export async function readTableHistory(
     type: "OpenTable", table: named(table), fields: [{ ...table.primaryField }], records: [],
   };
   const records = new Map<string, TableView["records"][number]>();
+  const edits: { revision: bigint; recordId: string; previous: string }[] = [];
   function affectsTable(event: CellsEvent | undefined) {
     return (event?.type === "TableCreated" && event.data.id === table.id)
       || ((event?.type === "RecordAdded" || event?.type === "CellEdited") && event.data.tableId === table.id);
@@ -40,12 +41,14 @@ export async function readTableHistory(
     } else if (event.type === "CellEdited") {
       const { recordId, fieldId, value } = event.data;
       const record = records.get(recordId);
-      if (record) record.values[fieldId] = value;
+      if (!record) throw new Error("Cell edit precedes its record");
+      edits.push({ revision, recordId, previous: record.values[fieldId]! });
+      record.values[fieldId] = value;
     }
   }
   view.records = [...records.values()];
   return {
-    view, revision,
+    view, revision, edits,
     affectsView: (position: bigint) => affectsTable(events[Number(position - 1n)]),
     organizationName: organization.name,
     databaseName: database.name,

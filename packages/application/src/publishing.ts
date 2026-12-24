@@ -137,11 +137,20 @@ export function createPublishing({ store, accountId, preconfiguredOrganization, 
     },
     async outstanding() {
       if (!binding) return;
-      const { publicView, revision, completed, view } = await inspect(binding.path);
+      const { publicView, revision, completed, view, edits } = await inspect(binding.path);
       if (!publicView || revision < BigInt(publicView.revision) || (completed && revision <= BigInt(completed))) return;
+      // A lost reply may leave an intermediate revision public. Only consider
+      // values that were current at approval or later.
+      const approved = BigInt(publicView.revision);
+      const rooms = view.records.map(({ id, values }) => ({
+        id, name: values[publicView.fieldId]!, earlierNames: new Set<string>(),
+      }));
+      const byId = new Map(rooms.map(room => [room.id, room]));
+      for (const edit of edits) {
+        if (edit.revision > approved) byId.get(edit.recordId)!.earlierNames.add(edit.previous);
+      }
       return {
-        revision: String(revision), destination: publicView.destination,
-        rooms: view.records.map(({ id, values }) => ({ id, name: values[publicView.fieldId]! })),
+        revision: String(revision), destination: publicView.destination, rooms,
       };
     },
     async recordPublication(command: Publication & { type: "RecordPublication" }) {
