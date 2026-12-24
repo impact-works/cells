@@ -1,7 +1,7 @@
 -- Aggregate only. Which story moves people to the form?
 -- Bind @source, @since and @until as in cohort.sql. Earlier stories are seen by
 -- more people, so compare clicks and signups per exposed visitor, not raw totals.
--- For the v4 page only. Use a fresh campaign source.
+-- Use a fresh campaign source for this story order.
 -- A signup counts towards the last call to action clicked before it.
 WITH visitors AS (
   SELECT * FROM interest_visitors

@@ -1,14 +1,10 @@
-import {DatabaseSync} from 'node:sqlite'
-import {readFileSync,readdirSync} from 'node:fs'
+import {db,DB} from './database.mjs'
+import {readFileSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
 import {runInNewContext} from 'node:vm'
 import api from '../worker/index.js'
-const db=new DatabaseSync(':memory:')
-for(const migration of readdirSync('drizzle').sort())db.exec(readFileSync('drizzle/'+migration,'utf8'))
-const DB={prepare:q=>({bind:(...args)=>({run:()=>db.prepare(q).run(...args)})}),batch:async qs=>qs.map(q=>q.run())}
 const post=(route,data,origin='https://cells.test')=>api.fetch(new Request('https://cells.test/api/'+route,{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(data)}),{DB})
 const visitor=(group='direct')=>({id:crypto.randomUUID(),group,source:'newsletter',requestId:crypto.randomUUID()})
-const tally=group=>db.prepare('SELECT * FROM interest_totals WHERE arm=?').get(group)
 const signup=v=>db.prepare('SELECT * FROM interest WHERE visitor=?').get(v.id)
 const send=async(route,data)=>{
  const res=await post(route,data)
@@ -70,7 +66,6 @@ assert.equal(signup(sample),undefined)
 console.log('Email signup, duplicate protection, follow-up answers, CTA attribution and privacy passed')
 const html=await (await api.fetch(new Request('https://cells.test/'),{DB})).text()
 assert(html.includes('/api/interest')&&html.includes('/api/details')&&html.includes('/api/event')&&html.trim().endsWith('</html>')&&!html.includes('<iframe'))
-for(const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(match[1])
 for(const img of ['cast.webp','tour.svg','icon.svg','characters.webp','friends.webp','dm-700.woff','dm-400.woff']){
  const res=await api.fetch(new Request('https://cells.test/'+img),{DB})
  assert(Buffer.from(await res.arrayBuffer()).equals(readFileSync('worker/'+img)))
@@ -126,16 +121,18 @@ for(const marker of ['Cells is in development.','open-source Airtable alternativ
 assert(stories.trimStart().startsWith('<section id="ski"'))
 assert(copy.includes('The stories use sample data.'))
 for(const marker of ['Daybreak','Wildflower','Returning volunteer','Lantern Yard Arts','Lease notes','Neighbourhood directory','Westward Gig Guide','Readings ↔ Sites'])assert(stories.includes(marker),marker)
-const dateSync=new Function('document','shows',html.slice(html.indexOf('function reflectDates()'),html.indexOf("if(location.hash==="))+';reflectDates()')
-const nodes=[{},{},{}]
-dateSync({querySelectorAll:name=>name==='[data-nelson]'?nodes:[]},[['Nelson',17],['Calgary',23]])
+const nodes=[{},{},{}], labels={}
+const tour={
+ $:()=>({classList:{toggle(){}}}),
+ mark:(id,value)=>labels[id]=value,
+ document:{querySelector:()=>({append(){}}),querySelectorAll:name=>name==='[data-nelson]'?nodes:[]}
+}
+const demo=readFileSync('worker/demo.js','utf8')
+assert(html.includes(demo))
+runInNewContext(demo + "\nshows[1].day=17; reflectDates(); showListing(shows[1])",tour)
 assert(nodes.every(node=>node.textContent==='Jul 17'))
-const listing=new Function('$','mark','calendarView',html.slice(html.indexOf('function showListing'),html.indexOf('function reflectDates'))+';return showListing')
-const labels={}
-const update=listing(()=>({classList:{toggle(){}}}),(id,value)=>labels[id]=value,false)
-update(['Nelson',17,'Booked'])
 assert.equal(labels.guideText,'Daybreak · Nelson · Jul 17')
-update(['Calgary',23,'On hold'])
+tour.showListing({city:'Calgary',day:23,status:'On hold'})
 assert.equal(labels.guideText,'No public listing')
 assert.equal(labels.hint,'Holds stay private')
 console.log('Illustrated stories, art assets and shared hero date updates passed')
@@ -162,7 +159,9 @@ assert(pricing.includes('id="recordSlider" type="range"'))
 const slider={...count,style:{setProperty(){}}}
 const ticks=rows.map(()=>({style:{}}))
 const bill={records:count,recordSlider:slider,recordTicks:{children:ticks},total:{},rates:{rows},countHelp:{}}
-runInNewContext(readFileSync('worker/pricing.js','utf8'),{$:id=>bill[id],mark:(id,t)=>bill[id].textContent=t})
+const calculator=readFileSync('worker/pricing.js','utf8')
+assert(pricing.includes(calculator))
+runInNewContext(calculator,{$:id=>bill[id],mark:(id,t)=>bill[id].textContent=t})
 assert.equal(bill.total.textContent,'$15')
 count.blur()
 assert.equal(count.value,'5,000')
@@ -239,7 +238,9 @@ class Observer{
  disconnect(){}
  unobserve(){}
 }
-const monitor=html.slice(html.indexOf("if('IntersectionObserver'"),html.indexOf("const form=$('signup')"))
+const main=readFileSync('worker/main.js','utf8')
+const monitor=main.slice(main.indexOf("if('IntersectionObserver'"))
+assert(html.includes(monitor))
 runInNewContext(monitor,{window:{IntersectionObserver:Observer},IntersectionObserver:Observer,document:doc,track:name=>viewed.push(name)})
 const observe=intersectionRatio=>receive([{target:{id:'directory',classList:{add(){}}},isIntersecting:true,intersectionRatio}])
 observe(.2)

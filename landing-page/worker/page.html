@@ -12,29 +12,8 @@
 <link rel="icon" href="/icon.svg?v=2" type="image/svg+xml">
 <link rel="preload" href="/dm-700.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="/characters.webp" as="image">
-<script>
-(()=>{
-const query=new URLSearchParams(location.search)
-let group='direct',id=crypto.randomUUID(),source=(query.get('utm_source')||'direct')
-if(!/^[a-z0-9_-]{1,50}$/i.test(source))source='direct'
-const preview=['social','delegate'].includes(query.get('preview'))?query.get('preview'):''
-if(preview)group=preview
-else{
-const campaign=query.get('test')==='switch'
-const key='cells_interest_v6_'+(campaign?'trial':'regular')
-if(campaign)group=crypto.getRandomValues(new Uint8Array(1))[0]<128?'social':'delegate'
-try{
- const stored=JSON.parse(localStorage.getItem(key))
- if(stored&&/^[a-f0-9-]{36}$/.test(stored.id)&&(campaign?['social','delegate']:['direct']).includes(stored.group)){
- id=stored.id;group=stored.group;source=stored.source
- }else localStorage.setItem(key,JSON.stringify({id,group,source}))
-}catch{}
-}
-document.documentElement.dataset.arm=group
-window.exposure={id,group,source,preview}
-})()
-</script>
-<style>/* STYLES */</style>
+<script>{{assignment}}</script>
+<style>{{styles}}</style>
 </head>
 <body id="top">
 <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -66,7 +45,7 @@ window.exposure={id,group,source,preview}
 </nav>
 </header>
 <main>
-<!-- CONTENT -->
+{{content}}
 <section class="access" id="access" aria-labelledby="ptitle">
 <div class="wrap split">
 <div><h2 id="ptitle">Get early access.</h2><p>Do you look after a spreadsheet others rely on, or use one someone else maintains? Join the list to help shape Cells and hear when it’s ready to try.</p></div>
@@ -110,6 +89,6 @@ window.exposure={id,group,source,preview}
 <div class="footlinks"><button type="button" id="privacy">Privacy</button><a href="#top">Back to top</a></div>
 </footer>
 <dialog id="notice" aria-labelledby="privtitle"><h3 id="privtitle">Privacy</h3><p>The stories use sample data. The examples don’t access your accounts or send updates to other apps.</p><div id="collection"><p>We store a random browser ID to count visits, compare introductions and understand which stories people read. We record the campaign name, which sections you view and whether you sign up. The browser ID helps us avoid counting repeat visits.</p><p>If you sign up, we save your email, any optional answers and the browser ID to understand interest and contact you about Cells. If you offer a call, we’ll email you to arrange one. Only the Cells team can access the signup list.</p></div><form method="dialog"><button class="btn dark">Close</button></form></dialog>
-<script>/* SCRIPT */</script>
+<script>{{script}}</script>
 </body>
 </html>
