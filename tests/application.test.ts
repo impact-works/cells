@@ -5,6 +5,7 @@ import {
   ConflictingId, Unavailable, createCells, databaseStream, organizationStream, readTable,
   type Cells, type CellsEvent, type StreamStore, type TablePath,
 } from "@cells/application";
+import { approval } from "@cells/application/review";
 import { openMemoryStore } from "../packages/local/src/memory.js";
 
 function asAccount(store: StreamStore, accountId = "colleen") {
@@ -48,8 +49,8 @@ async function openTable(cells: Cells, path: TablePath) {
   return table;
 }
 
-test("equal names retain distinct identities and preserve nonblank text verbatim", async () => {
-  const { cells, path, organization, database, table, record } = await prepareRoster("  ");
+test("equal names retain distinct identities and creation and editing preserve text verbatim", async () => {
+  const { cells, store, path, organization, database, table, record } = await prepareRoster("  ");
   const sameOrganization = { ...organization, id: randomUUID() };
   const sameDatabase = { ...database, id: randomUUID() };
   const sameTable = { ...table, id: randomUUID() };
@@ -73,9 +74,104 @@ test("equal names retain distinct identities and preserve nonblank text verbatim
   const [field] = view.fields;
   assert.ok(field);
   assert.deepEqual(view.records, [record.id, sameRecord.id].map((id) => ({ id, values: { [field.id]: "  Sam  " } })));
+  const edit = { type: "EditCell", ...path, id: randomUUID(), recordId: sameRecord.id, fieldId: field.id, value: " Sammy " } as const;
+  assert.deepEqual(await cells.execute(edit), { id: edit.id });
+  assert.deepEqual((await openTable(asAccount(store), path)).records, [
+    { id: record.id, values: { [field.id]: "  Sam  " } },
+    { id: sameRecord.id, values: { [field.id]: " Sammy " } },
+  ]);
 });
 
-for (const type of ["CreateOrganization", "CreateDatabase", "CreateTable", "AddRecord"] as const) {
+test("retrying a lost edit reply preserves the later accepted Name", async () => {
+  const { store, cells, path, database, table, record } = await prepareRoster();
+  const room = { ...record, name: "Metal studio" };
+  await cells.execute(room);
+  const [field] = (await openTable(cells, path)).fields;
+  assert.ok(field);
+  const first = { type: "EditCell", ...path, id: randomUUID(), recordId: room.id, fieldId: field.id, value: "Metal workshop" } as const;
+  const second = { ...first, id: randomUUID(), value: "Metal fabrication" };
+
+  // The command commits, but its result never reaches the first tab.
+  await cells.execute(first);
+  assert.deepEqual(await asAccount(store).execute(second), { id: second.id });
+  assert.deepEqual(await cells.execute(first), { id: first.id });
+  assert.deepEqual(await cells.execute(room), { id: room.id });
+  await assert.rejects(cells.execute({ ...first, value: "Metal studio" }), ConflictingId);
+  await assert.rejects(cells.execute({ ...room, name: second.value }), ConflictingId);
+
+  const otherDatabaseId = randomUUID();
+  const otherTableId = randomUUID();
+  await cells.execute({ ...database, id: otherDatabaseId });
+  await cells.execute({ ...table, id: otherTableId });
+  const [otherField] = (await openTable(cells, { ...path, tableId: otherTableId })).fields;
+  assert.ok(otherField);
+  const otherRecord = { ...room, id: randomUUID(), tableId: otherTableId };
+  await cells.execute(otherRecord);
+  const denied = asAccount(store, "matt");
+  await assert.rejects(denied.execute(first), Unavailable);
+  await assert.rejects(denied.execute({ ...first, id: randomUUID() }), Unavailable);
+  for (const wrongTarget of [
+    { organizationId: randomUUID() }, { databaseId: otherDatabaseId }, { tableId: otherTableId },
+    { recordId: otherRecord.id }, { fieldId: otherField.id },
+  ]) {
+    await assert.rejects(cells.execute({ ...first, ...wrongTarget }), Unavailable);
+  }
+  await assert.rejects(cells.execute({ ...first, tableId: otherTableId, recordId: otherRecord.id, fieldId: otherField.id }), ConflictingId);
+
+  assert.deepEqual((await openTable(cells, path)).records, [{ id: room.id, values: { [field.id]: "Metal fabrication" } }]);
+  const history = await store.read(databaseStream(path));
+  assert.deepEqual(history.events.filter(({ type }) => type === "CellEdited"), [
+    { type: "CellEdited", data: {
+      id: first.id, accountId: "colleen", tableId: path.tableId, recordId: room.id, fieldId: field.id, value: "Metal workshop",
+    } },
+    { type: "CellEdited", data: {
+      id: second.id, accountId: "colleen", tableId: path.tableId, recordId: room.id, fieldId: field.id, value: "Metal fabrication",
+    } },
+  ]);
+});
+
+test("a record can start blank and an edit can clear its Name", async () => {
+  const { cells, path, record } = await prepareRoster();
+  const blank = { ...record, id: randomUUID(), name: "" };
+  const whitespace = { ...record, id: randomUUID(), name: " \t\n\u00a0" };
+  for (const command of [record, blank, whitespace]) await cells.execute(command);
+  const [field] = (await openTable(cells, path)).fields;
+  assert.ok(field);
+  await cells.execute({ type: "EditCell", ...path, id: randomUUID(), recordId: record.id, fieldId: field.id, value: "" });
+  assert.deepEqual((await openTable(cells, path)).records, [
+    { id: record.id, values: { [field.id]: "" } },
+    { id: blank.id, values: { [field.id]: "" } },
+    { id: whitespace.id, values: { [field.id]: " \t\n\u00a0" } },
+  ]);
+});
+
+test("an edit expires the reviewed revision without changing the Room count", async () => {
+  const { store, path, table, record } = await prepareRoster();
+  const cells = createCells({
+    store, accountId: "colleen", newId: randomUUID,
+    publishing: { path, destination: {
+      origin: "http://127.0.0.1:42600", repo: "did:plc:abcdefghijklmnopqrstuvwx", collection: "test.nclt.room",
+    } },
+  });
+  const rooms = { ...record, name: "Metal studio" };
+  await cells.execute(rooms);
+  const tenantPath = { ...path, tableId: randomUUID() };
+  await cells.execute({ ...table, id: tenantPath.tableId, name: "Tenants" });
+  const tenantsBefore = await readTable(store, "colleen", tenantPath);
+  const preview = await cells.query({ type: "PreviewPublication", ...path });
+  assert.equal(preview.type, "PreviewPublication");
+
+  await cells.execute({ type: "EditCell", ...path, id: randomUUID(), recordId: rooms.id, fieldId: preview.field.id, value: "" });
+  assert.deepEqual(await readTable(store, "colleen", tenantPath), tenantsBefore);
+  const result = await cells.publishView(approval(preview));
+  assert.equal(result.type, "ReviewRequired");
+  assert.notEqual(result.preview.revision, preview.revision);
+  assert.equal(result.preview.recordCount, 1);
+  assert.match(result.preview.message, /blank Names/i);
+  assert.match(result.preview.message, /future edits/i);
+});
+
+for (const type of ["CreateOrganization", "CreateDatabase", "CreateTable"] as const) {
   for (const name of ["", " \t\n\u00a0"]) {
     test(`${type} rejects a ${name ? "whitespace-only" : "zero-length"} Name`, async () => {
       const { store, cells, path, organization, commands } = await prepareRoster();

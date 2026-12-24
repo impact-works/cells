@@ -24,9 +24,10 @@ export async function readTableHistory(
   const view: TableView = {
     type: "OpenTable", table: named(table), fields: [{ ...table.primaryField }], records: [],
   };
+  const records = new Map<string, TableView["records"][number]>();
   function affectsTable(event: CellsEvent | undefined) {
     return (event?.type === "TableCreated" && event.data.id === table.id)
-      || (event?.type === "RecordAdded" && event.data.tableId === table.id);
+      || ((event?.type === "RecordAdded" || event?.type === "CellEdited") && event.data.tableId === table.id);
   }
 
   let revision = 0n;
@@ -35,9 +36,14 @@ export async function readTableHistory(
     revision = BigInt(index + 1);
     if (event.type === "RecordAdded") {
       const { id, values } = event.data;
-      view.records.push({ id, values: { ...values } });
+      records.set(id, { id, values: { ...values } });
+    } else if (event.type === "CellEdited") {
+      const { recordId, fieldId, value } = event.data;
+      const record = records.get(recordId);
+      if (record) record.values[fieldId] = value;
     }
   }
+  view.records = [...records.values()];
   return {
     view, revision,
     affectsView: (position: bigint) => affectsTable(events[Number(position - 1n)]),

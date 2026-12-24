@@ -16,7 +16,7 @@ async function reply(operation: string, run: () => Promise<Record<string, unknow
   } catch (error) {
     let text = "Cells request failed";
     if (error instanceof Unavailable) text = "Unavailable";
-    else if (error instanceof ConflictingId) text = "ID already used for a different creation";
+    else if (error instanceof ConflictingId) text = "ID already used for a different request";
     else reportFailure("MCP", operation, error);
     return { isError: true, content: [{ type: "text", text }] };
   }
@@ -29,14 +29,15 @@ export function createMcpServer(cells: Cells): McpServer {
     CreateOrganization: ["create_organization", "Create an Organization using a new UUID."],
     CreateDatabase: ["create_database", "Create a Database in an Organization using a new UUID."],
     CreateTable: ["create_table", "Create a Table with a Text Primary field called Name using a new UUID."],
-    AddRecord: ["add_record", "Add a record with a Name value to a Table using a new UUID."],
+    AddRecord: ["add_record", "Add a record with a Name value to a Table using a new UUID. The Name can be empty."],
+    EditCell: ["edit_cell", "Edit a Name Cell using a new edit UUID. An empty value clears the Name."],
   } as const;
   for (const schema of commandSchema.options) {
     const { type: kind, ...fields } = schema.shape;
     const type = kind.value;
     const [name, description] = commands[type];
     server.registerTool(name, {
-      description: `${description} Reuse the ID when retrying the same creation.`,
+      description: `${description} Reuse the ID when retrying the same request.`,
       inputSchema: z.strictObject(fields, toolInputOptions),
     }, (args) => reply(name, () => cells.execute(commandSchema.parse({ ...args, type }))));
   }

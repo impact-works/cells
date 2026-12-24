@@ -16,7 +16,7 @@ type Elicit = (params: Prompt) => Promise<ElicitResult>;
 
 const tools = {
   CreateOrganization: "create_organization", CreateDatabase: "create_database",
-  CreateTable: "create_table", AddRecord: "add_record",
+  CreateTable: "create_table", AddRecord: "add_record", EditCell: "edit_cell",
   ListOrganizations: "list_organizations", ListDatabases: "list_databases",
   ListTables: "list_tables", OpenTable: "open_table",
   PreviewPublication: "preview_publication", GetPublicationStatus: "get_publication_status",

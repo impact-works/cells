@@ -52,6 +52,7 @@ test("MCP discovers typed tools with full ancestry", async (t) => {
     create_database: ["id", "organizationId", "name"],
     create_table: ["id", "organizationId", "databaseId", "name"],
     add_record: ["id", "organizationId", "databaseId", "tableId", "name"],
+    edit_cell: ["id", "organizationId", "databaseId", "tableId", "recordId", "fieldId", "value"],
     list_organizations: [],
     list_databases: ["organizationId"],
     list_tables: ["organizationId", "databaseId"],
@@ -80,6 +81,7 @@ test("MCP uses the host Account", async (t) => {
   const unavailable = { isError: true, content: [{ type: "text", text: "Unavailable" }] };
 
   let beforeRestart: TableView;
+  let edit: { id: string; recordId: string; fieldId: string; value: string } & typeof path;
   {
     await using colleen = await connect("colleen");
     for (const [name, args] of commands) {
@@ -91,14 +93,21 @@ test("MCP uses the host Account", async (t) => {
       name: "add_record", arguments: { ...record, id: record.id.toUpperCase() },
     })).structuredContent, { id: record.id });
     const saved = await colleen.callTool({ name: "open_table", arguments: path });
-    beforeRestart = tableView(saved.structuredContent);
-    const [field] = beforeRestart.fields;
+    const original = tableView(saved.structuredContent);
+    const [field] = original.fields;
     assert.ok(field);
-    assert.deepEqual(beforeRestart.records, [{ id: record.id, values: { [field.id]: "Sam" } }]);
+    assert.deepEqual(original.records, [{ id: record.id, values: { [field.id]: "Sam" } }]);
+    edit = { ...path, id: randomUUID(), recordId: record.id, fieldId: field.id, value: "" };
+    const result = await colleen.callTool({ name: "edit_cell", arguments: edit });
+    assert.equal(result.isError, undefined, JSON.stringify(result));
+    assert.deepEqual(result.structuredContent, { id: edit.id });
+    beforeRestart = tableView((await colleen.callTool({ name: "open_table", arguments: path })).structuredContent);
+    assert.deepEqual(beforeRestart.records, [{ id: record.id, values: { [field.id]: "" } }]);
 
     const wrongPath = { ...path, databaseId: randomUUID() };
     assert.deepEqual(await colleen.callTool({ name: "open_table", arguments: wrongPath }), unavailable);
     assert.deepEqual(await colleen.callTool({ name: "add_record", arguments: { ...record, ...wrongPath } }), unavailable);
+    assert.deepEqual(await colleen.callTool({ name: "edit_cell", arguments: { ...edit, ...wrongPath } }), unavailable);
   }
 
   {
@@ -120,6 +129,7 @@ test("MCP uses the host Account", async (t) => {
       ["create_table", table],
       ["add_record", record],
       ["add_record", { ...record, id: randomUUID() }],
+      ["edit_cell", edit],
     ] as const) {
       const denied = await matt.callTool({ name, arguments: args });
       const missing = await matt.callTool({ name, arguments: { ...args, organizationId: randomUUID() } });
@@ -208,17 +218,22 @@ test("MCP argument validation does not echo private values or unknown keys", asy
   });
 });
 
-test("MCP creation tools reject blank Names", async (t) => {
+test("MCP accepts blank record Names and rejects them for Organization, Database and Table", async (t) => {
   const connect = await connectToStore(t);
   await using client = await connect("colleen");
   for (const [tool, args] of roster().commands) {
     const created = await client.callTool({ name: tool, arguments: args });
     assert.deepEqual(created.structuredContent, { id: args.id });
     for (const name of ["", " \t\n\u00a0"]) {
-      await t.test(`${tool} rejects a ${name ? "whitespace-only" : "zero-length"} Name`, async () => {
-        const result = await client.callTool({ name: tool, arguments: { ...args, id: randomUUID(), name } });
-        assert.equal(result.isError, true, JSON.stringify(result));
-        assert.equal(result.structuredContent, undefined);
+      await t.test(`${tool} handles a ${name ? "whitespace-only" : "zero-length"} Name`, async () => {
+        const id = randomUUID();
+        const result = await client.callTool({ name: tool, arguments: { ...args, id, name } });
+        if (tool === "add_record") {
+          assert.deepEqual(result.structuredContent, { id });
+        } else {
+          assert.equal(result.isError, true, JSON.stringify(result));
+          assert.equal(result.structuredContent, undefined);
+        }
       });
     }
   }
