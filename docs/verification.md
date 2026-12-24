@@ -82,3 +82,25 @@ The [Ubuntu 24.04 run at 410c644](https://github.com/impact-works/cells/actions/
 - The browser now waits for the fourth YAML entry because Published can persist between polls. Inspection revealed the race. The first Ubuntu run passed.
 
 Use the [Rooms workflow](../.github/workflows/rooms.yml) for later revisions. Apple Silicon emulation and the [Mac walkthrough](../README.md#publish-the-rooms-view-on-your-laptop) remain for Matt to verify.
+
+## Iteration 005 · Edit a Cell
+
+See the [design](iterations/005-edit-a-cell/design.md) and [plan](iterations/005-edit-a-cell/plan.md). A clean archive of `92348e3` passed `npm run verify` on Node 24.21 and Chromium 156. All 18 scenarios passed in memory, with SQLite, through MCP and in Chromium. The 76 unit checks and 31 focused browser checks passed. The build, typecheck, runner, landing page and audit passed. npm reported zero vulnerabilities and warned about deprecated prebuild-install and undeclared script approvals for esbuild and sqlite3.
+
+The browser used fictional data, SQLite and a loopback public repository fixture. The independent reader ran against that repository.
+
+### Could typing in a private Table become public unexpectedly?
+
+Start with Gallery in private Rooms. Delay publication status responses in one tab, type a draft there, publish in another tab and click away in the original tab. The reader initially showed the unconfirmed text. Delaying the edit request itself until after approval also reproduced the problem. The new [browser regression](../tests/browser.test.ts) saw HTTP 200 when it expected 412.
+
+With the privacy check inside the host’s write queue, the first experiment kept Gallery public and the text in the editor. The delayed request received 412. Explicitly choosing **Save Name** after seeing Public saved the edit. [Application checks](../tests/application.test.ts) also cover an already accepted edit retried after publication.
+
+### Can a retry undo a later correction?
+
+Reopen Rooms after changing Metal studio to Metal workshop. The grid and YAML showed the correction under the same IDs with the other two Rooms unchanged. Hold the next edit’s reply after commit, make a different correction in another tab, drop the first reply and retry. Both the reloaded grid and YAML retained the later Unicode text. At 390 px, adding a fourth Room and cancelling the typing left one extra blank Room in YAML. The unsubmitted text stayed out.
+
+The [shared scenarios](../tests/features/publish-rooms.feature) include two corrections during a publication outage. That example passed on its first complete run. It stays because it checks that the independent reader catches up to the last edit under the original ID after an outage. The application retry test separately counts accepted events and checks conflicting reuse.
+
+### Live boundary
+
+This host has no Docker. The [Group Host and Compose demo tests](iterations/003-publish-the-rooms-view/reproduce.md) still need a run on the pinned image, including the new Rooms update scope, stale swap rejection and same-ID readback. The [Rooms workflow](../.github/workflows/rooms.yml) runs these checks on a pull request. Use a fresh demo grant and one Cells host per demo.

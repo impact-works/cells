@@ -52,5 +52,5 @@ Watch for edits leaking through invalid paths, lost replies overwriting newer va
 ## Delivery
 
 - [x] Update the [domain model](../../domain-model.md), demo instructions, affected visual guidance and scenario links. Keep one source per example.
-- [ ] Run `npm run verify` on a clean copy. Expect all four drivers and regression checks to pass. Inspect the rendered grid and independently replay the first working example, including a change during an outstanding save. Record remaining live-service gaps.
-- [ ] Review the whole branch, reproduce material findings, recheck fixes and record results before handing over.
+- [x] Run `npm run verify` on a clean copy. Expect all four drivers and regression checks to pass. Inspect the rendered grid and independently replay the first working example, including a change during an outstanding save. Record remaining [live-service gaps](../../verification.md#iteration-005--edit-a-cell).
+- [x] Review the whole branch, reproduce material findings, recheck fixes and record results before handing over.

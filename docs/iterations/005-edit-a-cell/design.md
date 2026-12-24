@@ -45,7 +45,7 @@ An already matching delivery succeeds on readback. Update a known earlier Room v
 
 ### One host per demo
 
-Run a single Cells host against the demo, with one delivery consumer. Multiple tabs can use the same host. Each Room update checks the observed record CID. A Name that changes and changes back has its original CID again. With independent publishers, a delayed write could then replace the newer revision. Supporting concurrent hosts would require coordination across both private streams and public writes.
+Run a single Cells host against the demo, with one delivery consumer. Multiple tabs can use the same host. Each Room update checks the observed record CID. A Name that changes and changes back has its original CID again. A delayed write could then replace the newer revision if two publishers run concurrently, or if the repository processes a timed-out request after a later delivery. Supporting concurrent hosts would require coordination across both private streams and public writes.
 
 ## What the builder must verify
 
