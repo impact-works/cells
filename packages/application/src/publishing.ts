@@ -37,6 +37,12 @@ export type PublishViewResult =
   | { type: "ViewMadePublic" }
   | { type: "ReviewRequired"; preview: PublicationPreview };
 
+export class PublicationChanged extends Error {
+  constructor() {
+    super("View is now public");
+  }
+}
+
 type Publication = { revision: string; destination: PublicDestination };
 export type PublishingEvent =
   | { type: "ViewMadePublic"; data: Publication & { path: TablePath; accountId: string; fieldId: string } }
@@ -103,6 +109,10 @@ export function createPublishing({ store, accountId, preconfiguredOrganization, 
   }
 
   return {
+    async requirePrivate(path: TablePath) {
+      const { events } = await store.read(publishingStream(path));
+      if (events[0]?.type === "ViewMadePublic") throw new PublicationChanged();
+    },
     async preview(path: TablePath) {
       return summarize(await inspect(path));
     },

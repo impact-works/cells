@@ -1,5 +1,5 @@
 import { approval } from "@cells/application/review";
-import { commandSchema, querySchema, tablePathSchema, ConflictingId, Unavailable, type Cells } from "@cells/application";
+import { commandSchema, querySchema, tablePathSchema, ConflictingId, PublicationChanged, Unavailable, type Cells } from "@cells/application";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -17,6 +17,7 @@ async function reply(operation: string, run: () => Promise<Record<string, unknow
     let text = "Cells request failed";
     if (error instanceof Unavailable) text = "Unavailable";
     else if (error instanceof ConflictingId) text = "ID already used for a different request";
+    else if (error instanceof PublicationChanged) text = error.message;
     else reportFailure("MCP", operation, error);
     return { isError: true, content: [{ type: "text", text }] };
   }
@@ -30,7 +31,7 @@ export function createMcpServer(cells: Cells): McpServer {
     CreateDatabase: ["create_database", "Create a Database in an Organization using a new UUID."],
     CreateTable: ["create_table", "Create a Table with a Text Primary field called Name using a new UUID."],
     AddRecord: ["add_record", "Add a record with a Name value to a Table using a new UUID. The Name can be empty."],
-    EditCell: ["edit_cell", "Edit a Name Cell using a new edit UUID. An empty value clears the Name."],
+    EditCell: ["edit_cell", "Edit a Name Cell using a new edit UUID. An empty value clears the Name. Set onlyIfPrivate to true to require the View to still be private."],
   } as const;
   for (const schema of commandSchema.options) {
     const { type: kind, ...fields } = schema.shape;

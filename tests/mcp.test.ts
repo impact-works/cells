@@ -66,11 +66,18 @@ test("MCP discovers typed tools with full ancestry", async (t) => {
     assert.equal(inputSchema.type, "object");
     assert.equal(inputSchema.additionalProperties, false);
     const expected = fields[name]!.toSorted();
-    assert.deepEqual(Object.keys(inputSchema.properties ?? {}).sort(), expected);
+    const properties = name === "edit_cell" ? [...expected, "onlyIfPrivate"].sort() : expected;
+    assert.deepEqual(Object.keys(inputSchema.properties ?? {}).sort(), properties);
     assert.deepEqual(inputSchema.required?.toSorted() ?? [], expected);
-    for (const property of Object.values(inputSchema.properties ?? {})) {
+    for (const [key, property] of Object.entries(inputSchema.properties ?? {})) {
       assert.ok(property && typeof property === "object" && "type" in property);
-      assert.equal(property.type, "string");
+      if (key === "onlyIfPrivate") {
+        assert.equal(property.type, "boolean");
+        assert.ok("const" in property);
+        assert.equal(property.const, true);
+      } else {
+        assert.equal(property.type, "string");
+      }
     }
   }
 });
@@ -98,7 +105,7 @@ test("MCP uses the host Account", async (t) => {
     assert.ok(field);
     assert.deepEqual(original.records, [{ id: record.id, values: { [field.id]: "Sam" } }]);
     edit = { ...path, id: randomUUID(), recordId: record.id, fieldId: field.id, value: "" };
-    const result = await colleen.callTool({ name: "edit_cell", arguments: edit });
+    const result = await colleen.callTool({ name: "edit_cell", arguments: { ...edit, onlyIfPrivate: true } });
     assert.equal(result.isError, undefined, JSON.stringify(result));
     assert.deepEqual(result.structuredContent, { id: edit.id });
     beforeRestart = tableView((await colleen.callTool({ name: "open_table", arguments: path })).structuredContent);

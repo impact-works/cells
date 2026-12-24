@@ -16,7 +16,10 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("CreateDatabase"), id, ...organization.shape, name }),
   z.strictObject({ type: z.literal("CreateTable"), id, ...database.shape, name }),
   z.strictObject({ type: z.literal("AddRecord"), id, ...tablePathSchema.shape, name: z.string() }),
-  z.strictObject({ type: z.literal("EditCell"), id, ...tablePathSchema.shape, recordId: id, fieldId: id, value: z.string() }),
+  z.strictObject({
+    type: z.literal("EditCell"), id, ...tablePathSchema.shape, recordId: id, fieldId: id, value: z.string(),
+    onlyIfPrivate: z.literal(true).optional(),
+  }),
 ]);
 
 export const querySchema = z.discriminatedUnion("type", [

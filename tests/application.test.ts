@@ -171,6 +171,40 @@ test("an edit expires the reviewed revision without changing the Room count", as
   assert.match(result.preview.message, /future edits/i);
 });
 
+test("a private edit precondition protects drafts after another session publishes", async () => {
+  const { store, path, record } = await prepareRoster();
+  const options = {
+    store, accountId: "colleen", newId: randomUUID,
+    publishing: { path, destination: {
+      origin: "http://127.0.0.1:42600", repo: "did:plc:abcdefghijklmnopqrstuvwx", collection: "test.nclt.room",
+    } },
+  };
+  const cells = createCells(options);
+  const publisher = createCells(options);
+  await cells.execute(record);
+  const [field] = (await openTable(cells, path)).fields;
+  assert.ok(field);
+  const accepted = {
+    type: "EditCell", ...path, id: randomUUID(), recordId: record.id, fieldId: field.id, value: "Sammy", onlyIfPrivate: true,
+  } as const;
+  assert.deepEqual(await cells.execute(accepted), { id: accepted.id });
+  const preview = await publisher.query({ type: "PreviewPublication", ...path });
+  assert.equal(preview.type, "PreviewPublication");
+  assert.deepEqual(await publisher.publishView(approval(preview)), { type: "ViewMadePublic" });
+
+  const draft = { ...accepted, id: randomUUID(), value: "Samuel" };
+  await assert.rejects(cells.execute(draft), { message: "View is now public" });
+  await assert.rejects(cells.execute({ ...draft, recordId: randomUUID() }), Unavailable);
+  await assert.rejects(asAccount(store, "matt").execute(draft), Unavailable);
+  assert.deepEqual(await cells.execute(accepted), { id: accepted.id });
+  assert.deepEqual((await openTable(cells, path)).records, [{ id: record.id, values: { [field.id]: "Sammy" } }]);
+  assert.equal((await store.read(databaseStream(path))).version, BigInt(preview.revision));
+
+  const { onlyIfPrivate: _, ...approved } = draft;
+  assert.deepEqual(await cells.execute(approved), { id: draft.id });
+  assert.deepEqual((await openTable(cells, path)).records, [{ id: record.id, values: { [field.id]: "Samuel" } }]);
+});
+
 for (const type of ["CreateOrganization", "CreateDatabase", "CreateTable"] as const) {
   for (const name of ["", " \t\n\u00a0"]) {
     test(`${type} rejects a ${name ? "whitespace-only" : "zero-length"} Name`, async () => {
