@@ -81,7 +81,7 @@ export function PublicationControl({ path, initialStatus, disabled, onUnavailabl
         <span>{status.phase === "Publishing" ? "Publishing…" : status.phase}</span>
         <span className="publication-hint">{status.retrying
           ? "Cells will retry automatically."
-          : "New Rooms become public automatically."}</span>
+          : "New Rooms and edits appear automatically."}</span>
       </> : <span className="publication-hint">{checkMessage}</span>}
     </div>;
   }

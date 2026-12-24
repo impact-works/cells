@@ -36,22 +36,94 @@ async function loseCommittedReply(route: Route, origin: string | undefined, hold
   await failRequest(route);
 }
 
-test("draft saves once and retains its identity on retry", async (t) => {
-  const app = await session(t);
-  await createRoster(app);
-  const { page } = app;
-  const add = button(page, "Add record");
+async function editName(page: Page, previous: string, value: string) {
+  await page.getByRole("cell", { name: previous, exact: true }).dblclick();
   const draft = editorFor(page);
-  const nameCells = nameCellsFor(page);
-  await screenshot(page, "desktop-empty-table");
+  await draft.fill(value);
+  return draft;
+}
 
-  await add.click();
+test("Add record saves a blank row even if typing is cancelled", async (t) => {
+  const app = await session(t);
+  const path = await createRoster(app);
+  const { page } = app;
+  await screenshot(page, "desktop-empty-table");
+  const attempts: Command[] = [];
+  await page.route("**/api/execute", (route) => {
+    attempts.push(route.request().postDataJSON());
+    return route.continue();
+  });
+  const draft = await beginDraft(page, "Cancelled");
   assert.ok(await draft.evaluate((input) => input === document.activeElement));
+  await draft.press("Escape");
+  await draft.waitFor({ state: "hidden" });
+  const cell = nameCellsFor(page);
+  assert.equal(await cell.count(), 1);
+  assert.equal(await cell.textContent(), "");
+  await page.reload();
+  await nameCellsFor(page).waitFor();
+  assert.deepEqual(await nameCellsFor(page).allTextContents(), [""]);
+  assert.equal((await app.driver.openTable(path)).type, "OpenTable");
+  assert.deepEqual(attempts.map(({ type }) => type), ["AddRecord"]);
+});
+
+test("Name Cell edits support replacement typing, Enter, Tab, Escape and Delete", async (t) => {
+  const app = await session(t);
+  const path = await createRoster(app);
+  await app.driver.addRecord(path, "Sam");
+  await app.driver.addRecord(path, "Taylor");
+  const { page } = app;
+  const cells = nameCellsFor(page);
+  const draft = editorFor(page);
+  const attempts: Command[] = [];
+  await page.route("**/api/execute", (route) => {
+    attempts.push(route.request().postDataJSON());
+    return route.continue();
+  });
+
+  await cells.first().click();
+  assert.equal(await draft.count(), 0);
+  await page.keyboard.type("Sammy");
+  assert.equal(await draft.inputValue({ timeout: 3_000 }), "Sammy");
+  await draft.press("Enter");
+  await cells.first().filter({ hasText: "Sammy" }).waitFor();
+  await page.locator("tr[data-record-id] td:focus").and(cells.nth(1)).waitFor({ timeout: 3_000 });
+
+  await cells.nth(1).dblclick();
+  assert.equal(await draft.inputValue(), "Taylor");
+  await draft.fill(" T. ");
+  await draft.press("Tab");
+  await draft.waitFor({ state: "hidden" });
+  assert.deepEqual(await cells.allTextContents(), ["Sammy", " T. "]);
+
+  await cells.nth(1).dblclick();
   await draft.fill("Cancelled");
   await draft.press("Escape");
   await draft.waitFor({ state: "hidden" });
-  await page.waitForFunction(() => document.activeElement?.textContent?.includes("Add record"));
-  assert.equal(await nameCells.count(), 0);
+  assert.equal(await cells.nth(1).textContent(), " T. ");
+
+  await cells.nth(1).dblclick();
+  await page.getByRole("columnheader", { name: "Name" }).click();
+  await draft.waitFor({ state: "hidden" });
+  assert.equal(attempts.length, 2);
+
+  await cells.nth(1).click();
+  await page.keyboard.press("Delete");
+  await draft.waitFor({ state: "hidden" });
+  assert.deepEqual(await cells.allTextContents(), ["Sammy", ""]);
+  assert.equal(attempts.length, 3);
+});
+
+test("edit saves once and retains its identity on retry", async (t) => {
+  const app = await session(t);
+  const path = await createRoster(app);
+  await app.driver.addRecord(path, "Sam");
+  const { page } = app;
+  const draft = editorFor(page);
+  const nameCells = nameCellsFor(page);
+  await nameCells.first().dblclick();
+  await draft.fill("Sammy");
+  await screenshot(page, "desktop-editing-draft");
 
   const attempts: Command[] = [];
   const release = Promise.withResolvers<void>();
@@ -64,15 +136,11 @@ test("draft saves once and retains its identity on retry", async (t) => {
     }
   });
 
-  await add.click();
-  await draft.fill("Sam");
-  await screenshot(page, "desktop-editing-draft");
   await draft.press("Enter");
   try {
     await page.getByText("Saving…", { exact: true }).waitFor();
-    assert.equal(await draft.inputValue(), "Sam");
-    assert.equal(await nameCells.count(), 0);
-    assert.ok(await page.getByText("0 records", { exact: true }).isVisible());
+    assert.equal(await draft.inputValue(), "Sammy");
+    assert.ok(await page.getByText("1 record", { exact: true }).isVisible());
     await draft.press("Enter");
     await page.getByRole("columnheader", { name: "Name" }).click();
   } finally {
@@ -81,25 +149,16 @@ test("draft saves once and retains its identity on retry", async (t) => {
 
   const retryButton = button(page, "Retry save");
   await retryButton.waitFor();
-  assert.equal(await draft.inputValue(), "Sam");
+  assert.equal(await draft.inputValue(), "Sammy");
   await screenshot(page, "desktop-failed-draft");
   await retryButton.click();
   await draft.waitFor({ state: "hidden" });
   assert.equal(attempts.length, 2);
   assert.ok(attempts[0]?.id);
   assert.deepEqual(attempts[1], attempts[0]);
-  assert.equal(await nameCells.count(), 1);
-  assert.equal(await nameCells.first().innerText(), "Sam");
-  assert.ok(await page.getByText("1 record", { exact: true }).isVisible());
+  assert.deepEqual(await nameCells.allTextContents(), ["Sammy"]);
   await nameCells.first().click();
   await screenshot(page, "desktop-populated-grid");
-
-  await add.click();
-  await draft.fill("Taylor");
-  await page.getByRole("columnheader", { name: "Name" }).click();
-  await draft.waitFor({ state: "hidden" });
-  assert.deepEqual(await nameCells.allInnerTexts(), ["Sam", "Taylor"]);
-  assert.equal(attempts.length, 3);
 });
 
 test("private link unavailable", async (t) => {
@@ -240,8 +299,9 @@ test("narrow screens keep home and the grid usable", async (t) => {
   await screenshot(page, "narrow-initial-empty-home");
   const path = await createRoster(app);
   await screenshot(page, "narrow-empty-table");
-  await page.route("**/api/execute", failRequest, { times: 1 });
   const draft = await beginDraft(page, "Sam");
+  await screenshot(page, "narrow-editing-draft");
+  await page.route("**/api/execute", failRequest, { times: 1 });
   await draft.press("Enter");
   const retry = button(page, "Retry save");
   await retry.waitFor();
@@ -368,25 +428,26 @@ test("access denial clears an already open private Table", async (t) => {
   const { page } = app;
   await app.changeHostAccount("matt");
 
-  const draft = await beginDraft(page, "Taylor");
+  const draft = await editName(page, "Sam", "Taylor");
   await draft.press("Enter");
   await page.getByRole("heading", { name: "Table unavailable" }).waitFor();
   assert.equal(await page.getByRole("table").count(), 0);
   await assertAbsent(page, "Wildflower Ski Days", "Kids", "Sam", "Taylor");
 });
 
-test("dismissing a failed record draft shows a write that already committed", async (t) => {
+test("dismissing a failed Name Cell edit shows a write that already committed", async (t) => {
   const app = await session(t);
-  await createRoster(app);
+  const path = await createRoster(app);
+  await app.driver.addRecord(path, "Sam");
   const { page } = app;
   await page.route("**/api/execute", (route) => loseCommittedReply(route, app.origin), { times: 1 });
 
-  const draft = await beginDraft(page, "Sam");
+  const draft = await editName(page, "Sam", "Sammy");
   await draft.press("Enter");
   await button(page, "Retry save").waitFor();
   await draft.press("Escape");
   await draft.waitFor({ state: "hidden" });
-  assert.deepEqual(await nameCellsFor(page).allInnerTexts(), ["Sam"]);
+  assert.deepEqual(await nameCellsFor(page).allInnerTexts(), ["Sammy"]);
   assert.ok(await page.getByText("1 record", { exact: true }).isVisible());
 });
 
@@ -404,9 +465,10 @@ test("dismissing a failed creation dialog refreshes the committed list", async (
   assert.equal(await link.count(), 1);
 });
 
-test("refreshing an acknowledged record does not submit it again", async (t) => {
+test("refreshing an acknowledged Name edit does not submit it again", async (t) => {
   const app = await session(t);
-  await createRoster(app);
+  const path = await createRoster(app);
+  await app.driver.addRecord(path, "Sam");
   const { page } = app;
   let writes = 0;
   await page.route("**/api/execute", (route) => {
@@ -414,13 +476,13 @@ test("refreshing an acknowledged record does not submit it again", async (t) => 
     return route.continue();
   });
   await page.route("**/api/query", failRequest, { times: 1 });
-  const draft = await beginDraft(page, "Sam");
+  const draft = await editName(page, "Sam", "Sammy");
   await draft.press("Enter");
-  await page.getByRole("alert").getByText("Record saved. Couldn’t refresh the Table.").waitFor();
-  assert.equal(await draft.inputValue(), "Sam");
+  await page.getByRole("alert").getByText("Name saved. Couldn’t refresh the Table.").waitFor();
+  assert.equal(await draft.inputValue(), "Sammy");
   await button(page, "Retry refresh").click();
   await draft.waitFor({ state: "hidden" });
-  assert.deepEqual(await nameCellsFor(page).allInnerTexts(), ["Sam"]);
+  assert.deepEqual(await nameCellsFor(page).allInnerTexts(), ["Sammy"]);
   assert.equal(writes, 1);
 });
 
@@ -428,7 +490,7 @@ test("a Table link waits for the draft save and leaves failures visible", async 
   const app = await session(t);
   const kids = await createRoster(app);
   const tableId = await app.driver.createTable(kids, "Seasons");
-  await app.driver.openTable(kids);
+  await app.driver.addRecord(kids, "Sam");
   const { page } = app;
   const release = Promise.withResolvers<void>();
   await page.route("**/api/execute", async (route) => {
@@ -436,7 +498,7 @@ test("a Table link waits for the draft save and leaves failures visible", async 
     await failRequest(route);
   }, { times: 1 });
   const seasons = page.getByRole("link", { name: "Seasons", exact: true });
-  const draft = await beginDraft(page, "Sam");
+  const draft = await editName(page, "Sam", "Sammy");
   try {
     await seasons.click();
     await page.getByText("Saving…", { exact: true }).waitFor();
@@ -445,31 +507,41 @@ test("a Table link waits for the draft save and leaves failures visible", async 
     release.resolve();
   }
   await button(page, "Retry save").waitFor();
-  assert.equal(await draft.inputValue(), "Sam");
+  assert.equal(await draft.inputValue(), "Sammy");
   await button(page, "Retry save").click();
-  await page.getByRole("cell", { name: "Sam" }).waitFor();
+  await page.getByRole("cell", { name: "Sammy" }).waitFor();
 
-  await beginDraft(page, "Taylor");
+  await editName(page, "Sammy", "Taylor");
   await seasons.click();
   await page.waitForURL("**" + tablePath({ ...kids, tableId }));
   await page.getByRole("link", { name: "Kids", exact: true }).click();
   await page.getByRole("cell", { name: "Taylor" }).waitFor();
 });
 
-test("composition Enter keeps the draft and blur keeps the chosen cell focused", async (t) => {
+test("composition and switching tabs retain the draft, and click away keeps the chosen focus", async (t) => {
   const app = await session(t);
   const path = await createRoster(app);
   await app.driver.addRecord(path, "Sam");
   const { page } = app;
   await button(page, "Add record").click();
   const draft = editorFor(page);
-  await page.locator('input[aria-label="Record name"]:focus').waitFor();
+  await draft.and(page.locator(":focus")).waitFor();
   await draft.fill("Taylor");
   await draft.dispatchEvent("keydown", { key: "Enter", isComposing: true });
   assert.equal(await draft.inputValue(), "Taylor");
   assert.ok(await draft.isEditable());
   assert.ok(await draft.evaluate((input) => input === document.activeElement));
-  assert.deepEqual(await nameCellsFor(page).allInnerTexts(), ["Sam"]);
+  assert.deepEqual(await nameCellsFor(page).allInnerTexts(), ["Sam", ""]);
+
+  const other = await page.context().newPage();
+  await other.bringToFront();
+  assert.equal(await page.evaluate(() => document.hasFocus()), false);
+  await draft.evaluate((input) => input.blur());
+  assert.equal(await draft.inputValue(), "Taylor");
+  assert.ok(await draft.isEditable());
+  await other.close();
+  await page.bringToFront();
+  await draft.focus();
 
   const chosen = page.getByRole("cell", { name: "Sam", exact: true });
   await chosen.click();
@@ -788,10 +860,10 @@ for (const outage of [true, false]) {
       await page.unroute("**/api/query", refusePublicationStatus);
       await page.getByText("Private", { exact: true }).waitFor();
     }
-    const draft = await beginDraft(page, "Studio: North");
+    const draft = await editName(page, "Gallery", "Studio: North");
     let writes = 0;
     await page.route("**/api/execute", (route) => {
-      if (route.request().postDataJSON().type === "AddRecord") writes++;
+      if (route.request().postDataJSON().type === "EditCell") writes++;
       return route.continue();
     });
 
@@ -820,7 +892,7 @@ for (const outage of [true, false]) {
     await page.getByRole("columnheader", { name: "Name" }).click();
     assert.equal(await draft.inputValue({ timeout: 3_000 }), "Studio: North");
     assert.equal(writes, 0);
-    await button(page, "Save record").click();
+    await button(page, "Save Name").click();
     await page.getByRole("cell", { name: "Studio: North", exact: true }).waitFor();
     assert.equal(writes, 1);
 

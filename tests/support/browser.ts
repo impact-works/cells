@@ -131,7 +131,8 @@ async function observeTable(page: Page, path: TablePath): Promise<TableResult> {
     assert.ok(await row.isVisible());
     const id = await row.getAttribute("data-record-id");
     assert.ok(id);
-    const name = await row.locator(`td[data-field-id="${fieldId}"]`).innerText();
+    const name = await row.locator(`td[data-field-id="${fieldId}"]`).textContent();
+    assert.ok(name !== null);
     return { id, values: { [fieldId]: name } };
   }));
   return { type: "OpenTable", table, fields: [{ id: fieldId, name: "Name", type: "Text" }], records };
@@ -243,7 +244,9 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
     const saved = await observeTable(target, path);
     assert.equal(saved.type, "OpenTable");
     const last = saved.records.at(-1);
-    assert.ok(last);
+    const field = saved.fields[0];
+    assert.ok(last && field);
+    assert.equal(last.values[field.id], name);
     return last.id;
   }
 
@@ -317,9 +320,11 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
       return outcome;
     },
     async publicationStatus(path) {
+      const onTable = page.url().endsWith(tablePath(path));
+      const privateGrid = onTable && !repo;
       const [status] = await Promise.all([
         responseFor("GetPublicationStatus", path.tableId),
-        page.url().endsWith(tablePath(path)) ? undefined : driver.openTable(path),
+        privateGrid ? page.reload() : onTable ? undefined : driver.openTable(path),
       ]);
       return status;
     },
@@ -364,6 +369,16 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
       } finally {
         await tab.close();
       }
+    },
+    async editCell(path, recordId, fieldId, value) {
+      assert.equal((await openTable(page, path)).type, "OpenTable");
+      const cell = nameCellsFor(page).and(page.locator(`tr[data-record-id="${recordId}"] td[data-field-id="${fieldId}"]`));
+      await cell.dblclick();
+      const draft = editorFor(page);
+      await draft.fill(value, { timeout: 3_000 });
+      await draft.press("Enter");
+      await draft.waitFor({ state: "hidden" });
+      assert.equal(await cell.textContent(), value);
     },
     async listOrganizations() {
       await visibleHome();

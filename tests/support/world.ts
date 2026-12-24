@@ -16,6 +16,7 @@ export interface Driver {
   createDatabase(path: OrganizationPath, name: string): Promise<string>;
   createTable(path: DatabasePath, name: string): Promise<string>;
   addRecord(path: TablePath, name: string): Promise<string>;
+  editCell(path: TablePath, recordId: string, fieldId: string, value: string): Promise<void>;
   listOrganizations(): Promise<NamedEntity[]>;
   listDatabases(path: OrganizationPath): Promise<NamedEntity[]>;
   listTables(path: DatabasePath): Promise<NamedEntity[]>;

@@ -1,4 +1,6 @@
 Feature: Keeping a private Table
+  An administrator edits a Cell (EditCell → CellEdited).
+
   Rule: The creator can find the Databases in their Organization
     Scenario: Colleen sets up Wildflower
       Given Colleen has an Account with no Organizations
@@ -24,3 +26,11 @@ Feature: Keeping a private Table
       Given Colleen has added "Sam" to Wildflower’s "Kids" Table
       When Matt tries to open "Kids" from an unrelated Account
       Then he cannot see the Table or its records
+
+  Rule: An edit changes only the selected Cell
+    Scenario: Colleen distinguishes two children called Sam
+      Given Colleen administers a private Kids Table with two records named "Sam"
+      When Colleen edits the second child's Name Cell to "Sammy"
+      Then on reopening Kids she sees "Sam" and "Sammy" in that order
+      And both records keep their original IDs
+      And Kids stays private

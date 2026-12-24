@@ -99,3 +99,35 @@ Then("he cannot see the Table or its records", async function () {
   assert.equal(this.denied.type, "Unavailable");
   assert.deepEqual(this.denied, missing);
 });
+
+Given("Colleen administers a private Kids Table with two records named {string}", async function (name: string) {
+  await createTable(this, "Wildflower Ski Days", "Kids");
+  await this.driver.addRecord(this.tablePath, name);
+  await this.driver.addRecord(this.tablePath, name);
+  this.saved = await this.openTable();
+});
+
+When("Colleen edits the second child's Name Cell to {string}", async function (value: string) {
+  const [field] = this.saved.fields;
+  const [, child] = this.saved.records;
+  assert.ok(field && child);
+  await this.driver.editCell(this.tablePath, child.id, field.id, value);
+});
+
+Then("on reopening Kids she sees {string} and {string} in that order", async function (first: string, second: string) {
+  await this.driver.restart();
+  this.reopened = await this.openTable();
+  const [field] = this.reopened.fields;
+  assert.ok(field);
+  assert.deepEqual(this.reopened.records.map(({ values }) => values[field.id]), [first, second]);
+});
+
+Then("both records keep their original IDs", function () {
+  assert.deepEqual(this.reopened.records.map(({ id }) => id), this.saved.records.map(({ id }) => id));
+});
+
+Then("Kids stays private", async function () {
+  const status = await this.driver.publicationStatus(this.tablePath);
+  assert.equal(status.phase, "Private");
+  await this.driver.observePublicationStatus?.(status);
+});
