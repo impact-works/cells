@@ -18,10 +18,10 @@ Each suite uses disposable Compose projects separate from the interactive demo. 
 Each Group Host test provisions fictional NCLT, founder Matt and an unlisted private Space, then tears down its project. A disposable identity vouches for Matt through service auth. The fixture uses OAuth pushed requests and member approval. Group Host enforces roles, DPoP proofs and the grant.
 
 - In the designated Space, read and create `test.nclt.event` records.
-- In the group’s public repository, create `com.atproto.lexicon.schema` and `test.nclt.room` records.
+- In the group’s public repository, create `com.atproto.lexicon.schema` and `test.nclt.room` records. [Iteration 005](../005-edit-a-cell/design.md) adds update permission only for `test.nclt.room`.
 
 ## What passes
 
 - **Group Host.** Two exact-version appends race. Verify the winner. A second process reopens the owner-only config, rotates the refresh token, appends privately and publishes a second Room. Anonymous readers see the Lexicon and records. A write outside the grant fails.
 - **MCP.** Confirm publication over stdio and stop Cells. The independent reader returns three Rooms as YAML. Restart rotates the refresh token and reopens the View without changing the public commit. Adding Pottery studio yields four distinct Rooms with original IDs intact. Adding a Tenant leaves YAML and commit unchanged. Check denied anonymous private reads, public collection names and CAR export.
-- **Playwright.** Open the launch link, check three private Rooms, reject a second launch and confirm publication. With Cells running, compare YAML before and after adding Pottery studio. Original IDs must survive. Cells uses Matt’s local PDS and Group Host grant. The reader gets only public connection details.
+- **Playwright.** Open the launch link, check three private Rooms, reject a second launch and confirm publication. With Cells running, compare YAML before and after changing Metal studio to Metal workshop, then adding Pottery studio. Original IDs must survive. Cells uses Matt’s local PDS and Group Host grant. The reader gets only public connection details.

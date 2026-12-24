@@ -33,9 +33,11 @@ npm run build
 npm start
 ```
 
-Open [Cells](http://127.0.0.1:4173) as Colleen. Create **Wildflower → Wildflower Ski Days → Kids** (Organization → Database → Table). Choose **Add record** and type **Sam** in **Name**, the only Field.
+Open [Cells](http://127.0.0.1:4173) as Colleen. Create **Wildflower → Wildflower Ski Days → Kids** (Organization → Database → Table). Choose **Add record**. Cells saves a blank row immediately. Type **Sam** in **Name**, the only Field, and press Enter.
 
-- Enter or clicking outside saves. Escape cancels. **Retry save** resends the same draft.
+- Double-click a Name to edit it, or select the Cell and type to replace it. Enter, Tab or clicking away saves. Delete clears a selected Name.
+- Escape discards typing. A new row stays in the Table even if its Name is blank.
+- **Retry save** resends the same edit. Retrying an edit that already succeeded keeps any later correction.
 - Save before using Back or reloading. Either can discard a draft without warning.
 - Restart and reopen Kids from home. Sam should appear once.
 
@@ -47,7 +49,7 @@ For MCP, stop the HTTP host and have your client launch the following command fr
 npm --silent run mcp -- cells.sqlite colleen
 ```
 
-Find the IDs with `list_organizations`, `list_databases` and `list_tables`, then call `open_table`. This demo stops at saving records. Sign-up, schema changes, editing saved records, sharing and publishing are outside [iteration 001](docs/iterations/001-first-private-table/design.md). See its [plan](docs/iterations/001-first-private-table/plan.md) and [executable examples](tests/features/private-table.feature).
+Find the IDs with `list_organizations`, `list_databases` and `list_tables`, then call `open_table`. Call `edit_cell` with `organizationId`, `databaseId`, `tableId`, `recordId`, `fieldId`, the new text in `value` and a fresh UUID in `id`. Reuse that UUID only to retry the same edit. Set `onlyIfPrivate` to `true` to reject a new edit if the View has become public. See [Edit a Cell](docs/iterations/005-edit-a-cell/design.md) and the [private Table examples](tests/features/private-table.feature).
 
 For [verification](docs/verification.md), install Chromium once with `npx playwright install chromium` or set `CELLS_CHROMIUM_EXECUTABLE` to an existing executable’s absolute path. Run `npm run verify` for the full suite or `npm run test:browser` for the UI build, scenarios, draft recovery and browser-to-MCP restart. Browser tests use isolated loopback ports. Neither suite needs Docker.
 
@@ -67,9 +69,12 @@ Leave Cells running. In a second terminal in the same checkout, run the [indepen
 npm run --silent demo:yaml
 ```
 
-It reads Group Host without a grant and prints IDs and Names in ID order. Add **Pottery studio** in Cells, press Enter, wait for Published and rerun the reader. Expect a fourth Room and the same three original IDs.
+It reads Group Host without a grant and prints IDs and Names in ID order. Double-click **Metal studio**, change it to **Metal workshop** and press Enter. Once the update reaches **Published**, rerun the reader. The same three IDs should appear. Only the Name for Metal studio changes.
 
-- Run one launcher at a time. Protect the owner-only credentials in `~/.cells/cells-rooms-demo/`.
+Adding a Room can publish its blank Name before you type. Clearing a Name keeps the Room and its public ID. The reader shows `name: ""`.
+
+- A demo created before iteration 005 has permission to create public Rooms only. To try public edits, use a fresh demo. Keep any data you need before resetting.
+- Run one Cells host at a time for NCLT. Stop the web host before starting MCP with the same grant. Protect the owner-only credentials in `~/.cells/cells-rooms-demo/`.
 - Ctrl+C stops the UI. Docker services stay up. Run `npm run demo` to resume.
 - After an interruption, retry the command. For build failures, check Docker’s access to npm, Docker Hub and GitHub Container Registry.
 - If setup reports partial state, Docker lost data or a grant refresh was interrupted, stop the UI and run `npm run demo:reset`. **Reset deletes the demo network, records and credentials.** The next launch starts private.
@@ -78,7 +83,7 @@ See the [publication examples](tests/features/publish-rooms.feature), [live chec
 
 ### Run the private AT Protocol storage experiment
 
-The [emmett-atproto adapter](packages/emmett-atproto/README.md) stores private history in a Space. The [002 runbook](docs/iterations/002-emmett-atproto/reproduce.md) provisions a disposable local PDS and runs protocol checks, cold replay and four private Table scenarios.
+The [emmett-atproto adapter](packages/emmett-atproto/README.md) stores private history in a Space. The [002 runbook](docs/iterations/002-emmett-atproto/reproduce.md) provisions a disposable local PDS and runs protocol checks, cold replay and the private Table scenarios.
 
 ## Background
 

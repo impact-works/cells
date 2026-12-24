@@ -1,6 +1,6 @@
 # 005 · Edit a Cell
 
-Draft for review
+[Implementation plan](plan.md)
 
 Matt wants to correct a Room's Name without breaking the website's reference to it. Colleen needs the same edit in a private Table. Both examples are fictional.
 
@@ -27,45 +27,7 @@ For recovery, deliver the latest approved View contents. Delivering every interm
 
 ## Acceptance examples
 
-These examples extend the [private Table](../../../tests/features/private-table.feature) and [Rooms](../../../tests/features/publish-rooms.feature) features. Move them into the suite as they become executable. Keep gesture checks in the browser and the lost-reply check at the command boundary.
-
-```gherkin
-Feature: Editing the Name Cell
-  An administrator edits a Cell (EditCell → CellEdited).
-  A completed Publication follows public verification (RecordPublication → PublicationCompleted).
-
-  Rule: An edit changes only the selected Cell
-    Scenario: Colleen distinguishes two children called Sam
-      Given Colleen administers a private Kids Table with two records named "Sam"
-      When Colleen edits the second child's Name Cell to "Sammy"
-      Then on reopening Kids she sees "Sam" and "Sammy" in that order
-      And both records keep their original IDs
-      And Kids stays private
-
-  Rule: The last edit accepted by Cells wins
-    Scenario: An earlier edit succeeded but its reply was lost
-      Given Matt edited a Room's Name Cell from "Metal studio" to "Metal workshop" and lost the reply
-      And a second edit to "Metal fabrication" succeeded in another tab
-      When Matt retries the first edit
-      Then the Name is still "Metal fabrication"
-      And the Cell has been edited exactly twice
-
-  Rule: A public View follows edits under the same public IDs
-    Scenario: Clearing a Name keeps the Room
-      Given "Gallery" is the only published Room
-      When Matt clears its Name Cell
-      Then Rooms still contains one record with a blank Name
-      And the website script eventually lists the same public ID once with an empty Name
-
-    Scenario: Public writes recover after two corrections
-      Given "Metal studio" is the only published Room
-      And only public writes are unavailable
-      When Matt edits its Name Cell to "Metal workshop" and then to "Metal fabrication"
-      Then Matt sees "Metal fabrication" and Public with Update pending
-      When public writes recover
-      Then the website script eventually lists only "Metal fabrication" under the original public ID
-      And Matt sees Rooms as Public and Published
-```
+The [private Table feature](../../../tests/features/private-table.feature) covers correcting the second of two children called Sam. The [Rooms feature](../../../tests/features/publish-rooms.feature) covers clearing a published Name and recovering after two corrections. The [application tests](../../../tests/application.test.ts) cover retrying an earlier edit after a later one succeeds. The [browser tests](../../../tests/browser.test.ts) cover gestures, focus and recovery.
 
 ## Changes to the [domain model](../../domain-model.md)
 
@@ -75,13 +37,19 @@ Feature: Editing the Name Cell
 
 Use a fresh edit ID per deliberate edit and reuse it on retry. After checking access, match the original accepted edit by ID within the Database, including actor, target and value. An exact retry returns success without appending. Conflicting reuse fails. Check an `AddRecord` retry against the original `RecordAdded`, even if the Name has since changed. No conflict dialog or client clock is needed.
 
+The grid sends `onlyIfPrivate: true` with an edit while it shows Private. The host serialises edits and publication for the Organization. If another tab publishes first, the host refuses the new edit. The grid retains the draft for explicit confirmation. Retrying an edit already accepted privately still succeeds. MCP callers can request the same safeguard.
+
 **Publishing** keeps the one `ViewMadePublic` decision. The Emmett consumer also reacts to `CellEdited` on the published Table. Deliver current Names to NCLT's public repository using the existing keys. The public ID is derived from the View and record identity. Keep the AT URI stable. An empty Name is the string `""`. The public record carries no edit history, actor or private ID.
 
 An already matching delivery succeeds on readback. Update a known earlier Room value in place, guard against overwriting a concurrent change and leave unexpected content alone. On retry, reread current state. Only after anonymous verification does the consumer send `RecordPublication` for the verified revision. A newer edit stays pending until verified. Keep I/O in the adapters.
 
+### One host per demo
+
+Run a single Cells host against the demo, with one delivery consumer. Multiple tabs can use the same host. Each Room update checks the observed record CID. A Name that changes and changes back has its original CID again. With independent publishers, a delayed write could then replace the newer revision. Supporting concurrent hosts would require coordination across both private streams and public writes.
+
 ## What the builder must verify
 
-The [current writer](../../../packages/local/src/public-repo.ts) only creates records. Prove an in-place update on the pinned Group Host with update permission limited to the Rooms collection. Keep the Lexicon unchanged and private event writes create-only. Check whether an existing demo grant needs explicit reprovisioning. Never silently reset a demo.
+Iteration 003’s [writer](../../../packages/local/src/public-repo.ts) could only create records. Prove an in-place update on the pinned Group Host with update permission limited to the Rooms collection. Keep the Lexicon unchanged and private event writes create-only. Check whether an existing demo grant needs explicit reprovisioning. Never silently reset a demo.
 
 Use the shared drivers for observable behaviour. Adapt existing tests that assume saved Cells are read-only or that Escape removes a new row. Check **+**, typing and Escape leave one blank row, and Enter followed by blur saves once. Reuse existing coverage where it already proves the rule. The builder can choose editor structure and the conditional write mechanism.
 

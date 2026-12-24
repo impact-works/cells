@@ -16,38 +16,41 @@ Each [Table](lexicon.md#data) starts empty with one Text Primary field, **Name**
 
 ## Organization and Database streams
 
-React and MCP use the [same commands and queries](../packages/application/src/index.ts). [Validation](../packages/application/src/schema.ts) normalises UUID case, rejects blank names and preserves other text verbatim. Each creation event includes the new ID and initiating Account ID.
+React and MCP use the [same commands and queries](../packages/application/src/index.ts). [Validation](../packages/application/src/schema.ts) normalises UUID case and requires nonblank Organization, Database and Table names. Record Names may be empty or repeated. Cells preserves entered text verbatim. Each creation event includes the new ID and initiating Account ID.
 
-| Command | First successful event | Other data |
+| Command | Event on first acceptance | Other data |
 | --- | --- | --- |
 | `CreateOrganization` | `OrganizationCreated` | Name |
 | `CreateDatabase` | `DatabaseCreated` | Name and Organization ID |
 | `CreateTable` | `TableCreated` | Name, Database ID and full Primary field definition including its ID |
 | `AddRecord` | `RecordAdded` | Table ID and Name keyed by Field ID |
+| `EditCell` | `CellEdited` | Edit ID, Account ID, Table ID, record ID, Field ID and new text |
 
 A local Organization stream holds its creation. Each [Database](../packages/application/src/database.ts) has a separate stream for creation, Tables, Fields and records. Iterations [001](iterations/001-first-private-table/design.md#model-for-this-example) and 002 mixed these events in one Organization stream. Since 003, Cells rejects mixed streams, leaves them intact and requires a fresh demo store.
 
-One host serialises writes per Organization to catch ID reuse across Databases. The [store](../packages/local/src/emmett.ts) checks the expected stream version. On conflict, Cells rechecks intent against current history. After a lost reply it checks for the original creation before reporting failure.
+One host serialises writes per Organization to catch ID reuse across Databases. The [store](../packages/local/src/emmett.ts) checks the expected stream version. On conflict, Cells rechecks intent against current history. After a lost reply it checks whether the command was accepted before reporting failure.
 
-[Queries](../packages/application/src/queries.ts) replay committed events without changing history. `ListOrganizations`, `ListDatabases` and `ListTables` build navigation. `OpenTable` takes the Primary field from `TableCreated` and rows from `RecordAdded`.
+[Queries](../packages/application/src/queries.ts) replay committed events without changing history. `ListOrganizations`, `ListDatabases` and `ListTables` build navigation. `OpenTable` takes the Primary field from `TableCreated`, adds rows in `RecordAdded` order and applies `CellEdited` to the matching record and Field.
+
+In [005](iterations/005-edit-a-cell/design.md), the last accepted edit wins. Each deliberate edit gets a new ID. After checking access and the target Cell, the Database checks the edit ID against its history. A retry of the same edit succeeds without applying it again. A different target, actor or value cannot reuse that ID. A retried addition still matches the original `RecordAdded`, even after the Name changes.
 
 ## Publishing the Rooms View
 
 In the [fictional Rooms example](iterations/003-publish-the-rooms-view/design.md), the Default View uses the Table path. Its revision is the position of the last Database event affecting that Table. Adding a Tenant leaves the Rooms revision unchanged.
 
 1. Matt approves publishing current and future Room Names. [Publishing](../packages/application/src/publishing.ts) handles `PublishView` and records `ViewMadePublic` once in the View’s stream.
-2. That event or a later Room’s `RecordAdded` prompts the [Emmett consumer](../packages/local/src/delivery.ts) to deliver the approved output and verify it through public reads.
+2. That event or a later `RecordAdded` or `CellEdited` in Rooms prompts the [Emmett consumer](../packages/local/src/delivery.ts) to deliver the approved output and verify it through public reads.
 3. The consumer sends `RecordPublication`. Publishing records `PublicationCompleted` for each newly verified revision. Status compares that revision with the latest change. Reading status makes no external writes.
 
-Group Host keeps Database and Publishing events in NCLT’s private Space. The public repository holds the Lexicon and Room records. The [independent reader](../scripts/rooms-yaml.mjs) retrieves stable IDs and Names even with Cells offline.
+Group Host keeps Database and Publishing events in NCLT’s private Space. The public repository holds the Lexicon and current Room records. A Name edit updates the same public key. The publisher can skip intermediate revisions while recovering. Clearing a Name publishes an empty string. The [independent reader](../scripts/rooms-yaml.mjs) retrieves stable IDs and Names even with Cells offline.
 
 ## Planned behaviour
 
-The [story map](story-maps/from-source-to-shared-data.md#proposed-first-iteration) includes sign-up, additional Fields, renaming, type changes, editing saved records and Links. Selective sharing and publishing arbitrary Views are also planned.
+The [story map](story-maps/from-source-to-shared-data.md#proposed-first-iteration) includes sign-up, additional Fields, renaming, type changes and Links. Selective sharing and publishing arbitrary Views are also planned.
 
 ### Record edits and Links
 
-Renaming the Primary field should preserve its ID, Text type and values. Edits will require separate access to the original creation for retries and the current value for `OpenTable`.
+Renaming the Primary field should preserve its ID, Text type and values.
 
 **Example.** A picker helps Colleen distinguish two Kids called Sam. She links the second Sam to a Season and corrects the name to Sammy. The Link points to the record ID, so the Season shows Sammy and the first Sam stays unlinked.
 

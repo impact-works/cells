@@ -1,6 +1,6 @@
 # From source data to shared data
 
-**Draft story map.** The original first iteration proposal shows the wider editing journey. [001](../iterations/001-first-private-table/design.md) delivered the first private Table and [002](../iterations/002-emmett-atproto/design.md) tested private event storage. For 003 we’re taking a narrow slice of the 606 journey using only the Name Field.
+**Draft story map.** The original first iteration proposal shows the wider editing journey. [001](../iterations/001-first-private-table/design.md) delivered the first private Table and [002](../iterations/002-emmett-atproto/design.md) tested private event storage. [003](../iterations/003-publish-the-rooms-view/design.md) published the 606 Rooms View. [005](../iterations/005-edit-a-cell/design.md) connects **Edit a record by hand** to automatic updates in the same public View, using only the Name Field.
 
 ![Story map with five activities across the top and stories grouped into the original proposal, iteration 003, follow-ons and deferred cards. Each card is marked Wildflower, 606, or both.](from-source-to-shared-data.png)
 
