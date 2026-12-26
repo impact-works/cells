@@ -12,7 +12,7 @@ export class Unavailable extends Error {
 
 export class ConflictingId extends Error {
   constructor() {
-    super("ID already used for a different creation");
+    super("ID already used for a different request");
   }
 }
 

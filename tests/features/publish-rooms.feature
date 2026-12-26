@@ -1,6 +1,7 @@
 Feature: Keeping the 606 Rooms View public
   Matt publishes the View once (PublishView → ViewMadePublic).
   Adding a Room changes the View (AddRecord → RecordAdded).
+  Editing a Name changes the same Room (EditCell → CellEdited).
   After verifying each delivery, Cells records the completed Publication
   for that revision (RecordPublication → PublicationCompleted).
 
@@ -95,3 +96,19 @@ Feature: Keeping the 606 Rooms View public
       When the website script reads the public View twice while Cells is stopped
       Then both YAML files are identical
       And each contains only two entries named "Studio" with different stable IDs
+
+  Rule: A public View follows edits under the same public IDs
+    Scenario: Clearing a Name keeps the Room
+      Given "Gallery" is the only published Room
+      When Matt clears its Name Cell
+      Then Rooms still contains one record with a blank Name
+      And the website script eventually lists the same public ID once with an empty Name
+
+    Scenario: Public writes recover after two corrections
+      Given "Metal studio" is the only published Room
+      And public writes are temporarily unavailable
+      When Matt edits its Name Cell to "Metal workshop" and then to "Metal fabrication"
+      Then Matt sees "Metal fabrication" and Public with Update pending
+      When public writes recover
+      Then the website script eventually lists only "Metal fabrication" under the original public ID
+      And Matt sees Rooms as Public and Published

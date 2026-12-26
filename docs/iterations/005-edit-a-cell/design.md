@@ -1,6 +1,6 @@
 # 005 · Edit a Cell
 
-Draft for review
+[Implementation plan](plan.md)
 
 Matt wants to correct a Room's Name without breaking the website's reference to it. Colleen needs the same edit in a private Table. Both examples are fictional.
 
@@ -23,49 +23,20 @@ For recovery, deliver the latest approved View contents. Delivering every interm
 - Click a Name to select it. Double-click to edit the existing text or start typing to replace it. Enter commits and moves down if another row exists. Tab or clicking away commits. Escape discards the draft. Delete on a selected Cell clears its value. Leaving an unchanged draft sends no command.
 - Clicking **+** immediately adds one record with an empty Name and opens its editor. Escape leaves that record in place. MCP can still add a named record in one call. Empty and duplicate record Names are valid. Preserve entered text verbatim. Organization, Database and Table names still require non-whitespace text.
 - A blank Room can appear publicly before anyone types. The publication summary should mention blanks, additions and future edits. Keep the Public indicator visible. Clearing a Name leaves the record in the View, and anyone who copied an earlier public Name may retain it.
-- Keep composition keystrokes and switching windows from committing partial text. If publication status becomes unknown, hold the draft. If it becomes public during editing, require an explicit save after showing the new status. Preserve the draft and its identity on save failure. Distinguish a saved edit awaiting refresh or publication from a failed save.
+- Keep composition keystrokes and switching windows from committing partial text. Preserve the draft and its identity on save failure. Distinguish a saved edit awaiting refresh or publication from a failed save.
+
+## When publication and editing overlap
+
+Matt decided that the publisher’s approval covers current and future Names. The host serialises edits and approvals for the Organization. The order in which it accepts them matters.
+
+- **Approval first.** In a fictional example, Matt starts editing Gallery while Rooms is private. Sarah publishes Rooms. Matt clicks away, saving North Gallery once. The independent reader sees North Gallery under Gallery’s public ID. The same applies if Matt clicks away first but the save reaches the host after approval.
+- **Edit first.** Sarah previews Gallery and Matt saves North Gallery before she approves. The record count is unchanged, but Sarah must review the updated summary.
+
+The grid shows publication status and reports failed checks. Editing continues while status is unknown or changes to Public. An authorised edit can become public before the editor learns of the new audience. React and MCP both save without another confirmation. In-app notifications are deferred.
 
 ## Acceptance examples
 
-These examples extend the [private Table](../../../tests/features/private-table.feature) and [Rooms](../../../tests/features/publish-rooms.feature) features. Move them into the suite as they become executable. Keep gesture checks in the browser and the lost-reply check at the command boundary.
-
-```gherkin
-Feature: Editing the Name Cell
-  An administrator edits a Cell (EditCell → CellEdited).
-  A completed Publication follows public verification (RecordPublication → PublicationCompleted).
-
-  Rule: An edit changes only the selected Cell
-    Scenario: Colleen distinguishes two children called Sam
-      Given Colleen administers a private Kids Table with two records named "Sam"
-      When Colleen edits the second child's Name Cell to "Sammy"
-      Then on reopening Kids she sees "Sam" and "Sammy" in that order
-      And both records keep their original IDs
-      And Kids stays private
-
-  Rule: The last edit accepted by Cells wins
-    Scenario: An earlier edit succeeded but its reply was lost
-      Given Matt edited a Room's Name Cell from "Metal studio" to "Metal workshop" and lost the reply
-      And a second edit to "Metal fabrication" succeeded in another tab
-      When Matt retries the first edit
-      Then the Name is still "Metal fabrication"
-      And the Cell has been edited exactly twice
-
-  Rule: A public View follows edits under the same public IDs
-    Scenario: Clearing a Name keeps the Room
-      Given "Gallery" is the only published Room
-      When Matt clears its Name Cell
-      Then Rooms still contains one record with a blank Name
-      And the website script eventually lists the same public ID once with an empty Name
-
-    Scenario: Public writes recover after two corrections
-      Given "Metal studio" is the only published Room
-      And only public writes are unavailable
-      When Matt edits its Name Cell to "Metal workshop" and then to "Metal fabrication"
-      Then Matt sees "Metal fabrication" and Public with Update pending
-      When public writes recover
-      Then the website script eventually lists only "Metal fabrication" under the original public ID
-      And Matt sees Rooms as Public and Published
-```
+The [private Table feature](../../../tests/features/private-table.feature) covers correcting the second of two children called Sam. The [Rooms feature](../../../tests/features/publish-rooms.feature) covers clearing a published Name and recovering after two corrections. The [application tests](../../../tests/application.test.ts) cover a stale preview and retrying an earlier edit after a later one succeeds. The [browser tests](../../../tests/browser.test.ts) cover gestures, focus and recovery. They use two tabs for the same demo administrator to check publication during a draft and during a delayed save.
 
 ## Changes to the [domain model](../../domain-model.md)
 
@@ -79,9 +50,13 @@ Use a fresh edit ID per deliberate edit and reuse it on retry. After checking ac
 
 An already matching delivery succeeds on readback. Update a known earlier Room value in place, guard against overwriting a concurrent change and leave unexpected content alone. On retry, reread current state. Only after anonymous verification does the consumer send `RecordPublication` for the verified revision. A newer edit stays pending until verified. Keep I/O in the adapters.
 
+### One host per demo
+
+Run a single Cells host against the demo, with one delivery consumer. Multiple tabs can use the same host. Each Room update checks the observed record CID. A Name that changes and changes back has its original CID again. A delayed write could then replace the newer revision if two publishers run concurrently, or if the repository processes a timed-out request after a later delivery. Supporting concurrent hosts would require coordination across both private streams and public writes.
+
 ## What the builder must verify
 
-The [current writer](../../../packages/local/src/public-repo.ts) only creates records. Prove an in-place update on the pinned Group Host with update permission limited to the Rooms collection. Keep the Lexicon unchanged and private event writes create-only. Check whether an existing demo grant needs explicit reprovisioning. Never silently reset a demo.
+Iteration 003’s [writer](../../../packages/local/src/public-repo.ts) could only create records. Prove an in-place update on the pinned Group Host with update permission limited to the Rooms collection. Keep the Lexicon unchanged and private event writes create-only. Check whether an existing demo grant needs explicit reprovisioning. Never silently reset a demo.
 
 Use the shared drivers for observable behaviour. Adapt existing tests that assume saved Cells are read-only or that Escape removes a new row. Check **+**, typing and Escape leave one blank row, and Enter followed by blur saves once. Reuse existing coverage where it already proves the rule. The builder can choose editor structure and the conditional write mechanism.
 

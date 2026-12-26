@@ -63,7 +63,7 @@ export function createCells(options: PublishingOptions & { newId: () => string }
     }
   }
 
-  function create(command: Command) {
+  function write(command: Command) {
     if (command.type === "CreateOrganization") {
       return commit(organizationStream(command.id), () => prepareOrganization(store, accountId, command, configured));
     }
@@ -78,7 +78,7 @@ export function createCells(options: PublishingOptions & { newId: () => string }
       await requireOrganization(store, organizationId, accountId, configured);
       const { version, events } = await store.read(stream);
       const event = decideDatabase(events, accountId, command, primaryFieldId);
-      if (event) await checkDatabaseIds(store, path, events, event);
+      if (event && event.type !== "CellEdited") await checkDatabaseIds(store, path, events, event);
       return { version, event };
     });
   }
@@ -87,7 +87,7 @@ export function createCells(options: PublishingOptions & { newId: () => string }
     async execute(input) {
       const command = commandSchema.parse(input);
       const organizationId = command.type === "CreateOrganization" ? command.id : command.organizationId;
-      await serialize(organizationId, () => create(command));
+      await serialize(organizationId, () => write(command));
       return { id: command.id };
     },
     async query(input) {

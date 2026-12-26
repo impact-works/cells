@@ -5,7 +5,8 @@ import { databaseStream, databaseStreamPrefix, type CellsEvent, type StreamStore
 export type DatabaseEvent =
   | { type: "DatabaseCreated"; data: { id: string; accountId: string; organizationId: string; name: string } }
   | { type: "TableCreated"; data: { id: string; accountId: string; databaseId: string; name: string; primaryField: Field } }
-  | { type: "RecordAdded"; data: { id: string; accountId: string; tableId: string; values: Record<string, string> } };
+  | { type: "RecordAdded"; data: { id: string; accountId: string; tableId: string; values: Record<string, string> } }
+  | { type: "CellEdited"; data: { id: string; accountId: string; tableId: string; recordId: string; fieldId: string; value: string } };
 
 type DatabaseCommand = Exclude<Command, { type: "CreateOrganization" }>;
 
@@ -50,16 +51,17 @@ export async function listDatabases(store: StreamStore, organizationId: string) 
 export function decideDatabase(
   events: CellsEvent[], accountId: string, command: DatabaseCommand, newFieldId: () => string,
 ): DatabaseEvent | undefined {
-  const { id, name, organizationId } = command;
+  const { id, organizationId } = command;
   switch (command.type) {
     case "CreateDatabase": {
+      const { name } = command;
       const existing = databaseCreated(events, { organizationId, databaseId: id });
       if (existing?.name === name && existing.accountId === accountId) return;
       if (events.length) throw new ConflictingId();
       return { type: "DatabaseCreated", data: { id, accountId, organizationId, name } };
     }
     case "CreateTable": {
-      const { databaseId } = command;
+      const { databaseId, name } = command;
       requireDatabase(events, command);
       if (tablesIn(events, databaseId).some((table) =>
         table.id === id && table.name === name && table.accountId === accountId)) return;
@@ -69,18 +71,33 @@ export function decideDatabase(
       return { type: "TableCreated", data: { id, accountId, databaseId, name, primaryField } };
     }
     case "AddRecord": {
-      const { tableId } = command;
+      const { tableId, name } = command;
       const { table } = requireTable(events, command);
       const fieldId = table.primaryField.id;
       if (events.some(({ type, data }) => type === "RecordAdded" && data.id === id
         && data.tableId === tableId && data.values[fieldId] === name && data.accountId === accountId)) return;
       return { type: "RecordAdded", data: { id, accountId, tableId, values: { [fieldId]: name } } };
     }
+    case "EditCell": {
+      const { tableId, recordId, fieldId, value } = command;
+      const { table } = requireTable(events, command);
+      if (fieldId !== table.primaryField.id || !events.some(({ type, data }) =>
+        type === "RecordAdded" && data.id === recordId && data.tableId === tableId)) throw new Unavailable();
+
+      const accepted = events.find(({ type, data }) => type === "CellEdited" && data.id === id);
+      if (accepted?.type === "CellEdited") {
+        const { data } = accepted;
+        if (data.accountId === accountId && data.tableId === tableId && data.recordId === recordId
+          && data.fieldId === fieldId && data.value === value) return;
+        throw new ConflictingId();
+      }
+      return { type: "CellEdited", data: { id, accountId, tableId, recordId, fieldId, value } };
+    }
   }
 }
 
 export async function checkDatabaseIds(
-  store: StreamStore, path: DatabasePath, events: CellsEvent[], event: DatabaseEvent,
+  store: StreamStore, path: DatabasePath, events: CellsEvent[], event: Exclude<DatabaseEvent, { type: "CellEdited" }>,
 ): Promise<void> {
   const ids = event.type === "TableCreated" ? [event.data.id, event.data.primaryField.id] : [event.data.id];
   function check(history: CellsEvent[]) {

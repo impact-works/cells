@@ -112,7 +112,7 @@ export async function openGroupHost(configPath: string): Promise<{
         "GET /xrpc/com.atproto.space.listRecords", "POST /xrpc/com.atproto.space.applyWrites",
       ])) },
     publicFetch: authenticated(new Set([
-      "POST /xrpc/com.atproto.repo.createRecord", "POST /xrpc/com.atproto.repo.applyWrites",
+      "POST /xrpc/com.atproto.repo.createRecord", "POST /xrpc/com.atproto.repo.applyWrites", "POST /xrpc/com.atproto.repo.putRecord",
     ])),
   };
 }

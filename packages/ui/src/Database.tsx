@@ -4,7 +4,7 @@ import mark from "./icon.svg";
 import { CreateDialog } from "./CreateDialog.js";
 import { Grid, type GridHandle } from "./Grid.js";
 import { Notice } from "./Notice.js";
-import { applicationLink, databaseHref, isUnavailable, publicationStatus, query, RequestError, tableHref, useLoad } from "./client.js";
+import { applicationLink, databaseHref, isUnavailable, query, RequestError, tableHref, useLoad } from "./client.js";
 
 type Props = { path: DatabasePath; tableId?: string; navigate(path: string): void };
 
@@ -20,15 +20,14 @@ export function Database({ path, tableId, navigate }: Props) {
   const { organizationId, databaseId } = path;
   const read = useCallback(async (signal: AbortSignal) => {
     const selected = tableId ? { organizationId, databaseId, tableId } : undefined;
-    const [list, tableList, table, publication] = await Promise.all([
+    const [list, tableList, table] = await Promise.all([
       query({ type: "ListDatabases", organizationId }, signal),
       query({ type: "ListTables", organizationId, databaseId }, signal),
       selected && query({ type: "OpenTable", ...selected }, signal),
-      selected && publicationStatus(selected, signal),
     ]);
     const database = list.databases.find(({ id }) => id === databaseId);
     if (!database) throw new RequestError(404);
-    return { database, tables: tableList.tables, table, publication };
+    return { database, tables: tableList.tables, table };
   }, [organizationId, databaseId, tableId]);
 
   function follow(event: MouseEvent<HTMLDivElement>) {
@@ -54,7 +53,7 @@ export function Database({ path, tableId, navigate }: Props) {
   if (unavailable || (load.state === "failed" && isUnavailable(load.error))) return <Notice title={`${entity} unavailable`} />;
   if (load.state === "loading") return <Notice title={`Loading ${entity}…`} loading />;
   if (load.state === "failed") return <Notice title={`Couldn’t open ${entity}`} />;
-  const { database, tables, table, publication } = load.data;
+  const { database, tables, table } = load.data;
   return (
     <div className="database" onClick={follow}>
       <header className="database-header">
@@ -74,7 +73,7 @@ export function Database({ path, tableId, navigate }: Props) {
           <span aria-hidden="true">+</span> Create Table
         </button>
       </nav>
-      {table && tableId && publication ? <Grid ref={grid} path={{ ...path, tableId }} initialTable={table} initialPublication={publication}
+      {table && tableId ? <Grid ref={grid} path={{ ...path, tableId }} initialTable={table}
         onUnavailable={hideUnavailable} /> : (
         <main className="database-blank">
           <span className="grid-icon empty-icon" aria-hidden="true" />

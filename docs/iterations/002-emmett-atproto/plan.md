@@ -1,6 +1,6 @@
 # Iteration 002 · Emmett AT Protocol adapter
 
-> Use the executing-plans skill to implement this plan inline. The [verification record](../../verification.md#iteration-002--emmett-at-protocol-adapter) gives the full and live results for `f2395eb`. The initial pre-implementation failing run remains unobserved.
+> Use the executing-plans skill to implement this plan inline. The [verification record](verification.md) gives the full and live results for `f2395eb`. The initial pre-implementation failing run remains unobserved.
 
 **Goal.** Replay and discover private event streams on a disposable local Spaces-capable PDS through the existing Cells application.
 
@@ -32,4 +32,4 @@ Files are `tests/atproto-live.test.ts`, `tests/support/atproto-demo.ts`, local b
 - [x] Check upstream source and run the raw XRPC checks. Assert that a successful explicit-key create followed by a batch with a fresh key and a colliding key yields `RecordAlreadyExists`, preserves the old value, and rolls back the earlier create. Check the personal Space is readable by the owner and denied to anonymous and unrelated Accounts. Verify public reads yield no private events.
 - [x] Run the real adapter tests for two concurrent writers at version zero and at an existing head, multi-event success, exact conflicts including ahead-of-head, and a committed write whose response is discarded. Verify Cells recovers the original command result and a repeat leaves one event.
 - [x] Launch an independent reader in an empty directory. Pass connection details and the fixture Account only. Compare the recovered path IDs, three rows and all six ordered events with the writer's observations.
-- [x] Run typecheck, unit and Cucumber checks, existing browser/MCP/SQLite verification, and inspect the whole diff. Record evidence and gaps in [verification](../../verification.md). Commit implementation and evidence separately from this design and plan.
+- [x] Run typecheck, unit and Cucumber checks, existing browser/MCP/SQLite verification, and inspect the whole diff. Record evidence and gaps in [verification](verification.md). Commit implementation and evidence separately from this design and plan.

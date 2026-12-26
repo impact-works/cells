@@ -83,7 +83,7 @@ async function provision(origin) {
   })));
   if (!revoke.ok) throw new Error(`Group Host fixture bootstrap grant revocation failed (${revoke.status})`);
 
-  const scope = `atproto ${privateAccess}&authority=self repo:com.atproto.lexicon.schema?action=create repo:test.nclt.room?action=create`;
+  const scope = `atproto ${privateAccess}&authority=self repo:com.atproto.lexicon.schema?action=create repo:test.nclt.room?action=create&action=update`;
   const app = await authorize(origin, memberCall, repo, member, scope);
   return {
     origin, repo, space, collection, member, scope: app.tokens.scope, clientId: app.clientId,

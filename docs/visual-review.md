@@ -17,14 +17,14 @@ Each filename is `desktop-<state>.png` (1440 × 900 CSS pixels) or `narrow-<stat
 | `initial-empty-home` | Full-size Organization icon, readable copy and visible Create Organization. |
 | `home-with-data` | Selected Organization and Database tile stand out. |
 | `empty-table` | Name Field and Add record are visible. |
-| `editing-draft` (desktop) | Draft sits in the grid. |
+| `editing-draft` (desktop) | Editor sits in the saved row. The count includes the new record. |
 | `failed-draft` | Draft text remains visible with the error and retry action. |
 | `populated-grid` | Saved row, record count and selected cell are distinct. |
 | `table-unavailable` (desktop) | Clear notice and route home. No private names or records. |
 | `multi-table` (narrow) | Four links in one horizontal strip, scrolled to show Lift passes. Earlier tabs may sit offscreen. Create Table stays visible. |
 | `long-table-label` (narrow) | Selected label ends in an ellipsis. Strip height and page width stay fixed. Create Table stays visible. |
-| `publication-summary` | Rooms, NCLT, 606 Arts Space, Name, all three Rooms and future additions. Cancel has focus. Both actions fit. |
-| `publication-published` | Name and all three Rooms fit. Public and Published are distinct. The toolbar explains later additions. |
+| `publication-summary` | Rooms, NCLT, 606 Arts Space, Name, all three Rooms, future additions, edits and blank Names. Cancel has focus. Both actions fit. |
+| `publication-published` | Name and all three Rooms fit. Public and Published are distinct. The toolbar explains automatic updates. |
 | `publication-update-pending` | Pottery studio appears fourth. Public, Update pending and automatic retry remain visible. |
 
 Check the browser log for **the empty home renders both locally served DM Sans weights**. The desktop description and heading must use only `DMSans-Regular` and `DMSans-Bold` respectively. Verify both local WOFF responses returned HTTP 200. A screenshot alone can hide fallback fonts.

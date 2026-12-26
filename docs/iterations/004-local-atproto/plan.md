@@ -50,7 +50,7 @@ Check the actual proof audience, rotation, startup deadline, isolation of repeat
 
 **Acceptance:** An isolated Ubuntu job runs both live checks. Matt can repeat the walkthrough using the README alone.
 
-**Files:** Add `.github/workflows/rooms.yml`, update `README.md`, `docs/verification.md` and the 003 reproduction guide. Retire the superseded fixture and C override after live success.
+**Files:** Add `.github/workflows/rooms.yml`, update `README.md`, [verification record](verification.md) and the 003 reproduction guide. Retire the superseded fixture and C override after live success.
 
 **Interfaces:** Use the Task 2 commands, `npm run test:group-host` and `npm run test:demo`.
 

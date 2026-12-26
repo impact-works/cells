@@ -14,7 +14,7 @@ export function requests(
   query: (query: Query) => Promise<Record<string, unknown>>,
   repo?: PublicRepoFixture,
 ) {
-  async function create(command: Command) {
+  async function submit(command: Command) {
     assert.deepEqual(await execute(command), { id: command.id });
     return command.id;
   }
@@ -30,14 +30,17 @@ export function requests(
   }
 
   return {
-    createOrganization: (name: string) => create({ type: "CreateOrganization", id: randomUUID(), name }),
+    createOrganization: (name: string) => submit({ type: "CreateOrganization", id: randomUUID(), name }),
     createDatabase: (path: OrganizationPath, name: string) =>
-      create({ type: "CreateDatabase", id: repo ? roomsPath.databaseId : randomUUID(), ...path, name }),
+      submit({ type: "CreateDatabase", id: repo ? roomsPath.databaseId : randomUUID(), ...path, name }),
     async createTable(path: DatabasePath, name: string) {
       const first = repo && (await listTables(path)).length === 0;
-      return create({ type: "CreateTable", id: first ? roomsPath.tableId : randomUUID(), ...path, name });
+      return submit({ type: "CreateTable", id: first ? roomsPath.tableId : randomUUID(), ...path, name });
     },
-    addRecord: (path: TablePath, name: string) => create({ type: "AddRecord", id: randomUUID(), ...path, name }),
+    addRecord: (path: TablePath, name: string) => submit({ type: "AddRecord", id: randomUUID(), ...path, name }),
+    async editCell(path: TablePath, recordId: string, fieldId: string, value: string) {
+      await submit({ type: "EditCell", id: randomUUID(), ...path, recordId, fieldId, value });
+    },
     async listOrganizations() {
       return (await read({ type: "ListOrganizations" })).organizations;
     },

@@ -62,7 +62,7 @@ export async function readRooms({ origin, repo, collection }, signal) {
       const id = envelope(record, repo, collection);
       const { name } = record.value;
       if (rooms.has(id) || typeof name !== "string" || !isDeepStrictEqual(record.value, { $type: collection, name })) throw invalid();
-      rooms.set(id, name);
+      rooms.set(id, { cid: record.cid, name });
     }
     cursor = body.cursor;
     if (cursor !== undefined) {
@@ -85,7 +85,7 @@ async function run() {
   const schema = await readRecord(destination, schemaCollection, collection, signal);
   if (!isDeepStrictEqual(schema, roomsLexicon(collection))) throw new Error("Missing or invalid Rooms Lexicon");
   const rooms = await readRooms(destination, signal);
-  const yaml = [...rooms.keys()].sort().map((id) => `- id: ${quote(id)}\n  name: ${quote(rooms.get(id))}\n`).join("");
+  const yaml = [...rooms.keys()].sort().map((id) => `- id: ${quote(id)}\n  name: ${quote(rooms.get(id).name)}\n`).join("");
   process.stdout.write(yaml || "[]\n");
 }
 
