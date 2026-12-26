@@ -49,7 +49,7 @@ For MCP, stop the HTTP host and have your client launch the following command fr
 npm --silent run mcp -- cells.sqlite colleen
 ```
 
-Find the IDs with `list_organizations`, `list_databases` and `list_tables`, then call `open_table`. Call `edit_cell` with `organizationId`, `databaseId`, `tableId`, `recordId`, `fieldId`, the new text in `value` and a fresh UUID in `id`. Reuse that UUID only to retry the same edit. Set `onlyIfPrivate` to `true` to reject a new edit if the View has become public. See [Edit a Cell](docs/iterations/005-edit-a-cell/design.md) and the [private Table examples](tests/features/private-table.feature).
+Find the IDs with `list_organizations`, `list_databases` and `list_tables`, then call `open_table`. Call `edit_cell` with `organizationId`, `databaseId`, `tableId`, `recordId`, `fieldId`, the new text in `value` and a fresh UUID in `id`. Reuse that UUID only to retry the same edit. See [Edit a Cell](docs/iterations/005-edit-a-cell/design.md) and the [private Table examples](tests/features/private-table.feature).
 
 For [verification](docs/verification.md), install Chromium once with `npx playwright install chromium` or set `CELLS_CHROMIUM_EXECUTABLE` to an existing executable’s absolute path. Run `npm run verify` for the full suite or `npm run test:browser` for the UI build, scenarios, draft recovery and browser-to-MCP restart. Browser tests use isolated loopback ports. Neither suite needs Docker.
 
@@ -70,6 +70,8 @@ npm run --silent demo:yaml
 ```
 
 It reads Group Host without a grant and prints IDs and Names in ID order. Double-click **Metal studio**, change it to **Metal workshop** and press Enter. Once the update reaches **Published**, rerun the reader. The same three IDs should appear. Only the Name for Metal studio changes.
+
+**Approval covers future Names.** If another tab publishes Rooms while you’re typing or your save is in transit, your edit still saves and becomes public. This can happen before the toolbar updates, even if it still says **Private** or reports a failed status check. The same rule applies to MCP edits.
 
 Adding a Room can publish its blank Name before you type. Clearing a Name keeps the Room and its public ID. The reader shows `name: ""`.
 

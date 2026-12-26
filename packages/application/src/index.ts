@@ -6,7 +6,7 @@ import { commandSchema, id as idSchema, name, querySchema, type Command, type Qu
 import { databaseStream, organizationStream, VersionConflict, type CellsEvent, type StreamStore } from "./store.js";
 
 export { checkStore, ConflictingId, LegacyOrganizationStream, Unavailable, type OrganizationAccess } from "./organization.js";
-export { createPublicationDelivery, PublicationChanged, publishingConfigSchema, publishingStream, publishViewSchema,
+export { createPublicationDelivery, publishingConfigSchema, publishingStream, publishViewSchema,
   type PublicationStatus, type PublicDestination, type PublishingConfig, type PublishView, type PublishViewResult } from "./publishing.js";
 export type { PublicationPreview } from "./review.js";
 export { readTable, type ReadModel } from "./queries.js";
@@ -78,7 +78,6 @@ export function createCells(options: PublishingOptions & { newId: () => string }
       await requireOrganization(store, organizationId, accountId, configured);
       const { version, events } = await store.read(stream);
       const event = decideDatabase(events, accountId, command, primaryFieldId);
-      if (event && command.type === "EditCell" && command.onlyIfPrivate) await publication.requirePrivate(command);
       if (event && event.type !== "CellEdited") await checkDatabaseIds(store, path, events, event);
       return { version, event };
     });

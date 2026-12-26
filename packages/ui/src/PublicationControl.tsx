@@ -10,24 +10,21 @@ function needsPolling(status: PublicationStatus) {
   return status.canPublish || status.phase !== "Private";
 }
 
-export function PublicationControl({ path, initialStatus, disabled, onUnavailable, onStatus }: {
+export function PublicationControl({ path, disabled, onUnavailable }: {
   path: TablePath;
-  initialStatus: PublicationStatus;
   disabled: boolean;
   onUnavailable(): void;
-  onStatus(status: PublicationStatus | null): void;
 }) {
   const { organizationId, databaseId, tableId } = path;
-  const [status, setStatus] = useState(initialStatus);
+  const [status, setStatus] = useState<PublicationStatus>();
   const [confirmed, setConfirmed] = useState(false);
-  const [check, setCheck] = useState<"current" | "checking" | "failed">("current");
+  const [check, setCheck] = useState<"current" | "checking" | "failed">("checking");
   const [review, setReview] = useState<"loading" | "failed" | PublicationPreview>();
   const [refresh, setRefresh] = useState(0);
   const trigger = useRef<HTMLButtonElement>(null);
   const activePoll = useRef<AbortController>(null);
 
   useEffect(() => {
-    if (!needsPolling(initialStatus)) return;
     const controller = new AbortController();
     activePoll.current = controller;
     let timer: ReturnType<typeof setTimeout>;
@@ -37,19 +34,17 @@ export function PublicationControl({ path, initialStatus, disabled, onUnavailabl
         if (controller.signal.aborted) return;
         setStatus(current);
         setCheck("current");
-        onStatus(current);
         if (!needsPolling(current)) return;
       } catch (error) {
         if (controller.signal.aborted) return;
         if (isUnavailable(error)) return onUnavailable();
         setCheck("failed");
-        onStatus(null);
       }
       timer = setTimeout(poll, 400);
     }
     void poll();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [organizationId, databaseId, tableId, initialStatus, onUnavailable, onStatus, refresh]);
+  }, [organizationId, databaseId, tableId, onUnavailable, refresh]);
 
   async function openReview() {
     setReview("loading");
@@ -67,19 +62,19 @@ export function PublicationControl({ path, initialStatus, disabled, onUnavailabl
     if (outcome !== "cancelled") {
       activePoll.current?.abort();
       setCheck("checking");
-      onStatus(null);
       setRefresh((previous) => previous + 1);
     }
     requestAnimationFrame(() => trigger.current?.focus());
   }
 
   const checkMessage = check === "failed" ? "Couldn’t check publication status." : "Checking publication…";
-  if (confirmed || status.phase !== "Private") {
+  const publicStatus = status?.phase === "Private" ? undefined : status;
+  if (confirmed || publicStatus) {
     return <div className="publication-control" role="status" aria-label="Publication status">
       <span className="publication-public">Public</span>
-      {check === "current" && status.phase !== "Private" ? <>
-        <span>{status.phase === "Publishing" ? "Publishing…" : status.phase}</span>
-        <span className="publication-hint">{status.retrying
+      {check === "current" && publicStatus ? <>
+        <span>{publicStatus.phase === "Publishing" ? "Publishing…" : publicStatus.phase}</span>
+        <span className="publication-hint">{publicStatus.retrying
           ? "Cells will retry automatically."
           : "New Rooms and edits appear automatically."}</span>
       </> : <span className="publication-hint">{checkMessage}</span>}
@@ -88,7 +83,7 @@ export function PublicationControl({ path, initialStatus, disabled, onUnavailabl
 
   return <>
     {check !== "current" && <div className="publication-control" role="status">{checkMessage}</div>}
-    {check === "current" && status.canPublish && <div className="publication-control">
+    {check === "current" && status?.canPublish && <div className="publication-control">
       <span>Private</span>
       {review === "failed" && <span role="alert">Couldn’t load the summary.</span>}
       <button ref={trigger} className="secondary-button" disabled={disabled || review === "loading"}

@@ -1,13 +1,12 @@
 import { useCallback, useImperativeHandle, useRef, useState, type Ref } from "react";
-import type { PublicationStatus, TablePath, TableView } from "@cells/application";
+import type { TablePath, TableView } from "@cells/application";
 import { PublicationControl } from "./PublicationControl.js";
-import { execute, isUnavailable, query, RequestError } from "./client.js";
+import { execute, isUnavailable, query } from "./client.js";
 
 type Cell = { recordId: string; fieldId: string };
 type Change = { kind: "add" } | ({ kind: "edit"; original: string; value: string } & Cell);
 type Draft = Change & {
   id: string;
-  confirmSave?: boolean;
   state: "ready" | "saving" | "refreshing" | "failed" | "refresh-failed" | "dismiss-failed";
 };
 
@@ -17,7 +16,6 @@ type Props = {
   ref: Ref<GridHandle>;
   path: TablePath;
   initialTable: TableView;
-  initialPublication: PublicationStatus;
   onUnavailable(): void;
 };
 
@@ -25,18 +23,9 @@ function editDraft(cell: Cell, original: string, value = original): Draft {
   return { kind: "edit", ...cell, id: crypto.randomUUID(), original, value, state: "ready" };
 }
 
-export function Grid({ ref, path, initialTable, initialPublication, onUnavailable }: Props) {
+export function Grid({ ref, path, initialTable, onUnavailable }: Props) {
   const [table, setTable] = useState(initialTable);
-  const [checkingPublication, setCheckingPublication] = useState(false);
   const [draft, setDraft] = useState<Draft>();
-  const publication = useRef<PublicationStatus | null>(initialPublication);
-  const observePublication = useCallback((status: PublicationStatus | null) => {
-    if (!status || (publication.current?.phase === "Private" && status.phase !== "Private")) {
-      setDraft((draft) => draft?.kind === "edit" && !draft.confirmSave ? { ...draft, confirmSave: true } : draft);
-    }
-    publication.current = status;
-    setCheckingPublication(status === null);
-  }, []);
   const inFlight = useRef<Promise<boolean> | undefined>(undefined);
   const composing = useRef(false);
   const grid = useRef<HTMLTableElement>(null);
@@ -75,10 +64,7 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
           await execute({ type: "AddRecord", ...path, id: original.id, name: "" });
         } else {
           const { id, recordId, fieldId, value } = original;
-          await execute({
-            type: "EditCell", ...path, id, recordId, fieldId, value,
-            onlyIfPrivate: publication.current?.phase === "Private" ? true : undefined,
-          });
+          await execute({ type: "EditCell", ...path, id, recordId, fieldId, value });
         }
         acknowledged = true;
       }
@@ -95,11 +81,9 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
       return true;
     } catch (error) {
       if (isUnavailable(error)) onUnavailable();
-      else if (error instanceof RequestError && error.status === 412) {
-        setDraft({ ...original, state: "ready", confirmSave: true });
-      } else {
+      else {
         const state = acknowledged ? "refresh-failed" : action === "dismiss" ? "dismiss-failed" : "failed";
-        setDraft((draft) => ({ ...(draft ?? original), state }));
+        setDraft({ ...original, state });
       }
       return false;
     } finally {
@@ -112,16 +96,14 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
   const message = draft?.state === "failed" ? (draft.kind === "add" ? "Couldn’t add the record." : "Couldn’t save the Name.")
     : retryRefresh ? (draft?.kind === "add" ? "Record added. Couldn’t refresh the Table." : "Name saved. Couldn’t refresh the Table.")
     : draft?.state === "dismiss-failed" ? "Couldn’t refresh the Table before closing the draft."
-    : draft?.state === "ready" && draft.confirmSave ? "Review the publication status before saving this Name." : undefined;
-  const problem = draft?.state !== "ready";
+    : undefined;
 
-  function save(mode: "explicit" | "automatic", focus?: Cell | "add") {
+  function save(focus?: Cell | "add") {
     if (inFlight.current || !draft || composing.current) return inFlight.current;
     if (unchanged) {
       closeDraft(focus);
       return Promise.resolve(true);
     }
-    if (!retryRefresh && (!publication.current || (draft.confirmSave && mode === "automatic"))) return;
     return inFlight.current = finish(draft, "save", focus);
   }
 
@@ -136,13 +118,13 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
     saveBeforeLeaving() {
       if (inFlight.current) return inFlight.current;
       if (!draft || unchanged) return undefined;
-      if (draft.state === "ready") return save("automatic") ?? Promise.resolve(false);
+      if (draft.state === "ready") return save() ?? Promise.resolve(false);
       return Promise.resolve(false);
     },
   }));
 
   function beginEdit(cell: Cell, original: string, value = original) {
-    if (draft || inFlight.current || !publication.current) return;
+    if (draft || inFlight.current) return;
     setDraft(editDraft(cell, original, value));
   }
 
@@ -152,8 +134,7 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
       <div className="grid-toolbar">
         <span className="grid-icon" aria-hidden="true" />
         <span className="grid-label">Grid view</span>
-        <PublicationControl path={path} initialStatus={initialPublication} disabled={!!draft}
-          onUnavailable={onUnavailable} onStatus={observePublication} />
+        <PublicationControl path={path} disabled={!!draft} onUnavailable={onUnavailable} />
       </div>
       <main className="grid-canvas">
         <div className="grid-scroll">
@@ -184,7 +165,7 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
                       className={editing ? "draft-cell" : undefined}
                       onDoubleClick={() => { if (editable) beginEdit(cell, value); }}
                       onKeyDown={(event) => {
-                        if (!editable || draft || inFlight.current || !publication.current || event.nativeEvent.isComposing) return;
+                        if (!editable || draft || inFlight.current || event.nativeEvent.isComposing) return;
                         if (event.ctrlKey || event.metaKey || event.altKey) return;
                         if (event.key === "Delete" && value !== "") {
                           event.preventDefault();
@@ -196,20 +177,20 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
                       }}>
                       {editing ? <textarea ref={activateEditor} rows={1} wrap="off" aria-label="Record name"
                         aria-describedby={message ? "save-status" : undefined}
-                        placeholder="Enter a name" value={draft.value} readOnly={draft.state !== "ready" || checkingPublication}
+                        placeholder="Enter a name" value={draft.value} readOnly={draft.state !== "ready"}
                         onChange={(event) => {
                           const value = event.target.value;
                           setDraft((draft) => draft?.kind === "edit" ? { ...draft, value } : draft);
                         }}
                         onCompositionStart={() => { composing.current = true; }}
                         onCompositionEnd={() => { composing.current = false; }}
-                        onBlur={() => { if (draft.state === "ready" && document.hasFocus()) void save("automatic"); }}
+                        onBlur={() => { if (draft.state === "ready" && document.hasFocus()) void save(); }}
                         onKeyDown={(event) => {
                           if (event.nativeEvent.isComposing || composing.current) return;
                           if (event.key === "Enter") {
                             event.preventDefault();
                             const next = table.records[index + 1]?.id ?? recordId;
-                            void save("explicit", { recordId: next, fieldId });
+                            void save({ recordId: next, fieldId });
                           } else if (event.key === "Escape") {
                             event.preventDefault();
                             dismiss();
@@ -221,8 +202,8 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
               ))}
               <tr className="add-row">
                 <td colSpan={table.fields.length + 1}>
-                  <button ref={add} disabled={checkingPublication || !!draft} onClick={() => {
-                    if (!publication.current || inFlight.current || draft) return;
+                  <button ref={add} disabled={!!draft} onClick={() => {
+                    if (inFlight.current || draft) return;
                     inFlight.current = finish({ kind: "add", id: crypto.randomUUID(), state: "ready" }, "save");
                   }}>
                     <span aria-hidden="true">+</span> Add record
@@ -233,13 +214,13 @@ export function Grid({ ref, path, initialTable, initialPublication, onUnavailabl
           </table>
           {draft?.state === "saving" && <div className="save-message" role="status">Saving…</div>}
           {draft?.state === "refreshing" && <div className="save-message" role="status">Refreshing Table…</div>}
-          {draft && message && <div className={problem ? "save-message failed" : "save-message"}>
-            <span role={problem ? "alert" : "status"} id="save-status">{message}</span>
+          {draft && message && <div className="save-message failed">
+            <span role="alert" id="save-status">{message}</span>
             <div className="save-actions">
               <button className="secondary-button" onClick={dismiss}>Cancel</button>
-              <button className="primary-button" autoFocus={draft.kind === "add"} disabled={!retryRefresh && checkingPublication}
-                onClick={() => void save("explicit", draft.kind === "edit" ? draft : "add")}>
-                {retryRefresh ? "Retry refresh" : draft.kind === "add" ? "Retry add" : problem ? "Retry save" : "Save Name"}
+              <button className="primary-button" autoFocus={draft.kind === "add"}
+                onClick={() => void save(draft.kind === "edit" ? draft : "add")}>
+                {retryRefresh ? "Retry refresh" : draft.kind === "add" ? "Retry add" : "Retry save"}
               </button>
             </div>
           </div>}

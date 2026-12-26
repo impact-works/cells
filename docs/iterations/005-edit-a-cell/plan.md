@@ -14,14 +14,14 @@
 
 ## Global Constraints
 
-- Use `EditCell` with `id` (the edit UUID), `organizationId`, `databaseId`, `tableId`, `recordId`, `fieldId` and `value` (string). The grid includes `onlyIfPrivate: true` while the View is private. Return `{ id }`. A new intentional edit has a new ID. Retries keep the same ID and text.
+- Use `EditCell` with `id` (the edit UUID), `organizationId`, `databaseId`, `tableId`, `recordId`, `fieldId` and `value` (string). Reject unknown arguments, including obsolete conditions. Return `{ id }`. A new intentional edit has a new ID. Retries keep the same ID and text.
 - Record `CellEdited` in the private Database stream with the initiating Account, edit ID, Table, record, Field and value. Keep prior histories readable. Only the Name Cell accepts edits. Only record Names may be blank.
 - Use `editCell(path: TablePath, recordId: string, fieldId: string, value: string): Promise<void>` in the shared drivers. Keep public IDs independent of Names. Continue to use `RecordPublication` after verification.
 - Drive each example separately. Keep focused failure and passing evidence, drop redundant first-pass tests and adapt obsolete expectations. Use fictional data, managed scratch on PA and no new dependencies.
 
 ## Review Focus
 
-Watch for edits leaking through invalid paths, lost replies overwriting newer values, stale summaries, doubled commits on blur, drafts becoming public without confirmation, and an old public delivery replacing a newer Name.
+Watch for edits leaking through invalid paths, lost replies overwriting newer values, stale summaries, doubled commits on blur, status checks blocking authorised edits, and an old public delivery replacing a newer Name.
 
 ### Task 1: Correct one of two private Names through the application and MCP
 
@@ -34,11 +34,19 @@ Watch for edits leaking through invalid paths, lost replies overwriting newer va
 
 ### Task 2: Edit a Name from the grid
 
-**Files:** `packages/ui/src/{Grid.tsx,styles.css,client.ts,PublicationControl.tsx}` as needed, `tests/browser.test.ts`, `tests/support/{browser,world,steps}.ts`, `tests/features/private-table.feature`.
+**Files:** `packages/ui/src/{Database.tsx,Grid.tsx,styles.css,client.ts,PublicationControl.tsx}` as needed, `tests/browser.test.ts`, `tests/support/{browser,world,steps}.ts`, `tests/features/private-table.feature`.
 
 - [x] Drive the shared two Sams example, using the real grid for the browser driver. Run `npm test -- --name 'two children'`, then the same example on SQLite, MCP and browser after a build. Verify identity across reopening and privacy.
 - [x] Drive + then Escape leaving one saved blank row. Use AddRecord once, then the same editor as existing rows. Update old draft and read-only checks. Verify double click, replacement typing, Enter moving down, Tab, click away, Escape, Delete and no unchanged submission.
 - [x] Check delayed or lost replies, blur, focus, composition, status changes, failed refresh and denial. Verify a failed edit retains text and retry identity. Run `npm run build` and `npm run test:browser:unit`, capture focused grid evidence and commit.
+
+### Publication during an edit
+
+Follow [the agreed ordering examples](design.md#when-publication-and-editing-overlap). Defer in-app notifications. Keep the publication indicator and report failed status checks independently.
+
+- [x] In the [browser checks](../../../tests/browser.test.ts), publish from another tab during a draft and while a save is in transit. Verify a single edit on blur and the new public Name under the original ID through the independent reader. Repeat with status unavailable.
+- [x] In the [application checks](../../../tests/application.test.ts), verify access and target checks after publication, an exact retry across publication and an expired preview in the reverse order. Verify the [MCP tool schema](../../../tests/mcp.test.ts) accepts only the ordinary edit arguments.
+- [x] Remove the edit condition, its error handling and the editor’s dependency on status checks. Keep failed edits available for retry.
 
 ### Task 3: Deliver corrections to the same public Room
 

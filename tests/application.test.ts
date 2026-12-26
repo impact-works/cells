@@ -171,7 +171,7 @@ test("an edit expires the reviewed revision without changing the Room count", as
   assert.match(result.preview.message, /future edits/i);
 });
 
-test("a private edit precondition protects drafts after another session publishes", async () => {
+test("publication allows a later edit and an exact retry of the earlier private edit", async () => {
   const { store, path, record } = await prepareRoster();
   const options = {
     store, accountId: "colleen", newId: randomUUID,
@@ -185,23 +185,19 @@ test("a private edit precondition protects drafts after another session publishe
   const [field] = (await openTable(cells, path)).fields;
   assert.ok(field);
   const accepted = {
-    type: "EditCell", ...path, id: randomUUID(), recordId: record.id, fieldId: field.id, value: "Sammy", onlyIfPrivate: true,
+    type: "EditCell", ...path, id: randomUUID(), recordId: record.id, fieldId: field.id, value: "Sammy",
   } as const;
   assert.deepEqual(await cells.execute(accepted), { id: accepted.id });
   const preview = await publisher.query({ type: "PreviewPublication", ...path });
   assert.equal(preview.type, "PreviewPublication");
   assert.deepEqual(await publisher.publishView(approval(preview)), { type: "ViewMadePublic" });
 
-  const draft = { ...accepted, id: randomUUID(), value: "Samuel" };
-  await assert.rejects(cells.execute(draft), { message: "View is now public" });
-  await assert.rejects(cells.execute({ ...draft, recordId: randomUUID() }), Unavailable);
-  await assert.rejects(asAccount(store, "matt").execute(draft), Unavailable);
+  const later = { ...accepted, id: randomUUID(), value: "Samuel" };
+  await assert.rejects(cells.execute({ ...later, recordId: randomUUID() }), Unavailable);
+  await assert.rejects(asAccount(store, "matt").execute(later), Unavailable);
+  assert.deepEqual(await cells.execute(later), { id: later.id });
   assert.deepEqual(await cells.execute(accepted), { id: accepted.id });
-  assert.deepEqual((await openTable(cells, path)).records, [{ id: record.id, values: { [field.id]: "Sammy" } }]);
-  assert.equal((await store.read(databaseStream(path))).version, BigInt(preview.revision));
-
-  const { onlyIfPrivate: _, ...approved } = draft;
-  assert.deepEqual(await cells.execute(approved), { id: draft.id });
+  assert.equal((await store.read(databaseStream(path))).version, BigInt(preview.revision) + 1n);
   assert.deepEqual((await openTable(cells, path)).records, [{ id: record.id, values: { [field.id]: "Samuel" } }]);
 });
 

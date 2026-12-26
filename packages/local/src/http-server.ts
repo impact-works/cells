@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { commandSchema, ConflictingId, PublicationChanged, publishViewSchema, querySchema, Unavailable, type Cells } from "@cells/application";
+import { commandSchema, ConflictingId, publishViewSchema, querySchema, Unavailable, type Cells } from "@cells/application";
 import { reportFailure } from "./diagnostics.js";
 
 export const loopback = "127.0.0.1";
@@ -68,7 +68,6 @@ export function createHttpServer(cells: Cells, { index, assets }: Frontend) {
         if (error instanceof InvalidRequest) return json(response, 400, { error: "Invalid request" });
         if (error instanceof Unavailable) return json(response, 404, { error: "Unavailable" });
         if (error instanceof ConflictingId) return json(response, 409, { error: "Conflicting ID" });
-        if (error instanceof PublicationChanged) return json(response, 412, { error: error.message });
         reportFailure("HTTP", path === "/api/execute" ? "execute" : "query", error);
         return json(response, 500, { error: "Request failed" });
       }

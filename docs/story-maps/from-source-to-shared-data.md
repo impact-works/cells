@@ -77,6 +77,7 @@
 
 - Edit a record through a shared View (Wildflower, 606)
 - See changes to a shared record (Wildflower)
+- Learn when someone makes a View public (606)
 - Read current Table records in an authorised app (606)
 - Take an Organization’s data to another host (Wildflower, 606)
 
@@ -89,6 +90,8 @@ Wildflower Ski Days is fictional. The 606 Arts Space workflow is an illustrative
 **606 · Iteration 003.** Matt adds Metal studio, Wood studio and Gallery to the **Rooms** Table in NCLT’s **606 Arts Space** Database. Cells reads the Table from private events in a Space on the PDS. A public reader sees no Rooms.
 
 Matt publishes the **Default View** once. Cells publishes its AT Protocol Lexicon and one public record per Room under NCLT’s identity on the Group Host. **Name** is the only Field. With Cells stopped, an independent script reads the public records and generates YAML with a stable ID and Name for each Room. Matt starts Cells again and adds Pottery studio. Cells updates the public View automatically. The next run of the script after that update yields all four Rooms exactly once, with the original three IDs unchanged. Other Tables and the event history stay private. See the [003 design](../iterations/003-publish-the-rooms-view/design.md).
+
+**606 · Deferred in-app notifications.** For example, Sarah makes the **Rooms** View public while Matt edits Gallery. Cells tells Matt “Sarah made the Rooms View public” so he knows anyone can read the Names. The notice may arrive after he saves and still matters if he discards his draft. Revisit a shared notification projection from selected events with this story.
 
 **Deferred private Table projection.** Revisit storing current Table records in a Space when an authorised app needs to read them directly without replaying Cells events.
 

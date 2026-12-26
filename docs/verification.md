@@ -8,7 +8,7 @@ From the repository root, run the full suite with
 npm run verify
 ```
 
-This runs `npm ci` and all checks below. Live AT Protocol and Group Host tests have separate runbooks.
+This runs `npm ci` and all checks below. Live AT Protocol and Group Host tests have separate runbooks. For Docker checks on a host without Docker, use [Rooms in CI](#rooms-in-ci).
 
 ## Focused runs
 
@@ -29,6 +29,31 @@ The runner records Git HEAD and initial working-tree status. It tests files on d
 ```sh
 npm run verify -- browser --archive "git archive from <full commit ID>"
 ```
+
+## Rooms in CI
+
+The [Rooms demo workflow](../.github/workflows/rooms.yml) runs the [live Group Host and Playwright demo checks](iterations/003-publish-the-rooms-view/reproduce.md) on Ubuntu with Docker Compose. Pull requests run it automatically. To test before opening a pull request, use a branch already pushed to GitHub. Local edits are excluded.
+
+From the Cells checkout, confirm the remote branch points to the commit you want to test. Then dispatch the workflow with the GitHub CLI.
+
+```sh
+branch=$(git branch --show-current)
+sha=$(git rev-parse HEAD)
+if [ "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$sha" ]; then
+  gh workflow run rooms.yml --ref "$branch"
+else
+  echo "Cannot confirm $branch at $sha on origin. No run started."
+fi
+```
+
+Find the new run by commit and start time. If it has yet to appear, repeat only the lookup.
+
+```sh
+gh run list --workflow rooms.yml --event workflow_dispatch --branch "$branch" --commit "$sha" \
+  --json databaseId,createdAt,headSha,status,conclusion,url
+```
+
+Use `gh run watch RUN_ID --exit-status` with the returned `databaseId`. Record the run URL and commit with the result. Check that both `npm run test:group-host` and `npm run test:demo` passed. For failures, inspect `gh run view RUN_ID --log-failed`.
 
 ## Read the evidence
 
@@ -69,7 +94,7 @@ Evidence under `$BB_THREAD_STORAGE/003/5da9f5b8b0bea4388c804a97cf93bf0857b9d39a/
 
 Live tests used fictional data and disposable loopback hosts. Browser failures used a repository fixture. SDK checks cover server authorisation and elicitation under the design’s client trust assumption.
 
-At `56002d6` the browser recovered from two Escape presses during confirmation. Failed status checks pause editing and preserve drafts. A status failure or observed switch to Public requires an explicit save. Publication can still occur between polls.
+At `56002d6` the browser recovered from two Escape presses during confirmation. In that version, failed status checks paused editing and preserved drafts. A status failure or observed switch to Public required an explicit save. Publication could still occur between polls.
 
 A manual Chromium check with seeded Group Host returned three YAML entries with Cells stopped, then four after a fresh grid process added Pottery studio and stopped. The first three stayed byte-identical. With the repository fixture, an SDK approval after the 60-second timeout left the View private with zero public writes and a generic transport diagnostic. Outputs are under `$BB_THREAD_STORAGE/003/56002d65acdf3648eefa35b89fe6de16f9235a74/grid/`.
 
@@ -92,9 +117,13 @@ The browser used fictional data, SQLite and a loopback public repository fixture
 
 ### Could typing in a private Table become public unexpectedly?
 
-Start with Gallery in private Rooms. Delay publication status responses in one tab, type a draft there, publish in another tab and click away in the original tab. The reader initially showed the unconfirmed text. Delaying the edit request itself until after approval also reproduced the problem. The new [browser regression](../tests/browser.test.ts) saw HTTP 200 when it expected 412.
+**Earlier experiment.** With Gallery in private Rooms, we delayed status responses in one tab, typed a draft there, published in another tab and clicked away in the original tab. The reader showed the edited text. Delaying the edit request itself until after approval also reproduced this result. The browser test at the time saw HTTP 200 when it expected 412.
 
-With the privacy check inside the host’s write queue, the first experiment kept Gallery public and the text in the editor. The delayed request received 412. Explicitly choosing **Save Name** after seeing Public saved the edit. [Application checks](../tests/application.test.ts) also cover an already accepted edit retried after publication.
+At `92348e3`, with the privacy check inside the host’s write queue, the first experiment kept Gallery public and the text in the editor. The delayed request received 412. Explicitly choosing **Save Name** after seeing Public saved the edit. The application checks also covered an already accepted edit retried after publication.
+
+**Revised 005 decision.** [Approval covers future Names](iterations/005-edit-a-cell/design.md#when-publication-and-editing-overlap). The revised [browser checks](../tests/browser.test.ts) reproduced the earlier 412 and the draft held open on blur. After the change, the delayed save returned 200. With Public visible or status checks failing, clicking away saved once. In each case the independent YAML reader saw the new Name under the original ID. The two tabs used the same demo administrator. The [application checks](../tests/application.test.ts) verified that an edit accepted before first approval still expired the preview and that retrying a private edit after publication preserved a later correction.
+
+A separate Chromium replay held the toolbar at Private while another tab published Rooms. After a lost save reply, the editor offered **Retry save** even though YAML already showed Galerie du Nord. Retrying after a later correction preserved 北 Gallery in both the reopened grid and YAML. An obsolete conditional request returned HTTP 400 and an MCP tool error, leaving the Name unchanged.
 
 ### Can a retry undo a later correction?
 
@@ -104,4 +133,4 @@ The [shared scenarios](../tests/features/publish-rooms.feature) include two corr
 
 ### Live boundary
 
-This host has no Docker. The [Group Host and Compose demo tests](iterations/003-publish-the-rooms-view/reproduce.md) still need a run on the pinned image, including the new Rooms update scope, stale swap rejection and same-ID readback. The [Rooms workflow](../.github/workflows/rooms.yml) runs these checks on a pull request. Use a fresh demo grant and one Cells host per demo.
+The [Group Host and Compose demo tests](iterations/003-publish-the-rooms-view/reproduce.md) still need a run on the pinned image, including the new Rooms update scope, stale swap rejection and same-ID readback. Run [Rooms in CI](#rooms-in-ci) on the pushed branch or pull request. Use a fresh demo grant and one Cells host per demo.

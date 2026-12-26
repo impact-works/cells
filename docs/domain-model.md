@@ -38,6 +38,8 @@ In [005](iterations/005-edit-a-cell/design.md), the last accepted edit wins. Eac
 
 In the [fictional Rooms example](iterations/003-publish-the-rooms-view/design.md), the Default View uses the Table path. Its revision is the position of the last Database event affecting that Table. Adding a Tenant leaves the Rooms revision unchanged.
 
+The host orders edits and publication approvals within each Organization. A Name edit accepted before first approval changes the View revision, so the publisher must review a fresh summary. Once approved, the View follows later edits, including drafts started while private. [Data accepts edits independently of publication status](iterations/005-edit-a-cell/design.md#when-publication-and-editing-overlap).
+
 1. Matt approves publishing current and future Room Names. [Publishing](../packages/application/src/publishing.ts) handles `PublishView` and records `ViewMadePublic` once in the View’s stream.
 2. That event or a later `RecordAdded` or `CellEdited` in Rooms prompts the [Emmett consumer](../packages/local/src/delivery.ts) to deliver the approved output and verify it through public reads.
 3. The consumer sends `RecordPublication`. Publishing records `PublicationCompleted` for each newly verified revision. Status compares that revision with the latest change. Reading status makes no external writes.

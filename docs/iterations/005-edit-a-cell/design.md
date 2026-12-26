@@ -23,11 +23,20 @@ For recovery, deliver the latest approved View contents. Delivering every interm
 - Click a Name to select it. Double-click to edit the existing text or start typing to replace it. Enter commits and moves down if another row exists. Tab or clicking away commits. Escape discards the draft. Delete on a selected Cell clears its value. Leaving an unchanged draft sends no command.
 - Clicking **+** immediately adds one record with an empty Name and opens its editor. Escape leaves that record in place. MCP can still add a named record in one call. Empty and duplicate record Names are valid. Preserve entered text verbatim. Organization, Database and Table names still require non-whitespace text.
 - A blank Room can appear publicly before anyone types. The publication summary should mention blanks, additions and future edits. Keep the Public indicator visible. Clearing a Name leaves the record in the View, and anyone who copied an earlier public Name may retain it.
-- Keep composition keystrokes and switching windows from committing partial text. If publication status becomes unknown, hold the draft. If it becomes public during editing, require an explicit save after showing the new status. Preserve the draft and its identity on save failure. Distinguish a saved edit awaiting refresh or publication from a failed save.
+- Keep composition keystrokes and switching windows from committing partial text. Preserve the draft and its identity on save failure. Distinguish a saved edit awaiting refresh or publication from a failed save.
+
+## When publication and editing overlap
+
+Matt decided that the publisher’s approval covers current and future Names. The host serialises edits and approvals for the Organization. The order in which it accepts them matters.
+
+- **Approval first.** In a fictional example, Matt starts editing Gallery while Rooms is private. Sarah publishes Rooms. Matt clicks away, saving North Gallery once. The independent reader sees North Gallery under Gallery’s public ID. The same applies if Matt clicks away first but the save reaches the host after approval.
+- **Edit first.** Sarah previews Gallery and Matt saves North Gallery before she approves. The record count is unchanged, but Sarah must review the updated summary.
+
+The grid shows publication status and reports failed checks. Editing continues while status is unknown or changes to Public. An authorised edit can become public before the editor learns of the new audience. React and MCP both save without another confirmation. In-app notifications are deferred.
 
 ## Acceptance examples
 
-The [private Table feature](../../../tests/features/private-table.feature) covers correcting the second of two children called Sam. The [Rooms feature](../../../tests/features/publish-rooms.feature) covers clearing a published Name and recovering after two corrections. The [application tests](../../../tests/application.test.ts) cover retrying an earlier edit after a later one succeeds. The [browser tests](../../../tests/browser.test.ts) cover gestures, focus and recovery.
+The [private Table feature](../../../tests/features/private-table.feature) covers correcting the second of two children called Sam. The [Rooms feature](../../../tests/features/publish-rooms.feature) covers clearing a published Name and recovering after two corrections. The [application tests](../../../tests/application.test.ts) cover a stale preview and retrying an earlier edit after a later one succeeds. The [browser tests](../../../tests/browser.test.ts) cover gestures, focus and recovery. They use two tabs for the same demo administrator to check publication during a draft and during a delayed save.
 
 ## Changes to the [domain model](../../domain-model.md)
 
@@ -36,8 +45,6 @@ The [private Table feature](../../../tests/features/private-table.feature) cover
 **Data** handles `EditCell` on the Database. React and MCP supply the path, record ID, Field ID, new text and an edit ID. Check the record and Field belong to that Table. Append `CellEdited` with the edit ID, initiating Account, Table, record, Field and value to the private Database stream. Replay in stream order for `OpenTable`. Preserve the original row position and all IDs. The edit advances only that Table's View revision, so an earlier publication preview expires even if its record count still matches.
 
 Use a fresh edit ID per deliberate edit and reuse it on retry. After checking access, match the original accepted edit by ID within the Database, including actor, target and value. An exact retry returns success without appending. Conflicting reuse fails. Check an `AddRecord` retry against the original `RecordAdded`, even if the Name has since changed. No conflict dialog or client clock is needed.
-
-The grid sends `onlyIfPrivate: true` with an edit while it shows Private. The host serialises edits and publication for the Organization. If another tab publishes first, the host refuses the new edit. The grid retains the draft for explicit confirmation. Retrying an edit already accepted privately still succeeds. MCP callers can request the same safeguard.
 
 **Publishing** keeps the one `ViewMadePublic` decision. The Emmett consumer also reacts to `CellEdited` on the published Table. Deliver current Names to NCLT's public repository using the existing keys. The public ID is derived from the View and record identity. Keep the AT URI stable. An empty Name is the string `""`. The public record carries no edit history, actor or private ID.
 
