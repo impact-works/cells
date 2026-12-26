@@ -18,7 +18,7 @@ Use the [interview guide and invitation](docs/discovery/interview-guide.md). [E1
 
 ## Building Cells
 
-Start with the [domain model](docs/domain-model.md), [lexicon](docs/lexicon.md) and [architecture decisions](docs/adrs/README.md). The [React research](docs/react-components.md) proposes reusable editors.
+Start with the [domain model](docs/domain-model.md), [lexicon](docs/lexicon.md) and [architecture decisions](docs/adrs/README.md). The [technical knowledge base](docs/knowledge/README.md) collects patterns and research, including [reusable React editors](docs/react-components.md).
 
 **Use fictional data only.** Both demos run locally on port 4173 by default. Stop one before starting the other. From the repository root, install dependencies with Node.js 24 and npm.
 
