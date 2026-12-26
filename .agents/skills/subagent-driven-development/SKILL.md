@@ -21,9 +21,10 @@ unauthorised destructive, security-sensitive or external actions and when
 the plan leaves no sound way forward.
 
 **For a Cells iteration**, read [the delivery checks](../writing-plans/iteration-delivery.md)
-before the first task and use them through final review. A new business
-rule or disputed term goes back to discovery. Continue independent work
-while the affected decision is open.
+before the first task and use them through final review. Apply the
+[decision boundary](../writing-plans/iteration-delivery.md#decisions-during-delivery)
+to pre-flight rulings, implementer escalations and review fixes. Continue
+independent work while a decision is open.
 
 ## When to Use
 
@@ -316,9 +317,9 @@ message as your other bookkeeping:
 - `Task <N>: complete (commits <base7>..<head7>, <K> parked)` after a
   tripped breaker
 
-Then mark the todo complete and move on. Never move to the next task while
-the review has open Critical/Important issues that are neither fixed nor
-parked-with-ruling at the cap.
+Then mark the todo complete and move on. Keep a task with an open design
+decision pending and continue independent tasks. For other open
+Critical/Important findings, finish the fix loop before moving on.
 
 ## Final Review
 

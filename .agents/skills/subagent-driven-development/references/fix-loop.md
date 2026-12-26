@@ -4,7 +4,10 @@ Part of subagent-driven-development. The task review reported
 spec ❌, a Critical or Important finding, or a ⚠️ item you confirmed as a real
 gap.
 
-Before the loop starts, two routes leave it immediately:
+Before the loop starts, route any unresolved Cells design decision through
+the [delivery checks](../../writing-plans/iteration-delivery.md#decisions-during-delivery).
+Continue with independent fixes within the approved design. Two other routes
+leave the loop immediately:
 
 - Record Minor findings in the progress ledger as you go
   (`Task <N>: minor (deferred): <one-liner>`), and point the final
@@ -18,7 +21,9 @@ Before the loop starts, two routes leave it immediately:
   the plan mandates it, and do not dispatch a fix that contradicts the plan
   without a recorded ruling.
 Everything else enters the loop. A fix round is one fix dispatch plus one
-scoped re-review. Five rounds maximum per task:
+scoped re-review. Keep pending design decisions in the ledger and dispatch
+only findings ready to fix. Apply this again to new re-review findings.
+Five rounds maximum per task:
 
 **Rounds 1-3 — resume the original implementer.** Send it the open findings
 verbatim. Its context is intact: it knows the task, the code, and its own
@@ -73,8 +78,8 @@ the cross-task context the reviewer lacks:
   plan defect: rule on the smallest change that unblocks the dependent work,
   ledger it as `Task <N>: Ruling: <finding> — <what you decided and why>`,
   and carry it into the next task's dispatch. Parking a structural failure
-  silently lets every dependent task build on it. Use the decision rules in SKILL.md
-  for any behaviour that needs clarification.
+  silently lets every dependent task build on it. The delivery decision
+  boundary still applies at the cap.
 
 Adjudicate only at the cap. Adjudicating earlier to end a loop is
 pre-judging with a different name. Every adjudication is a ledger entry —

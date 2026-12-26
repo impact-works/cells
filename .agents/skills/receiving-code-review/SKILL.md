@@ -41,10 +41,8 @@ WHEN receiving code review feedback:
 
 ```
 IF any item is unclear:
-  STOP - do not implement anything yet
-  ASK for clarification on unclear items
-
-WHY: Items may be related. Partial understanding = wrong implementation.
+  ASK for clarification and hold that item and any work that depends on it
+  CONTINUE independent fixes within the agreed design
 ```
 
 **Example:**
@@ -52,9 +50,12 @@ WHY: Items may be related. Partial understanding = wrong implementation.
 your human partner: "Fix 1-6"
 You understand 1,2,3,6. Unclear on 4,5.
 
-❌ WRONG: Implement 1,2,3,6 now, ask about 4,5 later
-✅ RIGHT: "I understand items 1,2,3,6. Need clarification on 4 and 5 before proceeding."
+Ask about 4 and 5 now. Work on any of 1, 2, 3 and 6 that are independent
+of those answers.
 ```
+
+For Cells, use [Decisions during delivery](../writing-plans/iteration-delivery.md#decisions-during-delivery)
+before acting on a finding that changes the agreed design.
 
 ## Source-Specific Handling
 
@@ -101,7 +102,7 @@ IF reviewer suggests "implementing properly":
 
 ```
 FOR multi-item feedback:
-  1. Clarify anything unclear FIRST
+  1. Clarify dependent items before acting on them
   2. Then implement in this order:
      - Blocking issues (breaks, security)
      - Simple fixes (typos, imports)

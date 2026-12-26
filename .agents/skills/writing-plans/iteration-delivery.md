@@ -14,17 +14,37 @@ or coordinating implementers.
   Capture its test boundary, command, meaningful failure and passing result
   in the task record. If it passes first, record the existing coverage and
   the reason to keep, replace or drop the test.
-- **When a surprise changes the rule**, capture the concrete counterexample
-  with [bdd-discovery](../bdd-discovery/SKILL.md). Identify who can decide it.
-  Pause only dependent work. Keep separate stories out of the iteration.
-  Once agreed, update the scenario with [bdd-formulation](../bdd-formulation/SKILL.md),
-  align the design and plan, regenerate the affected brief and run the
-  revised test. Never weaken the expected outcome to match the code.
+- **When a finding changes an agreed rule or design**, follow
+  [Decisions during delivery](#decisions-during-delivery).
 - **Before declaring delivery**, replay the first working example, run the
   acceptance checks and regression suite, and compare the results with the
   demonstration criteria. Report what someone can now do, the evidence for
   each rule, anything unverified, remaining questions and lexicon gaps.
   Keep any need for user research distinct from evidence that the code works.
+
+## Decisions during delivery
+
+Fix defects and refactor within the approved design. An approach already
+agreed with Matt, including a choice he explicitly delegated, can proceed
+without another approval. A delegated internal mechanism has the scope
+Matt gave it. Bring new decisions on rules, domain commands, events,
+public APIs, coupling between bounded contexts or architectural patterns
+to Matt. A clear requirement can still leave the remedy open.
+
+Reproduce the finding and record the expected and observed result. For an
+unagreed change, show Matt the evidence, the contract or boundary affected,
+the viable alternatives and their trade-offs, and your recommendation.
+Record the open decision in the task record or ledger. Hold only work that
+depends on it and continue independent work. Keep the affected work open
+until Matt decides or agrees to defer it. A reviewer verdict or a design
+edit in the implementation diff does not record agreement.
+
+After agreement, record it and align the affected design, plan and brief.
+If the rule itself changes, return to [BDD discovery](../bdd-discovery/SKILL.md)
+and update the agreed scenario with [BDD formulation](../bdd-formulation/SKILL.md).
+Resume the affected work through its usual verification and review. Replay
+the original reproduction. A final-review fix pass completed while the
+decision was open does not cover the newly approved work.
 
 ## Exploratory testing
 
@@ -44,7 +64,9 @@ In the delivery summary, record the question, what you tried, what you
 observed and what you couldn't check. For problems, include the setup and
 steps to reproduce, expected and actual results, and any uncertainty.
 
-Triage findings with the final review. For fixes, follow
+Triage findings with the final review under
+[Decisions during delivery](#decisions-during-delivery). For fixes within
+the approved design, follow
 [BDD automation](../bdd-automation/SKILL.md#drive-one-example-at-a-time)
 and TDD above. Check existing coverage before adding a regression test,
 drive one example at a time and record the assertion that actually ran.

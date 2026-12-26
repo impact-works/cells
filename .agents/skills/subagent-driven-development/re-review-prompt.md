@@ -55,7 +55,11 @@ Subagent (general-purpose):
     ## Scope
 
     Your scope is the findings list and the fix diff. Verdict every finding.
-    Inspect the fix diff for new problems the fix itself introduced. Do NOT
+    Inspect the fix diff for new problems the fix itself introduced. For
+    Cells, apply the Decisions during delivery section of
+    .agents/skills/writing-plans/iteration-delivery.md. Flag a consequential
+    unagreed change in the fix as **Decision needed** and leave the affected
+    finding open even when tests pass. Do NOT
     re-review code the fix did not touch: if you notice an issue entirely
     outside the fix diff, report it under Out-of-Scope Observations — it
     does not block this task and does not extend the loop. A broad

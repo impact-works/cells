@@ -34,9 +34,10 @@ unauthorised destructive, security-sensitive or external actions and when
 the plan leaves no sound way forward.
 
 **For a Cells iteration**, read [the delivery checks](../writing-plans/iteration-delivery.md)
-before the first task and use them through final review. A new business
-rule or disputed term goes back to discovery. Continue independent work
-while the affected decision is open.
+before the first task and use them through final review. Apply the
+[decision boundary](../writing-plans/iteration-delivery.md#decisions-during-delivery)
+to pre-flight rulings, implementation and review fixes. Continue independent
+work while a decision is open.
 
 ## When to Use
 
@@ -164,10 +165,10 @@ Interfaces blocks tell you where to look: for every task that consumes
 what an earlier task produces, one ledger row — the two tasks, what one
 produces against what the other consumes, and what you found. Tasks that
 share nothing get no row; a plan whose tasks share nothing gets the single
-line `Pre-flight: no shared interfaces`. Rule on each conflict a row
-surfaces with the spec as the binding authority, record the ruling beside
-its row, and start Task 1. Each task's own text is checked when you read
-its brief, not here.
+line `Pre-flight: no shared interfaces`. Record a ruling for conflicts
+within the approved design. Send open design decisions through the delivery
+checks and start with tasks that can proceed. Read each task's own text
+when you take up its brief.
 
 ## The Task Loop
 
@@ -205,7 +206,8 @@ read its output, and compare. Three outcomes:
   cause; never patch the symptom to make the step's output match.
 - **The plan is wrong** — a step contradicts the spec, an interface from an
   earlier task doesn't match what this task consumes, a command that
-  cannot work. Rule on the smallest change that satisfies the spec, ledger
+  cannot work. For a correction within the approved design, choose the
+  smallest change that satisfies the spec and ledger
   it as `Task <N>: Ruling: <finding> — <what you decided and why>`, and
   continue. The ruling is carried, not remembered: later tasks that touch
   the same interface read it from the ledger.
@@ -275,7 +277,12 @@ ledger, and say so in your final message: a self-review by the author is
 weaker than a fresh reviewer, and your human partner decides whether that
 is enough before merge.
 
-Sort the findings before you act on any of them. The reviewer's severity
+Route any open design decision through the
+[delivery checks](../writing-plans/iteration-delivery.md#decisions-during-delivery)
+before the fix pass. Fix independent findings within the approved design.
+A decision left open blocks completion of the work that depends on it.
+
+Sort the remaining findings before you act on them. The reviewer's severity
 labels are advice; the gate is yours. Its "Declined to judge" list is
 yours too: every line there is a ruling you make and ledger, exactly like
 a plan conflict — `Final: Ruling: <behavior the reviewer set aside> —
@@ -304,7 +311,8 @@ re-review: it would re-read a diff whose covering tests already answer
 
 A finding you decide not to fix is a ruling — `Final: Ruling: <finding> —
 <why the code stands> — <cost if wrong>` — and reaches your human partner
-in the rulings list. There is no second fix pass.
+in the rulings list. The one-pass limit applies to findings ready to fix.
+Resume separately pending decisions under the delivery checks once agreed.
 
 ## Finish
 

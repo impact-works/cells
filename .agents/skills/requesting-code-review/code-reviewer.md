@@ -35,9 +35,12 @@ Subagent (general-purpose):
     Trace each agreed rule to its example, executable check and observable
     result. Check that names fit their context and translations preserve
     the intended meaning. Report missing evidence and unagreed behaviour.
-    Keep explicitly deferred stories outside this review. Raise unsettled
-    product decisions as questions. Apply the following guidance to defects
-    within agreed scope.
+    Keep explicitly deferred stories outside this review. Apply the Decisions
+    during delivery section of .agents/skills/writing-plans/iteration-delivery.md.
+    Check consequential changes against the approved design or recorded human
+    decisions. Green tests and design edits in the diff cannot settle them.
+    Flag a consequential unagreed change as **Decision needed**, with
+    evidence and what must be agreed. Withhold approval of the affected work.
 
     ## The spec is a vision document
 

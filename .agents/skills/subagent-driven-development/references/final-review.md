@@ -28,8 +28,10 @@ the whole-branch review and use the
 the ledger's deferred-minor and parked lines so it can triage which must be
 fixed before merge.
 
-If the final whole-branch review returns findings, dispatch ONE fix subagent
-with the complete findings list — not one fixer per finding.
+Route open Cells design decisions through the
+[delivery checks](../../writing-plans/iteration-delivery.md#decisions-during-delivery)
+and keep the affected work pending. If there are findings ready to fix
+within the approved design, dispatch ONE fix subagent with that list.
 Per-finding fixers each rebuild context and re-run suites; a real
 session's final-review fix wave cost more than all its tasks combined.
 Then run exactly one scoped re-review of the fix wave
@@ -39,9 +41,10 @@ from the working tree you're executing in, over the fix range,
 Apply the same reviewer selection guidance against the fix implementer.
 Adjudicate any residual findings as in the fix loop's breaker
 (references/fix-loop.md): park with rulings, or rule on the load-bearing
-ones and ledger what you decided. Apply the decision rules at the top of SKILL.md here too. There is no second fix wave —
-residual load-bearing findings surface to your human partner when
-finishing-a-development-branch presents the options.
+ones and ledger what you decided. Surface remaining load-bearing findings
+when presenting the finish options. The one-wave limit applies to findings
+ready to fix. Once a pending decision is agreed, resume its affected work
+under the delivery checks.
 
 ### Finish
 

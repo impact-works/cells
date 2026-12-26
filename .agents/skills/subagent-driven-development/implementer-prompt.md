@@ -29,7 +29,7 @@ Subagent (general-purpose):
     - Dependencies or assumptions
     - Anything unclear in the task description
 
-    **Ask them now.** Raise any concerns before starting work.
+    Raise questions before starting any work that depends on their answers.
 
     ## Your Job
 
@@ -49,8 +49,12 @@ Subagent (general-purpose):
 
     Work from: [directory]
 
-    **While you work:** If you encounter something unexpected or unclear, **ask questions**.
-    It's always OK to pause and clarify. Don't guess or make assumptions.
+    For Cells, use the Decisions during delivery section of
+    .agents/skills/writing-plans/iteration-delivery.md. Fix routine defects
+    within the approved design. For a consequential unagreed change,
+    reproduce the problem and send evidence, alternatives and a
+    recommendation to the controller. Hold the affected work and continue
+    independent work in your brief.
 
     While iterating, run the focused test for what you're changing; run the
     full suite once before committing, not after every edit.
@@ -85,8 +89,8 @@ Subagent (general-purpose):
     It is always OK to stop and say "this is too hard for me." Bad work is worse than
     no work. You will not be penalized for escalating.
 
-    **STOP and escalate when:**
-    - The task requires architectural decisions with multiple valid approaches
+    **Pause affected work and escalate when:**
+    - The task needs an architectural decision that has yet to be agreed
     - You need to understand code beyond what was provided and can't find clarity
     - You feel uncertain about whether your approach is correct
     - The task involves restructuring existing code in ways the plan didn't anticipate

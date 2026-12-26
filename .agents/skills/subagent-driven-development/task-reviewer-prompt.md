@@ -100,7 +100,13 @@ Subagent (general-purpose):
 
     ## Part 1: Spec Compliance
 
-    Compare the diff against What Was Requested:
+    Compare the diff against What Was Requested. For Cells, apply the
+    Decisions during delivery section of
+    .agents/skills/writing-plans/iteration-delivery.md. In Spec Compliance,
+    flag a consequential unagreed change as **Decision needed** with the
+    evidence and what must be agreed. Check the approved baseline or
+    recorded human decision even when tests pass and the diff updates the
+    design. An unresolved decision blocks approval of the affected work.
 
     - **Missing:** requirements they skipped, missed, or claimed without
       implementing
