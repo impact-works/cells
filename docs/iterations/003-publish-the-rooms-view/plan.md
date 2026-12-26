@@ -74,7 +74,7 @@
 
 **Acceptance:** All 11 publishing scenarios run through both other interfaces. The real local NCLT demonstration returns three Rooms with Cells stopped, then four once each after restart. The first three IDs remain identical. Tenants and history remain private.
 
-**Files:** Change `packages/local/src/{mcp,stdio,http,http-server,index}.ts`, `packages/ui/src/{Database,Grid}.tsx`, `packages/ui/src/{client.ts,styles.css}`, add a reusable publication control, extend `tests/{mcp,browser,group-host-live}.test.ts`, `tests/support/{browser,mcp,publishing,world}.ts`, fixture scripts, `docs/visual-review.md`, `docs/verification.md` and the 003 runbook.
+**Files:** Change `packages/local/src/{mcp,stdio,http,http-server,index}.ts`, `packages/ui/src/{Database,Grid}.tsx`, `packages/ui/src/{client.ts,styles.css}`, add a reusable publication control, extend `tests/{mcp,browser,group-host-live}.test.ts`, `tests/support/{browser,mcp,publishing,world}.ts`, fixture scripts, `docs/visual-review.md`, [verification record](verification.md) and the 003 runbook.
 
 **Interfaces:** Use Task 3 preview, status and PublishView in both adapters. MCP publish accepts only the path and elicits a fresh confirmation. Configure the host with the Task 1 session and fixed Organization and View identities. Reuse the same independent YAML CLI.
 
@@ -86,4 +86,4 @@
 
 ## Verification and evidence gap
 
-The [verification record](../../verification.md#iteration-003--publish-the-rooms-view) describes the completed checks. We did not observe each rule fail independently before implementing it. In Task 3, nine scenarios stopped at the missing preview and two stopped on incorrect step arguments. In Task 4 the initial runs stopped on missing host setup or tools. Later passing checks cover the remaining steps. Focused failing tests reproduced the access, delivery and browser issues found during review.
+The [verification record](verification.md) describes the completed checks. We did not observe each rule fail independently before implementing it. In Task 3, nine scenarios stopped at the missing preview and two stopped on incorrect step arguments. In Task 4 the initial runs stopped on missing host setup or tools. Later passing checks cover the remaining steps. Focused failing tests reproduced the access, delivery and browser issues found during review.

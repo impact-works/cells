@@ -55,10 +55,10 @@ Follow [the agreed ordering examples](design.md#when-publication-and-editing-ove
 - [x] Drive clearing Gallery and correcting Metal studio twice during an outage, one scenario at a time with `npm test -- --name 'Clearing a Name'` and `npm test -- --name 'two corrections'`. Compare original public IDs, blank YAML, pending status and verified recovery.
 - [x] Consume CellEdited for the bound Table. Allow conditional updates of known earlier public Room values, refuse unexpected content and guard concurrent changes. Test a dropped write reply, stale writes and unrelated content through `node --import tsx --test tests/publishing.test.ts`. Reuse the existing anonymous readback.
 - [x] Scope update permission to Rooms. Extend the live demo to compare YAML before and after Metal studio becomes Metal workshop. Verify the same ID and unchanged neighbours, waiting for the independent reader.
-- [ ] Run `npm run test:group-host` and `npm run test:demo` where Docker is available. Record limitations and commit.
+- [x] Run `npm run test:group-host` and `npm run test:demo` with Docker. Record [results and limitations](verification.md#live-docker-checks).
 
 ## Delivery
 
 - [x] Update the [domain model](../../domain-model.md), demo instructions, affected visual guidance and scenario links. Keep one source per example.
-- [x] Run `npm run verify` on a clean copy. Expect all four drivers and regression checks to pass. Inspect the rendered grid and independently replay the first working example, including a change during an outstanding save. Record remaining [live-service gaps](../../verification.md#iteration-005--edit-a-cell).
+- [x] Run `npm run verify` on a clean copy. Expect all four drivers and regression checks to pass. Inspect the rendered grid and independently replay the first working example, including a change during an outstanding save. Record [verification results and remaining gaps](verification.md).
 - [x] Review the whole branch, reproduce material findings, recheck fixes and record results before handing over.
