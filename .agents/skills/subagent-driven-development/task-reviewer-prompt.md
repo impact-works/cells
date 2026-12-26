@@ -25,6 +25,8 @@ Subagent (general-purpose):
     Global constraints from the spec/design that bind this task:
     [GLOBAL_CONSTRAINTS]
 
+    If this task changes a Cells rule or contract, apply “Reviewing a changed rule” in .agents/skills/writing-plans/iteration-delivery.md to the surfaces named in its brief.
+
     Check that each acceptance example has a test that would fail if
     the rule were broken. For a first-run pass, check what distinct
     behaviour the test protects or what coverage it replaces. Compare

@@ -86,6 +86,12 @@ rule, return to Example Mapping. Keep a single source for each scenario.
 Link to existing feature files or use fenced Gherkin in the design when there is
 no feature suite. A scenario can guide a test in the project's own framework.
 
+When an iteration changes an existing rule, state in `design.md` what someone
+could expect before and what they can expect under the agreed rule. Link to
+where the team maintains that rule, such as a feature’s `Rule:` or a section
+of the domain model. Revise the existing scenario when it describes the same
+case. Link to its executable example so the next iteration can find it.
+
 ## Model the changes
 
 When the discovered examples call for a change to domain behaviour or state,

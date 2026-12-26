@@ -90,3 +90,19 @@ were blocked or remain unverified. Link the CI run, report, or other retained
 evidence before removing any scratch workspace. When a later run resolves
 an outstanding check, identify the revision it tested and update the plan’s
 status. Keep earlier results that explain what changed.
+
+## Reviewing a changed rule
+
+When an iteration changes an agreed rule or contract, update its maintained
+description, executable example and affected user or API guidance in the
+task that delivers the change. If the decision changes during delivery,
+carry the agreed replacement into the affected task and review brief.
+
+Give the reviewer the previous promise, the agreed replacement and the link
+to the maintained rule. Ask “Where do we still promise the old behaviour?”
+Check affected scenarios, test expectations, public interfaces and user
+instructions, including relevant material outside the diff. Report each
+current contradiction with its location and the promise it makes. Preserve
+dated observations in the iteration’s `verification.md` so readers can see
+what happened under each decision. A fix that restores the agreed rule
+follows ordinary verification and review.

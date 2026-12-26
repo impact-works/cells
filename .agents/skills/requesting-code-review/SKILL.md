@@ -38,7 +38,7 @@ provider from the implementer. Dispatch the reviewer with the filled
 
 **Placeholders:**
 - `[DESCRIPTION]` - Brief summary of what you built
-- `[PLAN_OR_REQUIREMENTS]` - What it should do
+- `[PLAN_OR_REQUIREMENTS]` - What it should do For a changed Cells rule or contract, include its previous promise, agreed replacement and maintained location.
 - `[BASE_SHA]` - Starting commit
 - `[HEAD_SHA]` - Ending commit
 

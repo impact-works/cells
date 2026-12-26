@@ -38,6 +38,10 @@ example still needs a model, use [domain-modelling](../domain-modelling/SKILL.md
 before splitting the work into tasks. Include checks against prior event
 history when an existing stream or event changes.
 
+When a task changes an agreed rule or contract, include its old and new
+promise, the maintained rule’s location and the affected tests and guidance
+in that task’s brief. See [reviewing a changed rule](iteration-delivery.md#reviewing-a-changed-rule).
+
 Order tasks by demonstrable outcomes. Keep the changes across layers needed
 for one example together. Use [BDD automation](../bdd-automation/SKILL.md)
 to choose the test boundary and focused command for each example. Give each

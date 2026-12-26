@@ -65,6 +65,8 @@ Subagent (general-purpose):
     does not block this task and does not extend the loop. A broad
     whole-branch review happens after all tasks are complete.
 
+    If a finding concerns a changed Cells rule or contract, use “Reviewing a changed rule” in .agents/skills/writing-plans/iteration-delivery.md to verify that specific finding.
+
     ## Tests
 
     The implementer re-ran the tests covering the amended code and appended

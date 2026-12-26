@@ -32,6 +32,8 @@ Subagent (general-purpose):
 
     ## Cells iteration review
 
+    For a changed Cells rule or contract, follow “Reviewing a changed rule” in .agents/skills/writing-plans/iteration-delivery.md.
+
     Trace each agreed rule to its example, executable check and observable
     result. Check that names fit their context and translations preserve
     the intended meaning. Report missing evidence and unagreed behaviour.
