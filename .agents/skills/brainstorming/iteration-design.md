@@ -15,6 +15,9 @@ digits and keep the number and folder path stable as the work evolves.
   and design decisions. Use the iteration number in the title.
 - `plan.md` links to `design.md` and describes the tasks and verification
   for delivering it. Use the same number and title.
+- `verification.md` records the iteration’s actual results and exploratory
+  observations. Add or update it during delivery using the
+  [verification notes convention](../writing-plans/iteration-delivery.md#record-verification-notes).
 
 Use the same layout for technical iterations. When work continues an
 existing iteration, reuse its folder and update the relevant document.

@@ -1,9 +1,10 @@
 # Delivering a Cells iteration
 
-Apply these checks to changes in product behaviour, whether working inline
-or coordinating implementers.
+Apply these checks to Cells iterations, whether working inline or
+coordinating implementers. Use the scenario and BDD guidance for changes
+in product behaviour.
 
-- **Before starting**, read the iteration design and the selected scenarios.
+- **Before starting**, read the iteration design and any selected scenarios.
   Check the plan's terms against the relevant contexts in `docs/lexicon.md`
   when available. Use [ubiquitous-language](../ubiquitous-language/SKILL.md)
   for naming gaps. Ensure each task brief includes its rule, example,
@@ -18,8 +19,9 @@ or coordinating implementers.
   [Decisions during delivery](#decisions-during-delivery).
 - **Before declaring delivery**, replay the first working example, run the
   acceptance checks and regression suite, and compare the results with the
-  demonstration criteria. Report what someone can now do, the evidence for
-  each rule, anything unverified, remaining questions and lexicon gaps.
+  demonstration criteria. Update the iteration’s
+  [verification notes](#record-verification-notes). Report what someone can
+  now do, anything unverified, remaining questions and lexicon gaps.
   Keep any need for user research distinct from evidence that the code works.
 
 ## Decisions during delivery
@@ -60,9 +62,10 @@ or configuration, or combine actions that affect the same state. For example,
 leave a draft open while publishing in another tab. Check what actually
 became public before reloading or retrying.
 
-In the delivery summary, record the question, what you tried, what you
-observed and what you couldn't check. For problems, include the setup and
-steps to reproduce, expected and actual results, and any uncertainty.
+In the iteration’s [verification notes](#record-verification-notes), record
+what you explored, what you observed and what you could not check. For a
+finding, include the setup, steps, expected and actual results, and any
+uncertainty. Link the notes from the delivery summary.
 
 Triage findings with the final review under
 [Decisions during delivery](#decisions-during-delivery). For fixes within
@@ -72,3 +75,18 @@ and TDD above. Check existing coverage before adding a regression test,
 drive one example at a time and record the assertion that actually ran.
 Repeat the original exploration after the fix and report the result
 alongside the regression checks.
+
+## Record verification notes
+
+Create or update `verification.md` beside the iteration’s `design.md` and
+`plan.md` in `docs/iterations/NNN-short-title/`. Keep the planned checks
+and completion status in `plan.md` and link to the results. Use
+[`docs/verification.md`](../../../docs/verification.md) for reusable local
+and CI instructions and links to iteration records.
+
+Record the tested revision and any working changes, the relevant environment,
+the commands or manual steps, the observed results, and checks that failed,
+were blocked or remain unverified. Link the CI run, report, or other retained
+evidence before removing any scratch workspace. When a later run resolves
+an outstanding check, identify the revision it tested and update the plan’s
+status. Keep earlier results that explain what changed.

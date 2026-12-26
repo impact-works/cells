@@ -16,7 +16,9 @@ Write implementation plans for an engineer who has not seen this codebase or thi
 **Where it goes.** Save `plan.md` beside `design.md` in the
 [numbered iteration folder](../brainstorming/iteration-design.md#files-for-a-numbered-iteration).
 Use the same iteration number and title, and link to `design.md` from the
-plan's **Spec** field. Follow any location the user requests.
+plan's **Spec** field. Follow any location the user requests. Put planned
+checks in the plan and link to the iteration’s `verification.md` for
+[observed results](iteration-delivery.md#record-verification-notes).
 
 ## Plan by behaviour
 

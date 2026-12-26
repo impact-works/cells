@@ -21,9 +21,11 @@ If you haven't run the verification command in this message, you cannot claim it
 
 ## Cells iteration evidence
 
-For a behaviour change, use [the delivery checks](../writing-plans/iteration-delivery.md).
+For a Cells iteration, follow the
+[verification notes convention](../writing-plans/iteration-delivery.md#record-verification-notes).
 Verify the actual outcome of each selected example. Distinguish passing
-automated checks, manual observations and anything still unverified.
+automated checks, manual observations and anything still unverified. Link
+the iteration’s `verification.md` in the handoff.
 
 ## The Gate Function
 
