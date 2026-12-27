@@ -108,7 +108,7 @@ When("Matt previews publication of the Rooms Default View", async function () {
   this.preview = await summary(this);
 });
 
-Then("the summary names Rooms, its {int} records and the Name Field", function (count: number) {
+Then("the summary shows {int} records in Rooms and the Name Field", function (count: number) {
   assert.equal(this.preview.tableName, "Rooms");
   assert.equal(this.preview.recordCount, count);
   assert.equal(this.preview.field.name, "Name");
@@ -119,7 +119,7 @@ Then("it explains that anyone can copy the Names and future additions will be pu
   assert.match(this.preview.message, /Rooms you add later/);
 });
 
-When("Matt cancels", async function () {
+When("Matt decides not to publish it", async function () {
   await this.driver.cancelPublication();
 });
 
@@ -131,13 +131,13 @@ Then("the Rooms Default View stays private and no Rooms or Rooms Lexicon are pub
   assert.equal(lexicon.ok, false);
 });
 
-Given("Matt is reviewing a summary for {string} alone", async function (name: string) {
+Given("Matt previewed the Rooms Default View when it contained only {string}", async function (name: string) {
   await this.driver.addRecord(roomsPath, name);
   this.preview = await summary(this);
   assert.equal(this.preview.recordCount, 1);
 });
 
-Given("{string} has since been added to Rooms", async function (name: string) {
+Given("a record for {string} has since been created in Rooms", async function (name: string) {
   await this.driver.addRecord(roomsPath, name);
 });
 
@@ -149,7 +149,7 @@ Then("the Rooms Default View stays private", async function () {
   await waitForStatus(this, "Private");
 });
 
-Then("Matt must review a new summary for {int} Rooms before publishing", function (count: number) {
+Then("Matt gets a new summary covering {int} Rooms before he can publish", function (count: number) {
   assert.equal(this.reviewResult?.type, "ReviewRequired");
   assert.equal(this.reviewResult.preview.recordCount, count);
   assert.notEqual(this.reviewResult.preview.revision, this.preview.revision);
@@ -167,7 +167,7 @@ When("Clara tries to publish NCLT’s Rooms Default View", async function () {
   this.reviewResult = await this.driver.publishView(approval(this.preview));
 });
 
-Then("she cannot see the summary or publish the View", async function () {
+Then("she cannot preview or publish the View", async function () {
   assert.deepEqual(this.deniedPreview, { type: "Unavailable" });
   assert.deepEqual(this.reviewResult, { type: "Unavailable" });
   await this.driver.useAccount("matt");

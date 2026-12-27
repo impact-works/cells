@@ -1,6 +1,6 @@
 ---
 name: ubiquitous-language
-description: "Build, keep and use a project's ubiquitous language in docs/lexicon.md, agreed with people one term at a time and grouped by bounded context. Use when starting a lexicon, glossary or ubiquitous language; when adding, defining or renaming a domain term; when unsure what to call a domain concept in a plan, doc, code name or UI label; for 'what do we call X'; or to check a codebase's names against the domain language."
+description: "Build, keep and use a project's ubiquitous language in docs/lexicon.md, agreed with people one term at a time and grouped by bounded context. Use when starting a lexicon, glossary or ubiquitous language; when adding, defining or renaming a domain term; when unsure what to call a domain concept in a plan, doc, code name or UI label; for 'what do we call X'; when checking Gherkin titles; or to check a codebase's names against the domain language."
 ---
 
 # Ubiquitous Language
@@ -99,6 +99,29 @@ lexicon.
 
 When you looked words up during other work, end your report with
 `Lexicon gaps: <word> (<context>): <what you did>; …` or `Lexicon gaps: none`.
+
+### Gherkin titles
+
+For [BDD formulation](../bdd-formulation/SKILL.md#check-the-titles-against-the-lexicon),
+use this stricter rule in place of the fallback to established project words above.
+It covers Feature, Rule and Scenario titles, including Example and Scenario Outline.
+
+1. Look up every noun and verb in the [lexicon](../../../docs/lexicon.md).
+   Match whole terms such as **Default View** in the context that gives them
+   their meaning. Allow plurals, possessives and verb inflections such as
+   “publishing” for **Publish**. Grammatical helpers such as “does” in
+   “does not publish” need no entry.
+2. Require an agreed entry for the intended meaning. A mention in a definition,
+   an existing title, a UI label or a code name is insufficient. For example,
+   **Publish** does not by itself establish “approval” or “review”.
+3. Try the agreed words first. Preserve what makes the case distinct.
+   If that needs a new word or meaning, show the human guide the affected
+   title, the distinction it needs and a proposed one-sentence entry in its
+   context. Ask which wording to use and whether to add the entry.
+4. [Agree one term at a time](#2-grow-it-one-term-at-a-time). Wait for explicit
+   agreement before adding the entry or using the word in a title. If agreed,
+   update the lexicon first and check the title again. If unresolved, leave
+   that title open, report the gap and continue with independent examples.
 
 ## 4. Check the code against it
 

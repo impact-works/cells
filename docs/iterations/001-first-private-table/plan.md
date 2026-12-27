@@ -35,7 +35,7 @@ Use `Cells.execute(command: Command): Promise<{id: string}>` and `Cells.query(qu
 
 ### Task 1: Find a private roster after restarting the application
 
-**Acceptance:** Run “Clara sets up Wildflower”, “Clara starts the roster”, “Clara comes back to the roster” and “A different Account tries to open the roster” from the spec directly. Start with no Organizations. Prove discovery through each parent, an empty Table with one Field, durable data and denial for Matt.
+**Acceptance:** Run “Someone creates their first Organization and Database”, “Someone creates the first Table in a Database”, “Someone opens a Table again after creating its first record” and “Someone tries to open a private Table from an unrelated Account” from the spec directly. Start with no Organizations. Prove discovery through each parent, an empty Table with one Field, durable data and denial for Matt.
 
 **Files:**
 - Create `package.json`, `package-lock.json`, `tsconfig.json`, `.gitignore`, `cucumber.mjs` and `package.json` in each of `packages/application` and `packages/local`.

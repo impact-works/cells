@@ -36,7 +36,7 @@ The grid shows publication status and reports failed checks. Editing continues w
 
 ## Acceptance examples
 
-The [private Table feature](../../../features/private-table.feature) covers correcting the second of two children called Sam. The [Rooms feature](../../../features/publish-view.feature) covers clearing a published Name and recovering after two corrections. The [application tests](../../../packages/application/tests/application.test.ts) cover a stale preview and retrying an earlier edit after a later one succeeds. The [browser tests](../../../packages/acceptance/browser.test.ts) cover gestures, focus and recovery. They use two tabs for the same demo administrator to check publication during a draft and during a delayed save.
+The [private Table feature](../../../features/private-table.feature) covers correcting the second of two children called Sam. The [publishing feature](../../../features/publish-view.feature) covers clearing a published Name and recovering after two corrections. The [application tests](../../../packages/application/tests/application.test.ts) cover a stale preview and retrying an earlier edit after a later one succeeds. The [browser tests](../../../packages/acceptance/browser.test.ts) cover gestures, focus and recovery. They use two tabs for the same demo administrator to check publication during a draft and during a delayed save.
 
 ## Changes to the domain model
 

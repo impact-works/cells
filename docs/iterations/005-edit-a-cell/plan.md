@@ -50,7 +50,7 @@ Follow [the agreed ordering examples](design.md#when-publication-and-editing-ove
 
 ### Task 3: Deliver corrections to the same public Room
 
-**Files:** `packages/local/src/{delivery,public-repo,group-host}.ts`, `demo/provision.mjs`, `scripts/rooms-yaml.mjs` if needed, `tests/support/{public-repo,publishing}.ts`, `tests/features/publish-rooms.feature`, `tests/{publishing,group-host-live,demo-live}.test.ts`.
+**Files:** `packages/local/src/{delivery,public-repo,group-host}.ts`, `demo/provision.mjs`, `scripts/rooms-yaml.mjs` if needed, `tests/support/{public-repo,publishing}.ts`, `tests/features/publish-view.feature`, `tests/{publishing,group-host-live,demo-live}.test.ts`.
 
 - [x] Drive clearing Gallery and correcting Metal studio twice during an outage, one scenario at a time with `npm test -- --name 'Clearing a Name'` and `npm test -- --name 'two corrections'`. Compare original public IDs, blank YAML, pending status and verified recovery.
 - [x] Consume CellEdited for the bound Table. Allow conditional updates of known earlier public Room values, refuse unexpected content and guard concurrent changes. Test a dropped write reply, stale writes and unrelated content through `node --import tsx --test tests/publishing.test.ts`. Reuse the existing anonymous readback.

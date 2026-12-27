@@ -18,13 +18,13 @@ fixture.
   the actual affordance and assert where it takes the user.
 
 Focus local runs on the example being changed. From the repo root with the
-dependencies installed, try the existing “Matt changes his mind” scenario.
+dependencies installed, try the existing “Someone previews a View but does not publish it” scenario.
 
 ```sh
-npm test -- --name '^Matt changes his mind$'
-npm run test:mcp -- --name '^Matt changes his mind$'
+npm test -- --name '^Someone previews a View but does not publish it$'
+npm run test:mcp -- --name '^Someone previews a View but does not publish it$'
 npm run build
-npm run test:browser:scenarios -- --name '^Matt changes his mind$'
+npm run test:browser:scenarios -- --name '^Someone previews a View but does not publish it$'
 ```
 
 The browser run needs Chromium and a current UI build. Before delivery, run

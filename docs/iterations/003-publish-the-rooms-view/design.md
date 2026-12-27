@@ -66,7 +66,7 @@ This iteration separates three responsibilities using the terms in the [lexicon]
 
 Reject unknown targets and impossible future revisions. A repeated or older confirmation cannot move progress backwards. The consumer submits a command through the application. Only the aggregate decides whether to record the event. Keep that command out of the browser and MCP tools.
 
-In [“The fourth Room appears under its own ID”](../../../features/publish-view.feature), Matt’s `AddRecord` produces `RecordAdded` in Data. Once the consumer verifies all four Rooms, `RecordPublication` produces a second `PublicationCompleted`. The View’s history still contains just one `ViewMadePublic`. A query compares the View revision with the confirmed revision. Previewing, cancelling, retrying delivery and generating YAML require no new domain events.
+In [“Someone creates a record after the first Publication”](../../../features/publish-view.feature), Matt’s `AddRecord` produces `RecordAdded` in Data. Once the consumer verifies all four Rooms, `RecordPublication` produces a second `PublicationCompleted`. The View’s history still contains just one `ViewMadePublic`. A query compares the View revision with the confirmed revision. Previewing, cancelling, retrying delivery and generating YAML require no new domain events.
 
 ## Private history and public output
 

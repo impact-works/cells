@@ -6,6 +6,9 @@ A spreadsheet grid shows records as rows and Fields as columns.
 
 Within a Database, [Table, Field and record IDs must be distinct](../packages/application/tests/application.test.ts#L220-L239) from one another and from the Database and Organization IDs. [Two Databases can use the same record ID](../packages/application/tests/application.test.ts#L404-L418) and store different values.
 
+- **Create** — Bring something into existence with its own identity, such as a Table in a Database.
+- **Open** — Access a Database or Table to see its contents.
+- **Edit** — Change the value in a Cell, including clearing it.
 - **Database** — Related Tables owned by one Organization.
 - **Table** — Records in a Database that share the same Fields.
 - **Record** — An item with its own identity, even when names repeat.
@@ -30,6 +33,7 @@ The [private Table demo](iterations/001-first-private-table/design.md) makes the
 
 Sharing determines who may publish a View. Anyone can read published Rooms without an Account.
 
+- **Preview** — See what publishing a View would make public without making it public.
 - **Publish** — Make a View available as public AT Protocol records that other applications can read independently of Cells.
 - **Publication** — Delivery of one View revision to its audience. After approval, Cells delivers updates automatically.
 
