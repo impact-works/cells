@@ -20,7 +20,7 @@ async function connect(t: TestContext, accountId: string) {
 }
 
 test("MCP discovers typed tools with full ancestry", async (t) => {
-  const client = await connect(t, "colleen");
+  const client = await connect(t, "clara");
   const { tools } = await client.listTools();
   const fields: Record<string, string[]> = {
     create_organization: ["id", "name"],
@@ -51,7 +51,7 @@ test("MCP discovers typed tools with full ancestry", async (t) => {
 });
 
 test("MCP argument validation does not echo private values or unknown keys", async (t) => {
-  const client = await connect(t, "colleen");
+  const client = await connect(t, "clara");
   const secret = "fictional-private-kid-name";
   for (const args of [
     { id: secret, name: secret },

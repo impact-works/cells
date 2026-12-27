@@ -155,14 +155,14 @@ Then("Matt must review a new summary for {int} Rooms before publishing", functio
   assert.notEqual(this.reviewResult.preview.revision, this.preview.revision);
 });
 
-Given("Colleen administers only Wildflower", async function () {
+Given("Clara administers only Wildflower", async function () {
   this.preview = await summary(this);
-  await this.driver.useAccount("colleen");
+  await this.driver.useAccount("clara");
   const id = await this.driver.createOrganization("Wildflower");
   assert.deepEqual(await this.driver.listOrganizations(), [{ id, name: "Wildflower" }]);
 });
 
-When("Colleen tries to publish NCLT’s Rooms Default View", async function () {
+When("Clara tries to publish NCLT’s Rooms Default View", async function () {
   this.deniedPreview = await this.driver.previewPublication(roomsPath);
   this.reviewResult = await this.driver.publishView(approval(this.preview));
 });

@@ -48,31 +48,31 @@ test("MCP uses the host Account", async (t) => {
   let beforeRestart: TableView;
   let edit: { id: string; recordId: string; fieldId: string; value: string } & typeof path;
   {
-    await using colleen = await connect("colleen");
+    await using clara = await connect("clara");
     for (const [name, args] of commands) {
-      const result = await colleen.callTool({ name, arguments: args });
+      const result = await clara.callTool({ name, arguments: args });
       assert.equal(result.isError, undefined, JSON.stringify(result));
       assert.deepEqual(result.structuredContent, { id: args.id });
     }
-    assert.deepEqual((await colleen.callTool({
+    assert.deepEqual((await clara.callTool({
       name: "add_record", arguments: { ...record, id: record.id.toUpperCase() },
     })).structuredContent, { id: record.id });
-    const saved = await colleen.callTool({ name: "open_table", arguments: path });
+    const saved = await clara.callTool({ name: "open_table", arguments: path });
     const original = tableView(saved.structuredContent);
     const [field] = original.fields;
     assert.ok(field);
     assert.deepEqual(original.records, [{ id: record.id, values: { [field.id]: "Sam" } }]);
     edit = { ...path, id: randomUUID(), recordId: record.id, fieldId: field.id, value: "" };
-    const result = await colleen.callTool({ name: "edit_cell", arguments: edit });
+    const result = await clara.callTool({ name: "edit_cell", arguments: edit });
     assert.equal(result.isError, undefined, JSON.stringify(result));
     assert.deepEqual(result.structuredContent, { id: edit.id });
-    beforeRestart = tableView((await colleen.callTool({ name: "open_table", arguments: path })).structuredContent);
+    beforeRestart = tableView((await clara.callTool({ name: "open_table", arguments: path })).structuredContent);
     assert.deepEqual(beforeRestart.records, [{ id: record.id, values: { [field.id]: "" } }]);
 
     const wrongPath = { ...path, databaseId: randomUUID() };
-    assert.deepEqual(await colleen.callTool({ name: "open_table", arguments: wrongPath }), unavailable);
-    assert.deepEqual(await colleen.callTool({ name: "add_record", arguments: { ...record, ...wrongPath } }), unavailable);
-    assert.deepEqual(await colleen.callTool({ name: "edit_cell", arguments: { ...edit, ...wrongPath } }), unavailable);
+    assert.deepEqual(await clara.callTool({ name: "open_table", arguments: wrongPath }), unavailable);
+    assert.deepEqual(await clara.callTool({ name: "add_record", arguments: { ...record, ...wrongPath } }), unavailable);
+    assert.deepEqual(await clara.callTool({ name: "edit_cell", arguments: { ...edit, ...wrongPath } }), unavailable);
   }
 
   {
@@ -81,7 +81,7 @@ test("MCP uses the host Account", async (t) => {
     const missing = await matt.callTool({ name: "open_table", arguments: { ...path, tableId: randomUUID() } });
     assert.deepEqual(denied, missing);
     assert.deepEqual(denied, unavailable);
-    const actorOverride = await matt.callTool({ name: "open_table", arguments: { ...path, accountId: "colleen" } });
+    const actorOverride = await matt.callTool({ name: "open_table", arguments: { ...path, accountId: "clara" } });
     assert.equal(actorOverride.isError, true);
     assert.equal(actorOverride.structuredContent, undefined);
     assert.doesNotMatch(JSON.stringify(actorOverride), /Wildflower|Kids|Sam/);
@@ -105,14 +105,14 @@ test("MCP uses the host Account", async (t) => {
       name: "create_organization", arguments: organization,
     }), unavailable);
     assert.equal((await matt.callTool({
-      name: "create_organization", arguments: { ...organization, id: randomUUID(), accountId: "colleen" },
+      name: "create_organization", arguments: { ...organization, id: randomUUID(), accountId: "clara" },
     })).isError, true);
     assert.deepEqual((await matt.callTool({ name: "list_organizations" })).structuredContent, {
       type: "ListOrganizations", organizations: [],
     });
   }
 
-  await using reopened = await connect("colleen");
+  await using reopened = await connect("clara");
   const result = await reopened.callTool({ name: "open_table", arguments: path });
   const afterRestart = tableView(result.structuredContent);
   assert.deepEqual(afterRestart, beforeRestart);
@@ -129,7 +129,7 @@ test("MCP uses the host Account", async (t) => {
 
 test("MCP accepts blank record Names and rejects them for Organization, Database and Table", async (t) => {
   const connect = await connectToStore(t);
-  await using client = await connect("colleen");
+  await using client = await connect("clara");
   for (const [tool, args] of roster().commands) {
     const created = await client.callTool({ name: tool, arguments: args });
     assert.deepEqual(created.structuredContent, { id: args.id });
@@ -150,7 +150,7 @@ test("MCP accepts blank record Names and rejects them for Organization, Database
 
 function runStdio(file: string, input = "") {
   const script = fileURLToPath(import.meta.resolve("@cells/host/stdio"));
-  const result = spawnSync(process.execPath, ["--import", "tsx", script, file, "colleen"], {
+  const result = spawnSync(process.execPath, ["--import", "tsx", script, file, "clara"], {
     env: { ...process.env, CELLS_STORAGE: "sqlite" },
     input, encoding: "utf8", timeout: 5_000,
   });

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use subagent-driven-development or executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Colleen creates Wildflower → Wildflower Ski Days → Kids → Sam, restarts Cells and finds exactly one Sam, while Matt cannot open Kids.
+**Goal:** Clara creates Wildflower → Wildflower Ski Days → Kids → Sam, restarts Cells and finds exactly one Sam, while Matt cannot open Kids.
 
 **Architecture:** Drive one TypeScript application from three interfaces. Use Emmett to append to one stream per Organization and derive both navigation and the default View from committed events. Use SQLite for the local demo and in-memory adapters for fast tests.
 
@@ -35,7 +35,7 @@ Use `Cells.execute(command: Command): Promise<{id: string}>` and `Cells.query(qu
 
 ### Task 1: Find a private roster after restarting the application
 
-**Acceptance:** Run “Colleen sets up Wildflower”, “Colleen starts the roster”, “Colleen comes back to the roster” and “A different Account tries to open the roster” from the spec directly. Start with no Organizations. Prove discovery through each parent, an empty Table with one Field, durable data and denial for Matt.
+**Acceptance:** Run “Clara sets up Wildflower”, “Clara starts the roster”, “Clara comes back to the roster” and “A different Account tries to open the roster” from the spec directly. Start with no Organizations. Prove discovery through each parent, an empty Table with one Field, durable data and denial for Matt.
 
 **Files:**
 - Create `package.json`, `package-lock.json`, `tsconfig.json`, `.gitignore`, `cucumber.mjs` and `package.json` in each of `packages/application` and `packages/local`.
@@ -66,7 +66,7 @@ assert.equal(versionAfterDenial, versionBeforeDenial)
 
 ### Task 2: Create and reopen the same roster from an MCP client
 
-**Acceptance:** Repeat the four spec scenarios through a real MCP client, including Matt opening Colleen’s known Kids ID. A new server process must list Wildflower and lead Colleen back to exactly one Sam.
+**Acceptance:** Repeat the four spec scenarios through a real MCP client, including Matt opening Clara’s known Kids ID. A new server process must list Wildflower and lead Clara back to exactly one Sam.
 
 **Files:**
 - Modify `package.json`, `package-lock.json`, `packages/local/package.json`, `cucumber.mjs` and `tests/support/world.ts`.

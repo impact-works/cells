@@ -49,7 +49,7 @@ On a temporary delivery failure, keep the saved Room and show that Cells will re
 
 The [lexicon](../../lexicon.md) and [current model](../../domain-model.md) distinguish these responsibilities.
 
-**Sharing.** The Organization owns the Database. Only an administrator can preview, publish or see private status. Check the host-bound Account and full Organization, Database and Table path before any result, including retries. Colleen belongs to Wildflower only. Her request for NCLT’s View gets the same response as for a missing View. Matt succeeds for that exact path. A public reader needs no Account.
+**Sharing.** The Organization owns the Database. Only an administrator can preview, publish or see private status. Check the host-bound Account and full Organization, Database and Table path before any result, including retries. Clara belongs to Wildflower only. Her request for NCLT’s View gets the same response as for a missing View. Matt succeeds for that exact path. A public reader needs no Account.
 
 **Data.** Split the current Organization aggregate. Keep Organization identity and access separate from one aggregate per Database. For the local demo, keep `CreateOrganization` → `OrganizationCreated` and its creator rule. For the Group Host fixture, bind the preconfigured Organization and administrator through the same access boundary. No new membership history is needed for this example.
 

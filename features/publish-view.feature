@@ -25,9 +25,9 @@ Feature: Keeping the 606 Rooms View public
       Then the Rooms Default View stays private
       And Matt must review a new summary for 2 Rooms before publishing
 
-    Scenario: Colleen has no role at NCLT
-      Given Colleen administers only Wildflower
-      When Colleen tries to publish NCLT’s Rooms Default View
+    Scenario: Clara has no role at NCLT
+      Given Clara administers only Wildflower
+      When Clara tries to publish NCLT’s Rooms Default View
       Then she cannot see the summary or publish the View
       And the Rooms Default View stays private
 

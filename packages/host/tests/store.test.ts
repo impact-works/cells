@@ -19,7 +19,7 @@ test("reopening a legacy SQLite store fails and leaves its mixed events intact",
     await writer.append(orgStream, 1n, legacyDatabase as CellsEvent);
   }
 
-  await assert.rejects(openCells({ accountId: "colleen", file }), /fresh.*store/i);
+  await assert.rejects(openCells({ accountId: "clara", file }), /fresh.*store/i);
   await using reader = await session(openSQLiteStore(file));
   assert.deepEqual(await reader.read(orgStream), { version: 2n, events: [created, legacyDatabase] });
   assert.deepEqual(await reader.listStreams(databaseStreamPrefix(wildflowerId)), []);
@@ -41,7 +41,7 @@ test("reopening a configured Organization's SQLite data without its binding cann
   }
 
   {
-    await using unconfigured = await session(openCells({ accountId: "colleen", file }));
+    await using unconfigured = await session(openCells({ accountId: "clara", file }));
     await assert.rejects(unconfigured.execute({ type: "CreateOrganization", id: organizationId, name: "NCLT" }), Unavailable);
     await assert.rejects(unconfigured.query(open), Unavailable);
   }
@@ -56,7 +56,7 @@ test("reopening a configured Organization's SQLite data without its binding cann
 test("a configured binding cannot override a different local creator in SQLite", async (t) => {
   const file = await sqliteFile(t);
   {
-    await using writer = await session(openCells({ accountId: "colleen", file }));
+    await using writer = await session(openCells({ accountId: "clara", file }));
     await writer.execute({ type: "CreateOrganization", id: wildflowerId, name: "Wildflower" });
   }
 

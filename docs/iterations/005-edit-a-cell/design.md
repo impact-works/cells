@@ -2,7 +2,7 @@
 
 [Implementation plan](plan.md)
 
-Matt wants to correct a Room's Name without breaking the website's reference to it. Colleen needs the same edit in a private Table. Both examples are fictional.
+Matt wants to correct a Room's Name without breaking the website's reference to it. Clara needs the same edit in a private Table. Both examples are fictional.
 
 This slice connects three cards on the [story map](../../story-maps/from-source-to-shared-data.md). An administrator can **edit a record by hand** in any Table. If the Rooms Default View is already public, Cells **updates the published records when the View changes**. The website script **uses those records in another application**. Stop at the YAML.
 

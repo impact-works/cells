@@ -38,7 +38,7 @@ test("a matching lost-reply retry survives later Rooms; wrong Field, path or Acc
   assert.equal((await f.cells.publishView(command)).type, "ViewMadePublic");
   await f.add("Gallery");
   assert.equal((await f.cells.publishView(command)).type, "ViewMadePublic");
-  const unrelated = createCells({ ...f.options, accountId: "colleen" });
+  const unrelated = createCells({ ...f.options, accountId: "clara" });
   await assert.rejects(unrelated.publishView(command), Unavailable);
   await assert.rejects(unrelated.query({ type: "GetPublicationStatus", ...roomsPath }), Unavailable);
   const otherDestination = { ...f.options.publishing.destination, collection: "test.nclt.wrong" };

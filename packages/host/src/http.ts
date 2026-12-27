@@ -78,7 +78,7 @@ async function serve(port: number, dist: string, open: () => ReturnType<typeof o
 }
 
 if (import.meta.main ?? import.meta.filename === resolve(process.argv[1] ?? "")) {
-  const [file = "cells.sqlite", accountId = "colleen", portValue = "4173"] = process.argv.slice(2);
+  const [file = "cells.sqlite", accountId = "clara", portValue = "4173"] = process.argv.slice(2);
   try {
     await runHttp(file, portValue, (location) => openLocalCells(location, accountId));
   } catch (error) {

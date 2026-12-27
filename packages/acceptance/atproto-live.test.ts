@@ -124,13 +124,13 @@ test("real adapter rejects holes, arbitrates concurrent batches and reads multip
   assert.deepEqual((await store.listStreams()).map(({ name }) => name), [stream]);
 });
 
-test("Colleen recovers a lost reply and a clean process rediscovers all Wildflower IDs and rows", async (t) => {
+test("Clara recovers a lost reply and a clean process rediscovers all Wildflower IDs and rows", async (t) => {
   const config = atprotoTestConfig();
   const folder = await testDirectory(t, "cells-pds-reader-");
   let discardNextReply = false;
   let lost = 0;
   const cells = await openCells({
-    accountId: "colleen",
+    accountId: "clara",
     atproto: {
       ...config,
       async authenticatedFetch(input, init) {
@@ -187,12 +187,12 @@ test("Colleen recovers a lost reply and a clean process rediscovers all Wildflow
   assert.equal(written.database?.id, databaseId);
   assert.equal(written.roster.table.id, tableId);
   assert.deepEqual(written.organizationHistory, { version: "1", events: [{
-    version: "1", type: "OrganizationCreated", data: { id: organizationId, name: "Wildflower", accountId: "colleen" },
+    version: "1", type: "OrganizationCreated", data: { id: organizationId, name: "Wildflower", accountId: "clara" },
   }] });
   assert.equal(written.databaseHistory.version, "5");
   assert.deepEqual(written.databaseHistory.events.map(({ version, type, data }) => [version, type, data.accountId]), [
-    ["1", "DatabaseCreated", "colleen"], ["2", "TableCreated", "colleen"],
-    ["3", "RecordAdded", "colleen"], ["4", "RecordAdded", "colleen"], ["5", "RecordAdded", "colleen"],
+    ["1", "DatabaseCreated", "clara"], ["2", "TableCreated", "clara"],
+    ["3", "RecordAdded", "clara"], ["4", "RecordAdded", "clara"], ["5", "RecordAdded", "clara"],
   ]);
   assert.deepEqual(written.roster.records.map(({ id }) => id), rowIds);
   const [field] = written.roster.fields;

@@ -206,7 +206,7 @@ test("browser to MCP restart", async (t) => {
   assert.ok(field);
   assert.deepEqual(savedTable.records, [{ id: recordId, values: { [field.id]: "Sam" } }]);
   await app.stopHost();
-  const mcp = await openMcpClient(app.file, "colleen");
+  const mcp = await openMcpClient(app.file, "clara");
   try {
     const reply = await mcp.callTool({ name: "open_table", arguments: path });
     assert.notEqual(reply.isError, true);
@@ -660,7 +660,7 @@ for (const [size, width, height] of [["desktop", 1440, 900], ["narrow", 390, 844
     await status.getByText("Published", { exact: true }).waitFor();
 
     if (size === "desktop") {
-      await app.changeHostAccount("colleen");
+      await app.changeHostAccount("clara");
       await page.getByRole("heading", { name: "Table unavailable" }).waitFor();
       await assertAbsent(page, "606 Arts Space", "Rooms", "Gallery", "Pottery studio", "Public");
     } else {

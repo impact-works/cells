@@ -20,11 +20,11 @@ async function findDatabase(world: CellsWorld, organizationName: string, databas
   return world.databasePath;
 }
 
-Given("Colleen has an Account with no Organizations", async function () {
+Given("Clara has an Account with no Organizations", async function () {
   assert.deepEqual(await this.driver.listOrganizations(), []);
 });
 
-When("Colleen creates the Organization {string}", async function (name: string) {
+When("Clara creates the Organization {string}", async function (name: string) {
   this.organizationId = await this.driver.createOrganization(name);
 });
 
@@ -38,7 +38,7 @@ Then("she can open {string} from {string}", async function (name: string, organi
   assert.deepEqual(await this.driver.listTables(path), []);
 });
 
-Given("Colleen administers Wildflower’s {string} Database", async function (name: string) {
+Given("Clara administers Wildflower’s {string} Database", async function (name: string) {
   await createDatabase(this, name);
 });
 
@@ -56,7 +56,7 @@ Then("{string} is empty and has a single Text Field called {string}", async func
   assert.deepEqual(empty.records, []);
 });
 
-Given("Colleen has an empty {string} Table in Wildflower’s {string} Database", async function (table: string, database: string) {
+Given("Clara has an empty {string} Table in Wildflower’s {string} Database", async function (table: string, database: string) {
   await createTable(this, database, table);
 });
 
@@ -81,7 +81,7 @@ Then("she sees exactly one record with the Name {string}", function (name: strin
   assert.deepEqual(reopened.records, [{ id: this.recordId, values: { [field.id]: name } }]);
 });
 
-Given("Colleen has added {string} to Wildflower’s {string} Table", async function (name: string, table: string) {
+Given("Clara has added {string} to Wildflower’s {string} Table", async function (name: string, table: string) {
   await createTable(this, "Wildflower Ski Days", table);
   await this.driver.addRecord(this.tablePath, name);
 });
@@ -100,14 +100,14 @@ Then("he cannot see the Table or its records", async function () {
   assert.deepEqual(this.denied, missing);
 });
 
-Given("Colleen administers a private Kids Table with two records named {string}", async function (name: string) {
+Given("Clara administers a private Kids Table with two records named {string}", async function (name: string) {
   await createTable(this, "Wildflower Ski Days", "Kids");
   await this.driver.addRecord(this.tablePath, name);
   await this.driver.addRecord(this.tablePath, name);
   this.saved = await this.openTable();
 });
 
-When("Colleen edits the second child's Name Cell to {string}", async function (value: string) {
+When("Clara edits the second child's Name Cell to {string}", async function (value: string) {
   const [field] = this.saved.fields;
   const [, child] = this.saved.records;
   assert.ok(field && child);

@@ -40,7 +40,7 @@ export async function observeWildflower(cells: Cells, config: AtprotoEventStoreO
 
 if (process.argv[2] === "--read") {
   const config = atprotoConfigFromEnv();
-  const cells = await openCells({ atproto: config, accountId: "colleen" });
+  const cells = await openCells({ atproto: config, accountId: "clara" });
   try {
     process.stdout.write(JSON.stringify(await observeWildflower(cells, config)));
   } finally {

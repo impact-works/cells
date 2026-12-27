@@ -6,7 +6,7 @@ import { createTestCells } from "@cells/application/testing";
 import { createHttpServer, loopback } from "@cells/http";
 
 test("HTTP only accepts same-origin validated commands for the host Account", async (t) => {
-  const cells = createTestCells("colleen");
+  const cells = createTestCells("clara");
   const server = createHttpServer(cells, { index: Buffer.alloc(0), assets: new Map() },
     () => assert.fail("Unexpected HTTP failure"));
   server.listen(0, loopback);

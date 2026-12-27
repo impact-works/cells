@@ -12,7 +12,7 @@ import { atprotoTestConfig, created, database, orgStream, sqliteFile, wildflower
 const table = {
   type: "TableCreated",
   data: {
-    id: "8e45e017-6811-4e93-90c6-29dc44b0424d", databaseId: database.data.id, name: "Kids", accountId: "colleen",
+    id: "8e45e017-6811-4e93-90c6-29dc44b0424d", databaseId: database.data.id, name: "Kids", accountId: "clara",
     primaryField: { id: "8e45e017-6811-4e93-90c6-29dc44b0424e", name: "Name", type: "Text" },
   },
 } as const;

@@ -12,7 +12,7 @@ An application test can prove that a new Kid is linked to a Season while missing
 
 Keep one set of Cucumber features in user language. Run them by default against the [application package](0001-share-one-application-package.md) with [in-memory fakes](0004-isolate-io.md). The same scenarios must also run through an MCP client calling the actual server or through [Playwright](https://playwright.dev/docs/locators) driving the React front end.
 
-Select a driver for the run. A step such as “Colleen links Sam to the 2026–2027 Season” stays the same. Each driver performs the action and observes the resulting Link through its selected interface. For publication, an independent reader checks what the fake received. Verifying that the 606 website can consume real AT Protocol records requires a separate check against a real host with fictional data.
+Select a driver for the run. A step such as “Clara links Sam to the 2026–2027 Season” stays the same. Each driver performs the action and observes the resulting Link through its selected interface. For publication, an independent reader checks what the fake received. Verifying that the 606 website can consume real AT Protocol records requires a separate check against a real host with fictional data.
 
 ## Consequences
 

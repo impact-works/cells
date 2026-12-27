@@ -24,5 +24,5 @@ Use [Emmett](https://github.com/event-driven-io/emmett) for event sourcing and c
 **Harder**
 
 - Old events must remain interpretable. Rebuilding a projection must never repeat external publication. A successful append alone cannot establish that a website can read a publication.
-- If Cells records a Link but the Space write fails, we still need to decide what Colleen sees on reopening, which source governs reads and how retries avoid duplicate effects. Whether Cells accepts changes written directly to a Space by another app also remains open.
+- If Cells records a Link but the Space write fails, we still need to decide what Clara sees on reopening, which source governs reads and how retries avoid duplicate effects. Whether Cells accepts changes written directly to a Space by another app also remains open.
 - Correcting a birth date in a View can leave the old value in history. [Retention and deletion](https://learn.microsoft.com/en-us/azure/architecture/patterns/event-sourcing) must cover history, projections and copies before a trial with real private records. The treatment of personal values in events is open.

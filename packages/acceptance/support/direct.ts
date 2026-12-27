@@ -48,7 +48,7 @@ function startChild(storage: "file" | "atproto", accountId: string, file: string
 export async function directDriver(storage?: "file" | "atproto", publicRepo?: PublicRepoFixture): Promise<Driver> {
   const directory = storage === "file" ? await mkdtemp(join(tmpdir(), "cells-direct-")) : undefined;
   const file = directory && join(directory, "cells.sqlite");
-  let accountId: TestAccount = publicRepo ? "matt" : "colleen";
+  let accountId: TestAccount = publicRepo ? "matt" : "clara";
   const memory = storage === undefined ? openMemoryStore() : undefined;
   const atproto = storage === "atproto" ? atprotoTestConfig() : undefined;
   const open = async (): Promise<Host> => {

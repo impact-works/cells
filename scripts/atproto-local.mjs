@@ -33,7 +33,7 @@ const account = (name) => post(pds, "com.atproto.server.createAccount", {
   email: `${name}@example.test`,
   password: randomBytes(24).toString("hex"),
 });
-const owner = await account("colleen");
+const owner = await account("clara");
 const unrelated = await account("matt");
 const { space } = await post(pds, "com.atproto.space.createSpace", {
   spaceType: "com.example.private",

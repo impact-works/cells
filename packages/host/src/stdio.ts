@@ -26,7 +26,7 @@ export async function runStdio(open: () => ReturnType<typeof openLocalCells>) {
 }
 
 if (import.meta.main ?? import.meta.filename === resolve(process.argv[1] ?? "")) {
-  const [file = "cells.sqlite", accountId = "colleen"] = process.argv.slice(2);
+  const [file = "cells.sqlite", accountId = "clara"] = process.argv.slice(2);
   try {
     await runStdio(() => openLocalCells(file, accountId));
   } catch (error) {

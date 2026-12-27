@@ -20,11 +20,11 @@ export async function sqliteFile(t: TestContext) {
 export const wildflowerId = "8e45e017-6811-4e93-90c6-29dc44b0424b";
 export const created = {
   type: "OrganizationCreated",
-  data: { id: wildflowerId, name: "Wildflower", accountId: "colleen" },
+  data: { id: wildflowerId, name: "Wildflower", accountId: "clara" },
 } as const;
 export const database = {
   type: "DatabaseCreated",
-  data: { id: "8e45e017-6811-4e93-90c6-29dc44b0424c", organizationId: wildflowerId, name: "Wildflower Ski Days", accountId: "colleen" },
+  data: { id: "8e45e017-6811-4e93-90c6-29dc44b0424c", organizationId: wildflowerId, name: "Wildflower Ski Days", accountId: "clara" },
 } as const;
 
 export const orgStream = organizationStream(wildflowerId);

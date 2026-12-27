@@ -95,25 +95,25 @@ Matt publishes the **Default View** once. Cells publishes its AT Protocol Lexico
 
 **Deferred private Table projection.** Revisit storing current Table records in a Space when an authorised app needs to read them directly without replaying Cells events.
 
-**Deferred data portability.** If NCLT chooses another provider, an administrator can take its data there and verify that the records and Links still work. Colleen can set up Wildflower and invite people by email without choosing a host or learning AT Protocol.
+**Deferred data portability.** If NCLT chooses another provider, an administrator can take its data there and verify that the records and Links still work. Clara can set up Wildflower and invite people by email without choosing a host or learning AT Protocol.
 
-**Wildflower · First iteration.** Colleen signs up by email, creates Wildflower and sets up the **Wildflower Ski Days** Database. She defines **Kids** and **Seasons**, enters `2026–2027` as a Season and links Sam to it. After entering a few names, she adds a Text Field called **DOB** and renames it **Date of Birth**. The new cells start blank.
+**Wildflower · First iteration.** Clara signs up by email, creates Wildflower and sets up the **Wildflower Ski Days** Database. She defines **Kids** and **Seasons**, enters `2026–2027` as a Season and links Sam to it. After entering a few names, she adds a Text Field called **DOB** and renames it **Date of Birth**. The new cells start blank.
 
-Colleen enters `2017-04-09` for Jo, types `Ask parent` for Lee and leaves Sam’s cell blank. When she changes the Field to Date, Cells warns that one value would be cleared. If she cancels, the Field stays Text and all values stay as entered. If she confirms, Jo’s value becomes a date, Lee’s cell clears and Sam’s stays blank. Later, Colleen fills in Sam’s birth date. When she reopens **Kids**, Sam has a birth date and the same Season.
+Clara enters `2017-04-09` for Jo, types `Ask parent` for Lee and leaves Sam’s cell blank. When she changes the Field to Date, Cells warns that one value would be cleared. If she cancels, the Field stays Text and all values stay as entered. If she confirms, Jo’s value becomes a date, Lee’s cell clears and Sam’s stays blank. Later, Clara fills in Sam’s birth date. When she reopens **Kids**, Sam has a birth date and the same Season.
 
 **606 · First iteration.** Matt creates NCLT and starts with an empty **606 Arts Space** Database. He defines the **Rooms** and **Tenants** Tables himself. He renames their **Name** Fields to **Room name** and **Tenant name**, then adds Fields for square footage, rental rate and rental term to **Rooms**. He enters a sample Room and Tenant by hand. He changes **Square footage** from Text to Number. The text `450` becomes the number `450` without a warning. He links the Room and Tenant, then corrects the Tenant’s name in **Tenants**. When he reopens **Rooms**, the Link shows the corrected name.
 
-**Deferred examples.** Colleen invites Bryan as an Organization administrator, imports the ski hill’s Excel workbook and invites parents to **Ski Days Parents 2026–2027**. A parent corrects a record in the shared View, and both coordinators see the update. For 606, Matt brings in the existing room and tenant records from the website, configures what the public Views show and shares a **Tenants** View so each tenant can edit their own profile.
+**Deferred examples.** Clara invites Bryan as an Organization administrator, imports the ski hill’s Excel workbook and invites parents to **Ski Days Parents 2026–2027**. A parent corrects a record in the shared View, and both coordinators see the update. For 606, Matt brings in the existing room and tenant records from the website, configures what the public Views show and shares a **Tenants** View so each tenant can edit their own profile.
 
-**Deferred administrator handover.** When Colleen leaves Wildflower, Bryan can still open the Ski Days Database and add records. At NCLT, the published Rooms View keeps updating when the administrator who first published it leaves. Work out how to handle the handover alongside administrator invitations.
+**Deferred administrator handover.** When Clara leaves Wildflower, Bryan can still open the Ski Days Database and add records. At NCLT, the published Rooms View keeps updating when the administrator who first published it leaves. Work out how to handle the handover alongside administrator invitations.
 
-**Wildflower · Deferred access to history.** Colleen corrects a child’s date of birth before inviting a parent. The parent can read the corrected date through the shared View. The invitation gives them no access to earlier values or the underlying events, even through another AT Protocol app.
+**Wildflower · Deferred access to history.** Clara corrects a child’s date of birth before inviting a parent. The parent can read the corrected date through the shared View. The invitation gives them no access to earlier values or the underlying events, even through another AT Protocol app.
 
-**Deferred Field types.** Colleen could use a Date as the Primary field for a Table of ski days, or Matt could use a Number for room numbers. Separately, candidates for additional Field types include Checkbox, Single select, Multiple select and Currency. For example, Colleen could track returned permission slips with a Checkbox and Matt could enter rental rates as Currency.
+**Deferred Field types.** Clara could use a Date as the Primary field for a Table of ski days, or Matt could use a Number for room numbers. Separately, candidates for additional Field types include Checkbox, Single select, Multiple select and Currency. For example, Clara could track returned permission slips with a Checkbox and Matt could enter rental rates as Currency.
 
 **606 · Deferred publication.** Matt records rental status and each Tenant’s publication choice. He previews and publishes the **Rooms** and **Organizations in the building** Views. On demand, GitHub reads the public AT Protocol records, regenerates the YAML and builds the Hugo site.
 
-**Wildflower · Follow-on.** With access from the ski hill, Colleen connects Microsoft Forms. New responses use the agreed field mapping and Season. The resulting Kids appear in the same private season View, where Colleen can see and correct them.
+**Wildflower · Follow-on.** With access from the ski hill, Clara connects Microsoft Forms. New responses use the agreed field mapping and Season. The resulting Kids appear in the same private season View, where Clara can see and correct them.
 
 **606 · Follow-on.** Changes to the published Views, including withdrawn consent, update NCLT’s public records. The YAML generation and Hugo build run automatically when the published data changes.
 
@@ -122,7 +122,7 @@ Colleen enters `2017-04-09` for Jo, types `Ask parent` for Lee and leaves Sam’
 - The first iteration supports four Field types — **Text**, **Number**, **Date** and **Linked record**. Checkbox, Single select, Multiple select and Currency are out of scope.
 - Every Linked record Field allows multiple Links in both directions. Adding a Link preserves existing Links. The first iteration has no setting to limit a Field to one Link.
 - A person can create a record in the linked Table directly from a Linked record Field. Searching alone leaves both Tables unchanged. Choosing **Create** uses the text they typed as the new record’s Primary field value and links the new record to the one they are editing.
-- At Wildflower, Colleen types `2027–2028` in Sam’s **Seasons** Field. That Season is missing, so she chooses **Create “2027–2028”**. Sam now has both Seasons. The new Season lists Sam in **Kids**. When Colleen links Jo to the same Season, she can pick the existing record.
+- At Wildflower, Clara types `2027–2028` in Sam’s **Seasons** Field. That Season is missing, so she chooses **Create “2027–2028”**. Sam now has both Seasons. The new Season lists Sam in **Kids**. When Clara links Jo to the same Season, she can pick the existing record.
 - At 606, Matt can use Number for **Rental rate** and Text for **Rental term**. From a shared studio’s **Tenants** Field he creates a second Tenant by name. The studio now shows both Tenants. Each Tenant’s **Rooms** Field includes the studio alongside any other Rooms they rent.
 - Each Table starts with a [Primary field](../domain-model.md#record-identity-and-labels) called **Name**. Administrators can rename it. Its type stays Text throughout the first iteration.
 - Administrators can add and rename Fields after entering records and change the type of any other Field. Adding a Field leaves existing rows intact with a blank cell in the new Field. Renaming keeps the Field’s identity and values.
@@ -136,6 +136,6 @@ Colleen enters `2017-04-09` for Jo, types `Ask parent` for Lee and leaves Sam’
 ## Open for discovery
 
 - **Wildflower · Record history.** Should the current records for a shared View live in a separate AT Protocol Space from the private event history? Who needs access to that history?
-- **Wildflower.** How can Colleen spot and resolve a child who appears twice, especially when the initial workbook and the live form overlap? Which fields should parents be able to edit beyond name and date of birth?
+- **Wildflower.** How can Clara spot and resolve a child who appears twice, especially when the initial workbook and the live form overlap? Which fields should parents be able to edit beyond name and date of birth?
 - **606.** Who marks a Room as rented and links its current tenant? Lease records and date-based publication are outside this example for now. How should Matt bring in the room and tenant information already on the website?
 - **Both.** The map leaves Excel workbook sync and the mechanism that triggers a 606 rebuild open.

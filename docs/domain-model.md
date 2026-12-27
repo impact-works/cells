@@ -6,13 +6,13 @@ The [lexicon](lexicon.md) defines the terms. The [story map](story-maps/from-sou
 
 An [Organization](lexicon.md#sharing) owns Databases, each containing Tables. The creator administers the Organization in the [private Table demo](../README.md#run-the-local-private-table-demo). The Rooms host supplies both Organization and administrator. [Access checks](../packages/application/src/organization.ts) cover the Account and full path on every private request, including retries.
 
-**Example.** Colleen creates Wildflower → Wildflower Ski Days → Kids and adds Sam. After restart she sees Sam once. Matt cannot list Wildflower. Opening Kids gives him the same response as opening a missing Table. See the [executable examples](../features/private-table.feature).
+**Example.** Clara creates Wildflower → Wildflower Ski Days → Kids and adds Sam. After restart she sees Sam once. Matt cannot list Wildflower. Opening Kids gives him the same response as opening a missing Table. See the [executable examples](../features/private-table.feature).
 
 ## Record identity and labels
 
 Each [Table](lexicon.md#data) starts empty with one Text Primary field, **Name**. A cell is identified by record UUID and Field UUID. Each record stores its values by Field ID.
 
-**Example.** Retry Sam with the original ID and inputs and Colleen still has one Sam. A new ID creates a second Sam. Using the first ID for Sammy fails. The [application tests](../packages/application/tests/application.test.ts) cover these cases.
+**Example.** Retry Sam with the original ID and inputs and Clara still has one Sam. A new ID creates a second Sam. Using the first ID for Sammy fails. The [application tests](../packages/application/tests/application.test.ts) cover these cases.
 
 ## Organization and Database streams
 
@@ -56,7 +56,7 @@ The [story map](story-maps/from-source-to-shared-data.md#proposed-first-iteratio
 
 Renaming the Primary field should preserve its ID, Text type and values.
 
-**Example.** A picker helps Colleen distinguish two Kids called Sam. She links the second Sam to a Season and corrects the name to Sammy. The Link points to the record ID, so the Season shows Sammy and the first Sam stays unlinked.
+**Example.** A picker helps Clara distinguish two Kids called Sam. She links the second Sam to a Season and corrects the name to Sammy. The Link points to the record ID, so the Season shows Sammy and the first Sam stays unlinked.
 
 ### Example · One link, two ways to edit it
 

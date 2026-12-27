@@ -57,7 +57,7 @@
 
 ### Task 3: Publish and update Rooms for an anonymous YAML reader
 
-**Acceptance:** Exercise all 11 examples directly, including a blocked first delivery, an empty View, cancellation, stale approval, Colleen, a repeated request, the fourth Room, an unrelated Tenant, restart and equal Names.
+**Acceptance:** Exercise all 11 examples directly, including a blocked first delivery, an empty View, cancellation, stale approval, Clara, a repeated request, the fourth Room, an unrelated Tenant, restart and equal Names.
 
 **Files:** Move `publish-rooms.feature` to `tests/features/publish-rooms.feature` and update links. Add `tests/support/publishing.ts`, `tests/publishing.test.ts`, `packages/application/src/publishing.ts`, `packages/local/src/{delivery,public-repo}.ts` and `scripts/rooms-yaml.mjs`. Wire `cucumber.mjs`, direct driver, world, application and host entry points, packages and lockfile. Extend Emmett adapter only as needed. Keep other drivers compilable pending Task 4.
 

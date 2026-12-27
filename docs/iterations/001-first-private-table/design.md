@@ -4,7 +4,7 @@
 
 ## What to demonstrate
 
-In this fictional example, Colleen starts with an Account and no Organizations. She creates Wildflower, creates the Wildflower Ski Days Database in it, defines the Kids Table and adds Sam by hand. After Cells restarts she can find her way back from her list of Organizations to the same Table and see Sam once.
+In this fictional example, Clara starts with an Account and no Organizations. She creates Wildflower, creates the Wildflower Ski Days Database in it, defines the Kids Table and adds Sam by hand. After Cells restarts she can find her way back from her list of Organizations to the same Table and see Sam once.
 
 This exercises **Create an Organization**, **Create a Database**, the initial Table and Name Field in **Define Tables and Fields**, and **Add a record to a Table by hand**. Use the same capabilities for arbitrary names. Wildflower and Kids are example data.
 

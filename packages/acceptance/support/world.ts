@@ -6,7 +6,7 @@ import type {
 } from "@cells/application";
 import { publicRepoFixture, type PublicRepoFixture } from "@cells/publishing/testing";
 
-export type TestAccount = "colleen" | "matt";
+export type TestAccount = "clara" | "matt";
 type Denied = { type: "Unavailable" };
 export type TableResult = TableView | Denied;
 

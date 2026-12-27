@@ -33,7 +33,7 @@ npm run build
 npm start
 ```
 
-Open [Cells](http://127.0.0.1:4173) as Colleen. Create **Wildflower → Wildflower Ski Days → Kids** (Organization → Database → Table). Choose **Add record**. Cells saves a blank row immediately. Type **Sam** in **Name**, the only Field, and press Enter.
+Open [Cells](http://127.0.0.1:4173) as Clara. Create **Wildflower → Wildflower Ski Days → Kids** (Organization → Database → Table). Choose **Add record**. Cells saves a blank row immediately. Type **Sam** in **Name**, the only Field, and press Enter.
 
 - Double-click a Name to edit it, or select the Cell and type to replace it. Enter, Tab or clicking away saves. Delete clears a selected Name.
 - Escape discards typing. A new row stays in the Table even if its Name is blank.
@@ -41,12 +41,14 @@ Open [Cells](http://127.0.0.1:4173) as Colleen. Create **Wildflower → Wildflow
 - Save before using Back or reloading. Either can discard a draft without warning.
 - Restart and reopen Kids from home. Sam should appear once.
 
-The launcher takes a SQLite file, fake Account and loopback port, defaulting to `cells.sqlite colleen 4173`. **Run one host per file.** Stop Colleen’s host, run `npm start -- cells.sqlite matt` and reopen the Kids URL. Matt sees **Table unavailable**.
+The launcher takes a SQLite file, fake Account and loopback port, defaulting to `cells.sqlite clara 4173`. **Run one host per file.** Stop Clara’s host, run `npm start -- cells.sqlite matt` and reopen the Kids URL. Matt sees **Table unavailable**.
+
+If you created a roster with a different Account, use its original Account ID in place of `clara` for both the browser and MCP.
 
 For MCP, stop the HTTP host and have your client launch the following command from the repository root. The silent flag keeps npm’s banner off the protocol stream.
 
 ```sh
-npm --silent run mcp -- cells.sqlite colleen
+npm --silent run mcp -- cells.sqlite clara
 ```
 
 Find the IDs with `list_organizations`, `list_databases` and `list_tables`, then call `open_table`. Call `edit_cell` with `organizationId`, `databaseId`, `tableId`, `recordId`, `fieldId`, the new text in `value` and a fresh UUID in `id`. Reuse that UUID only to retry the same edit. See [Edit a Cell](docs/iterations/005-edit-a-cell/design.md) and the [private Table examples](features/private-table.feature).

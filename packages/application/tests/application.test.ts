@@ -8,7 +8,7 @@ import {
 import { approval } from "@cells/application/review";
 import { openMemoryStore } from "./memory.js";
 
-function asAccount(store: StreamStore, accountId = "colleen") {
+function asAccount(store: StreamStore, accountId = "clara") {
   return createCells({ store, accountId, newId: randomUUID });
 }
 
@@ -123,10 +123,10 @@ test("retrying a lost edit reply preserves the later accepted Name", async () =>
   const history = await store.read(databaseStream(path));
   assert.deepEqual(history.events.filter(({ type }) => type === "CellEdited"), [
     { type: "CellEdited", data: {
-      id: first.id, accountId: "colleen", tableId: path.tableId, recordId: room.id, fieldId: field.id, value: "Metal workshop",
+      id: first.id, accountId: "clara", tableId: path.tableId, recordId: room.id, fieldId: field.id, value: "Metal workshop",
     } },
     { type: "CellEdited", data: {
-      id: second.id, accountId: "colleen", tableId: path.tableId, recordId: room.id, fieldId: field.id, value: "Metal fabrication",
+      id: second.id, accountId: "clara", tableId: path.tableId, recordId: room.id, fieldId: field.id, value: "Metal fabrication",
     } },
   ]);
 });
@@ -149,7 +149,7 @@ test("a record can start blank and an edit can clear its Name", async () => {
 test("an edit expires the reviewed revision without changing the Room count", async () => {
   const { store, path, table, record } = await prepareRoster();
   const cells = createCells({
-    store, accountId: "colleen", newId: randomUUID,
+    store, accountId: "clara", newId: randomUUID,
     publishing: { path, destination: {
       origin: "http://127.0.0.1:42600", repo: "did:plc:abcdefghijklmnopqrstuvwx", collection: "test.nclt.room",
     } },
@@ -158,12 +158,12 @@ test("an edit expires the reviewed revision without changing the Room count", as
   await cells.execute(rooms);
   const tenantPath = { ...path, tableId: randomUUID() };
   await cells.execute({ ...table, id: tenantPath.tableId, name: "Tenants" });
-  const tenantsBefore = await readTable(store, "colleen", tenantPath);
+  const tenantsBefore = await readTable(store, "clara", tenantPath);
   const preview = await cells.query({ type: "PreviewPublication", ...path });
   assert.equal(preview.type, "PreviewPublication");
 
   await cells.execute({ type: "EditCell", ...path, id: randomUUID(), recordId: rooms.id, fieldId: preview.field.id, value: "" });
-  assert.deepEqual(await readTable(store, "colleen", tenantPath), tenantsBefore);
+  assert.deepEqual(await readTable(store, "clara", tenantPath), tenantsBefore);
   const result = await cells.publishView(approval(preview));
   assert.equal(result.type, "ReviewRequired");
   assert.notEqual(result.preview.revision, preview.revision);
@@ -175,7 +175,7 @@ test("an edit expires the reviewed revision without changing the Room count", as
 test("publication allows a later edit and an exact retry of the earlier private edit", async () => {
   const { store, path, record } = await prepareRoster();
   const options = {
-    store, accountId: "colleen", newId: randomUUID,
+    store, accountId: "clara", newId: randomUUID,
     publishing: { path, destination: {
       origin: "http://127.0.0.1:42600", repo: "did:plc:abcdefghijklmnopqrstuvwx", collection: "test.nclt.room",
     } },
@@ -373,15 +373,15 @@ test("the Organization stream contains only its creation after writing two Datab
 
   assert.deepEqual(await store.read(organizationStream(path.organizationId)), {
     version: 1n,
-    events: [{ type: "OrganizationCreated", data: { id: organization.id, name: organization.name, accountId: "colleen" } }],
+    events: [{ type: "OrganizationCreated", data: { id: organization.id, name: organization.name, accountId: "clara" } }],
   });
   assert.deepEqual((await store.read(databaseStream(path))).events.map(({ type, data }) => [type, "accountId" in data && data.accountId]), [
-    ["DatabaseCreated", "colleen"], ["TableCreated", "colleen"], ["RecordAdded", "colleen"],
+    ["DatabaseCreated", "clara"], ["TableCreated", "clara"], ["RecordAdded", "clara"],
   ]);
   assert.deepEqual(await store.read(databaseStream({ ...path, databaseId: second.id })), {
     version: 1n,
     events: [{ type: "DatabaseCreated", data: {
-      id: second.id, organizationId: path.organizationId, name: "Tenant Directory", accountId: "colleen",
+      id: second.id, organizationId: path.organizationId, name: "Tenant Directory", accountId: "clara",
     } }],
   });
 });
@@ -390,7 +390,7 @@ test("an old mixed stream is rejected with a fresh-store instruction and left in
   const store = openMemoryStore();
   const organizationId = randomUUID();
   await store.append(organizationStream(organizationId), 0n, { type: "OrganizationCreated", data: {
-    id: organizationId, name: "Wildflower", accountId: "colleen",
+    id: organizationId, name: "Wildflower", accountId: "clara",
   } });
   await store.append(organizationStream(organizationId), 1n, { type: "DatabaseCreated", data: {
     id: randomUUID(), organizationId, name: "Wildflower Ski Days",
@@ -407,7 +407,7 @@ test("Databases with the same Table, Field and Record IDs keep their own values"
   const [field] = (await openTable(cells, path)).fields;
   assert.ok(field);
 
-  const other = createCells({ accountId: "colleen", store, newId: () => field.id });
+  const other = createCells({ accountId: "clara", store, newId: () => field.id });
   const databaseId = randomUUID();
   await other.execute({ ...database, id: databaseId });
   await other.execute({ ...table, databaseId });
@@ -421,7 +421,7 @@ test("a lost Table reply is recovered with its original Field ID only by its adm
   const { store, cells, path, table } = await prepareRoster();
   const command = { ...table, id: randomUUID(), name: "Other Kids" };
   const fieldId = randomUUID();
-  const uncertainCells = createCells({ accountId: "colleen", newId: () => fieldId, store: loseReply(store) });
+  const uncertainCells = createCells({ accountId: "clara", newId: () => fieldId, store: loseReply(store) });
 
   assert.deepEqual(await uncertainCells.execute(command), { id: command.id });
   await assert.rejects(asAccount(store, "matt").execute(command), Unavailable);
@@ -437,7 +437,7 @@ test("a Tenant addition advances the Database without changing the Rooms revisio
   const preconfiguredOrganization = { id: randomUUID(), name: "NCLT", accountId: "matt" };
   const options = { store, newId: randomUUID, preconfiguredOrganization };
   const cells = createCells({ ...options, accountId: "matt" });
-  const outsider = createCells({ ...options, accountId: "colleen" });
+  const outsider = createCells({ ...options, accountId: "clara" });
   const organizationId = preconfiguredOrganization.id;
   const databaseId = randomUUID();
   const tableId = randomUUID();
@@ -462,5 +462,5 @@ test("a Tenant addition advances the Database without changing the Rooms revisio
   assert.equal((await store.read(databaseStream(path))).version, 5n);
   assert.deepEqual(await store.read(organizationStream(organizationId)), { version: 0n, events: [] });
   await assert.rejects(openTable(outsider, path), Unavailable);
-  await assert.rejects(readTable(store, "colleen", path, preconfiguredOrganization), Unavailable);
+  await assert.rejects(readTable(store, "clara", path, preconfiguredOrganization), Unavailable);
 });

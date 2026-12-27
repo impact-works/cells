@@ -134,7 +134,7 @@ test("the NCLT Rooms Default View supplies independent YAML with Cells stopped a
   let mcp: Awaited<ReturnType<typeof openMcpClient>> | undefined;
   t.after(() => mcp?.close());
   let prompts = 0;
-  const start = (as: "matt" | "colleen") => openMcpClient(config, as, {
+  const start = (as: "matt" | "clara") => openMcpClient(config, as, {
     env: { CELLS_STORAGE: "group-host" },
     async elicit(params) {
       assert.equal(params.mode, "form");
@@ -229,7 +229,7 @@ test("the NCLT Rooms Default View supplies independent YAML with Cells stopped a
   assert.equal(prompts, 1);
   await mcp.close();
 
-  mcp = await start("colleen");
+  mcp = await start("clara");
   for (const name of ["open_table", "preview_publication", "publish_view", "get_publication_status"]) {
     const denied = await mcp.callTool({ name, arguments: roomsPath });
     assert.deepEqual(denied, { isError: true, content: [{ type: "text", text: "Unavailable" }] });
