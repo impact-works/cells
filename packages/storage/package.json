@@ -1,0 +1,27 @@
+{
+  "name": "@cells/storage",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./memory": "./src/memory.ts",
+    "./sqlite": "./src/sqlite.ts",
+    "./atproto": "./src/atproto.ts",
+    "./testing": "./tests/testing.ts"
+  },
+  "dependencies": {
+    "@cells/application": "0.0.0",
+    "@event-driven-io/dumbo": "1.0.0-rc.3",
+    "@event-driven-io/emmett": "1.0.0-rc.2",
+    "@event-driven-io/emmett-sqlite": "1.0.0-rc.2",
+    "@event-driven-io/pongo": "1.0.0-rc.3",
+    "emmett-atproto": "0.0.0",
+    "sqlite3": "^6.0.1"
+  },
+  "scripts": {
+    "test": "node --import tsx --test \"tests/*.test.ts\""
+  },
+  "devDependencies": {
+    "tsx": "^4.20.0"
+  }
+}

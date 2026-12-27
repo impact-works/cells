@@ -18,7 +18,7 @@ Use the [interview guide and invitation](docs/discovery/interview-guide.md). [E1
 
 ## Building Cells
 
-Start with the [domain model](docs/domain-model.md), [lexicon](docs/lexicon.md) and [architecture decisions](docs/adrs/README.md). The [technical knowledge base](docs/knowledge/README.md) collects patterns and research, including [reusable React editors](docs/react-components.md).
+Start with the [domain model](docs/domain-model.md), [lexicon](docs/lexicon.md) and [architecture decisions](docs/adrs/README.md). See the [package map](packages/README.md) for code and test ownership. The [technical knowledge base](docs/knowledge/README.md) collects patterns and research, including [reusable React editors](docs/react-components.md).
 
 **Use fictional data only.** Both demos run locally on port 4173 by default. Stop one before starting the other. From the repository root, install dependencies with Node.js 24 and npm.
 
@@ -49,7 +49,7 @@ For MCP, stop the HTTP host and have your client launch the following command fr
 npm --silent run mcp -- cells.sqlite colleen
 ```
 
-Find the IDs with `list_organizations`, `list_databases` and `list_tables`, then call `open_table`. Call `edit_cell` with `organizationId`, `databaseId`, `tableId`, `recordId`, `fieldId`, the new text in `value` and a fresh UUID in `id`. Reuse that UUID only to retry the same edit. See [Edit a Cell](docs/iterations/005-edit-a-cell/design.md) and the [private Table examples](tests/features/private-table.feature).
+Find the IDs with `list_organizations`, `list_databases` and `list_tables`, then call `open_table`. Call `edit_cell` with `organizationId`, `databaseId`, `tableId`, `recordId`, `fieldId`, the new text in `value` and a fresh UUID in `id`. Reuse that UUID only to retry the same edit. See [Edit a Cell](docs/iterations/005-edit-a-cell/design.md) and the [private Table examples](features/private-table.feature).
 
 For [verification](docs/verification.md), install Chromium once with `npx playwright install chromium` or set `CELLS_CHROMIUM_EXECUTABLE` to an existing executable’s absolute path. Run `npm run verify` for the full suite or `npm run test:browser` for the UI build, scenarios, draft recovery and browser-to-MCP restart. Browser tests use isolated loopback ports. Neither suite needs Docker.
 
@@ -81,7 +81,7 @@ Adding a Room can publish its blank Name before you type. Clearing a Name keeps 
 - After an interruption, retry the command. For build failures, check Docker’s access to npm, Docker Hub and GitHub Container Registry.
 - If setup reports partial state, Docker lost data or a grant refresh was interrupted, stop the UI and run `npm run demo:reset`. **Reset deletes the demo network, records and credentials.** The next launch starts private.
 
-See the [publication examples](tests/features/publish-rooms.feature), [live checks](docs/iterations/003-publish-the-rooms-view/reproduce.md), [004 design](docs/iterations/004-local-atproto/design.md) and [plan](docs/iterations/004-local-atproto/plan.md).
+See the [publication examples](features/publish-view.feature), [live checks](docs/iterations/003-publish-the-rooms-view/reproduce.md), [004 design](docs/iterations/004-local-atproto/design.md) and [plan](docs/iterations/004-local-atproto/plan.md).
 
 ### Run the private AT Protocol storage experiment
 

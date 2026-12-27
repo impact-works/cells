@@ -1,5 +1,5 @@
 import type { Cells } from "@cells/application";
-import { roomsPath } from "../packages/local/src/nclt.js";
+import { roomsPath } from "@cells/publishing/nclt";
 
 export async function seedRooms(cells: Cells) {
   const { organizationId, databaseId, tableId } = roomsPath;

@@ -1,6 +1,8 @@
 # emmett-atproto
 
-TypeScript adapter for Node.js 24 and Emmett 1.0.0-rc.2. Supply a Space, owner repository, dedicated append-only collection and authenticated Fetch (OAuth or disposable session). Use a trusted HTTPS PDS or loopback HTTP.
+This adapter stores Emmett event streams in a private AT Protocol Space. The [Cells storage package](../storage/README.md) uses it, and any Node.js 24 application using Emmett 1.0.0-rc.2 can use it directly.
+
+Supply a Space, owner repository, dedicated append-only collection and authenticated Fetch (OAuth or disposable session). Use a trusted HTTPS PDS or loopback HTTP.
 
 ```ts
 import { openAtprotoEventStore } from "emmett-atproto";

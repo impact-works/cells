@@ -6,13 +6,13 @@ The [lexicon](lexicon.md) defines the terms. The [story map](story-maps/from-sou
 
 An [Organization](lexicon.md#sharing) owns Databases, each containing Tables. The creator administers the Organization in the [private Table demo](../README.md#run-the-local-private-table-demo). The Rooms host supplies both Organization and administrator. [Access checks](../packages/application/src/organization.ts) cover the Account and full path on every private request, including retries.
 
-**Example.** Colleen creates Wildflower → Wildflower Ski Days → Kids and adds Sam. After restart she sees Sam once. Matt cannot list Wildflower. Opening Kids gives him the same response as opening a missing Table. See the [executable examples](../tests/features/private-table.feature).
+**Example.** Colleen creates Wildflower → Wildflower Ski Days → Kids and adds Sam. After restart she sees Sam once. Matt cannot list Wildflower. Opening Kids gives him the same response as opening a missing Table. See the [executable examples](../features/private-table.feature).
 
 ## Record identity and labels
 
 Each [Table](lexicon.md#data) starts empty with one Text Primary field, **Name**. A cell is identified by record UUID and Field UUID. Each record stores its values by Field ID.
 
-**Example.** Retry Sam with the original ID and inputs and Colleen still has one Sam. A new ID creates a second Sam. Using the first ID for Sammy fails. The [application tests](../tests/application.test.ts) cover these cases.
+**Example.** Retry Sam with the original ID and inputs and Colleen still has one Sam. A new ID creates a second Sam. Using the first ID for Sammy fails. The [application tests](../packages/application/tests/application.test.ts) cover these cases.
 
 ## Organization and Database streams
 
@@ -30,7 +30,7 @@ A local Organization stream holds its creation. Each [Database](../packages/appl
 
 The Organization ID and Database ID select the stream. Each Database checks new Table, Field and record IDs against its own history. They must be distinct from each other and from the Database and Organization IDs. Two Databases can use the same record ID and store different values.
 
-One host serialises writes per Organization to keep edits and publication approvals in order. The [store](../packages/local/src/emmett.ts) checks the expected stream version. On conflict, Cells rechecks intent against current history. After a lost reply it checks whether the command was accepted before reporting failure.
+One host serialises writes per Organization to keep edits and publication approvals in order. The [store](../packages/storage/src/emmett.ts) checks the expected stream version. On conflict, Cells rechecks intent against current history. After a lost reply it checks whether the command was accepted before reporting failure.
 
 [Queries](../packages/application/src/queries.ts) replay committed events without changing history. `ListOrganizations`, `ListDatabases` and `ListTables` build navigation. `OpenTable` takes the Primary field from `TableCreated`, adds rows in `RecordAdded` order and applies `CellEdited` to the matching record and Field.
 
@@ -43,7 +43,7 @@ In the [fictional Rooms example](iterations/003-publish-the-rooms-view/design.md
 The host orders edits and publication approvals within each Organization. A Name edit accepted before first approval changes the View revision, so the publisher must review a fresh summary. Once approved, the View follows later edits, including drafts started while private. [Data accepts edits independently of publication status](iterations/005-edit-a-cell/design.md#when-publication-and-editing-overlap).
 
 1. Matt approves publishing current and future Room Names. [Publishing](../packages/application/src/publishing.ts) handles `PublishView` and records `ViewMadePublic` once in the View’s stream.
-2. That event or a later `RecordAdded` or `CellEdited` in Rooms prompts the [Emmett consumer](../packages/local/src/delivery.ts) to deliver the approved output and verify it through public reads.
+2. That event or a later `RecordAdded` or `CellEdited` in Rooms prompts the [Emmett consumer](../packages/publishing/src/delivery.ts) to deliver the approved output and verify it through public reads.
 3. The consumer sends `RecordPublication`. Publishing records `PublicationCompleted` for each newly verified revision. Status compares that revision with the latest change. Reading status makes no external writes.
 
 Group Host keeps Database and Publishing events in NCLT’s private Space. The public repository holds the Lexicon and current Room records. A Name edit updates the same public key. The publisher can skip intermediate revisions while recovering. Clearing a Name publishes an empty string. The [independent reader](../scripts/rooms-yaml.mjs) retrieves stable IDs and Names even with Cells offline.

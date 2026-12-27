@@ -1,4 +1,4 @@
 **
 !demo/package*.json
 !demo/*.mjs
-!packages/local/src/group-host-oauth.ts
+!packages/host/src/group-host-oauth.ts

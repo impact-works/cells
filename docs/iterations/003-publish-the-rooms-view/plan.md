@@ -10,7 +10,7 @@
 
 **Spec:** [Iteration design](design.md)
 
-**Iteration:** [606 stories](../../story-maps/from-source-to-shared-data.md#003--publish-the-rooms-view) and [11 examples](../../../tests/features/publish-rooms.feature). The builder owns fixture setup, scheduling, key encoding and retry timing. Leave handover, other Fields, editing, private View projections, unpublishing, migration, external publication and site automation for later.
+**Iteration:** [606 stories](../../story-maps/from-source-to-shared-data.md#003--publish-the-rooms-view) and [11 examples](../../../features/publish-view.feature). The builder owns fixture setup, scheduling, key encoding and retry timing. Leave handover, other Fields, editing, private View projections, unpublishing, migration, external publication and site automation for later.
 
 ## Global Constraints
 
@@ -43,7 +43,7 @@
 
 ### Task 2: Reopen the private Table from separate streams
 
-**Acceptance:** All four [private Table scenarios](../../../tests/features/private-table.feature) still pass. New Databases start their own streams, and reopening a legacy mixed stream gives a clear fresh-store instruction without modifying it.
+**Acceptance:** All four [private Table scenarios](../../../features/private-table.feature) still pass. New Databases start their own streams, and reopening a legacy mixed stream gives a clear fresh-store instruction without modifying it.
 
 **Files:** Change `packages/application/src/{store,organization,index,queries}.ts`, create `database.ts` there, adapt `packages/local/src/{index,memory,sqlite,atproto}.ts` and tests in `tests/{store,application,atproto-live}.test.ts`. Adjust dependent test helpers and launch diagnostics where needed.
 

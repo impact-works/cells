@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": { "./index.html": "./dist/index.html" },
   "scripts": { "build": "vite build" },
   "dependencies": {
     "@cells/application": "0.0.0",

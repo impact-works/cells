@@ -44,8 +44,8 @@ Watch for edits leaking through invalid paths, lost replies overwriting newer va
 
 Follow [the agreed ordering examples](design.md#when-publication-and-editing-overlap). Defer in-app notifications. Keep the publication indicator and report failed status checks independently.
 
-- [x] In the [browser checks](../../../tests/browser.test.ts), publish from another tab during a draft and while a save is in transit. Verify a single edit on blur and the new public Name under the original ID through the independent reader. Repeat with status unavailable.
-- [x] In the [application checks](../../../tests/application.test.ts), verify access and target checks after publication, an exact retry across publication and an expired preview in the reverse order. Verify the [MCP tool schema](../../../tests/mcp.test.ts) accepts only the ordinary edit arguments.
+- [x] In the [browser checks](../../../packages/acceptance/browser.test.ts), publish from another tab during a draft and while a save is in transit. Verify a single edit on blur and the new public Name under the original ID through the independent reader. Repeat with status unavailable.
+- [x] In the [application checks](../../../packages/application/tests/application.test.ts), verify access and target checks after publication, an exact retry across publication and an expired preview in the reverse order. Verify the [MCP tool schema](../../../packages/mcp/tests/tools.test.ts) accepts only the ordinary edit arguments.
 - [x] Remove the edit condition, its error handling and the editor’s dependency on status checks. Keep failed edits available for retry.
 
 ### Task 3: Deliver corrections to the same public Room

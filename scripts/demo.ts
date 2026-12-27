@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { networkId, startNetwork, stopNetwork } from "./demo-network.js";
 import { exclusive, freshDemo, recovery } from "./demo-state.js";
-import { nclt, roomCollection, roomsPath } from "../packages/local/src/nclt.js";
+import { nclt, roomCollection, roomsPath } from "@cells/publishing/nclt";
 
 const run = promisify(execFile);
 const testId = process.env.CELLS_DEMO_TEST_ID;
@@ -41,8 +41,8 @@ async function launch() {
   if (grant.origin !== origin || (previous && previous.repo !== grant.repo)) throw new Error("Unexpected demo grant");
 
   process.env.CELLS_STORAGE = "group-host";
-  const { runHttp } = await import("../packages/local/src/http.js");
-  const { openLocalCells } = await import("@cells/local");
+  const { runHttp } = await import("@cells/host/http");
+  const { openLocalCells } = await import("@cells/host");
   const { seedRooms } = await import("./nclt-demo.js");
   const { organizationId, databaseId, tableId } = roomsPath;
   await runHttp(config, uiPort, async (file) => {

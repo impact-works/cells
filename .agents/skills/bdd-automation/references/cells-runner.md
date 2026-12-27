@@ -2,9 +2,9 @@
 
 The [shared Cucumber features](../../../../docs/adrs/0005-share-cucumber-features.md)
 use the [application's I/O ports](../../../../docs/adrs/0004-isolate-io.md).
-Use `tests/features/` as the executable source and link the scenarios
-from the iteration design and plan. The [Cucumber config](../../../../cucumber.mjs)
-selects drivers, and the [World](../../../../tests/support/world.ts) holds
+Use `features/` as the executable source and link the scenarios
+from the iteration design and plan. The [Cucumber config](../../../../packages/acceptance/cucumber.mjs)
+selects drivers, and the [World](../../../../packages/acceptance/support/world.ts) holds
 state per scenario. Use the existing support before adding a driver or
 fixture.
 
