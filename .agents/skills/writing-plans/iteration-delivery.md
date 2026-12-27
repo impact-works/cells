@@ -25,6 +25,10 @@ in product behaviour.
   For each new or extended capability, [record delivery](../story-mapping/SKILL.md#keep-one-map-in-yaml)
   on its story card once verified. Include any limits on what changed.
   Keep any need for user research distinct from evidence that the code works.
+  For each completed numbered iteration, including technical iterations,
+  add or update one row in the [iteration ledger](../../../docs/iterations/README.md).
+  Link the number and title to the iteration folder and summarise what
+  actually happened in one sentence.
 
 ## Decisions during delivery
 

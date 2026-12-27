@@ -14,7 +14,7 @@ Start with the [Cells story map](../../../docs/story-map.yaml). Use the conversa
 3. **Add detail under each step.** Walk the map with the user. Look for missing steps, simpler ways to succeed, alternative paths, and exceptions. Put candidate stories under the step they support. Keep the main narrative readable and record unresolved questions where they arise.
 4. **Slice across the journey.** Name the audience and desired outcome for each proposed release. Start with the smallest set of stories that lets those users achieve the first outcome. Retell their journey using only that slice and check for gaps. A walking skeleton can prove the simplest end-to-end path internally before a release is useful to its intended audience. Put later slices below the first and keep undecided stories in an Unassigned row.
 
-At each turn with a material change, redraw the current map in the reply and ask about the next decision if one is needed. Carry forward earlier decisions and unresolved questions. Follow [the generative UI example](references/live-map.md) for layout and renderer fallbacks.
+At each turn with a material change, redraw the current map in the reply and ask about the next decision if one is needed. Carry forward earlier decisions and unresolved questions. Follow the [live map guidance](references/live-map.md) for the card layout and fallbacks.
 
 ## Name the story at the level of a user capability
 
