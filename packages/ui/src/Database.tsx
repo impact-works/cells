@@ -4,7 +4,7 @@ import mark from "./icon.svg";
 import { CreateDialog } from "./CreateDialog.js";
 import { Grid, type GridHandle } from "./Grid.js";
 import { Notice } from "./Notice.js";
-import { applicationLink, databaseHref, isUnavailable, query, RequestError, tableHref, useLoad } from "./client.js";
+import { applicationLink, databaseHref, isUnavailable, query, tableHref, useLoad } from "./client.js";
 
 type Props = { path: DatabasePath; tableId?: string; navigate(path: string): void };
 
@@ -20,14 +20,11 @@ export function Database({ path, tableId, navigate }: Props) {
   const { organizationId, databaseId } = path;
   const read = useCallback(async (signal: AbortSignal) => {
     const selected = tableId ? { organizationId, databaseId, tableId } : undefined;
-    const [list, tableList, table] = await Promise.all([
-      query({ type: "ListDatabases", organizationId }, signal),
+    const [{ databaseName, tables }, table] = await Promise.all([
       query({ type: "ListTables", organizationId, databaseId }, signal),
       selected && query({ type: "OpenTable", ...selected }, signal),
     ]);
-    const database = list.databases.find(({ id }) => id === databaseId);
-    if (!database) throw new RequestError(404);
-    return { database, tables: tableList.tables, table };
+    return { databaseName, tables, table };
   }, [organizationId, databaseId, tableId]);
 
   function follow(event: MouseEvent<HTMLDivElement>) {
@@ -53,12 +50,12 @@ export function Database({ path, tableId, navigate }: Props) {
   if (unavailable || (load.state === "failed" && isUnavailable(load.error))) return <Notice title={`${entity} unavailable`} />;
   if (load.state === "loading") return <Notice title={`Loading ${entity}…`} loading />;
   if (load.state === "failed") return <Notice title={`Couldn’t open ${entity}`} />;
-  const { database, tables, table } = load.data;
+  const { databaseName, tables, table } = load.data;
   return (
     <div className="database" onClick={follow}>
       <header className="database-header">
         <a className="brand-home" href="/" aria-label="Cells home"><img src={mark} alt="" /></a>
-        <h1><a href={databaseHref(path)}>{database.name}</a></h1>
+        <h1><a href={databaseHref(path)}>{databaseName}</a></h1>
       </header>
       <nav className="table-tabs" aria-label="Tables">
         <div className="table-links">

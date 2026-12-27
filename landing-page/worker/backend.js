@@ -1,12 +1,9 @@
 const fail = (status = 400) => Response.json({ok:false}, {status})
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(value)
 const stories = ['ski','directory','apps','research']
-// Only whitelisted flags may appear as SQL column names. Keep older clients working.
-const events = [
-  'view','tour','cta','start', ...stories.flatMap(s => ['story_' + s, 'cta_' + s]),
-  'example','delivery','budget','ski','research','remix','scenario','linked','report','answer','story_delivery','story_budget','cta_budget'
-]
-const ctaSources = ['nav','hero','faq','pricing','budget', ...stories]
+// Only current allowlisted flags may appear as SQL column names.
+const events = ['view','tour','cta','start', ...stories.flatMap(s => ['story_' + s, 'cta_' + s])]
+const ctaSources = ['nav','hero','faq','pricing', ...stories]
 const roles = ['built','contributor','inherited','curious']
 const others = ['Colleagues','Volunteers or members','Suppliers or clients','Other organisations','The public','Nobody yet']
 

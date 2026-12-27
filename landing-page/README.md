@@ -49,7 +49,7 @@ Version 6 separates these headlines from earlier copy. Each independent test nee
 
 - `interest_visitors` holds one row per browser ID with first visit time, source, arm, form activity and story views and clicks. A view requires at least 32% of the story in the viewport while visible. `tour` flags interaction without recording dates.
 - `interest` holds one row per normalised email and the last signup link clicked (nav, hero, story, FAQ or `pricing` for the pricing page’s main and FAQ links). Only the first set of optional answers is saved, with a timestamp, role, system description, other users and willingness to take a 30-minute call. Treat free text as personal data.
-- Apply [migrations](drizzle/) in filename order. The directory has its own flags. Budget and other historical flags remain dormant. The page no longer writes `switching_from`, `interest_totals` or earlier tables.
+- Apply [migrations](drizzle/) in filename order. The API accepts visit, tour, form and current story events, plus CTA attribution for nav, hero, FAQ, pricing and current stories. Historical flags and values remain in the database. Requests using retired events or the former budget CTA source are rejected.
 
 ### Reports
 

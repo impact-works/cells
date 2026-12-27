@@ -61,13 +61,13 @@ export type PublishingOptions = {
 export function createPublishing({ store, accountId, preconfiguredOrganization, publishing, retrying }: PublishingOptions) {
   const binding = publishing && publishingConfigSchema.parse(publishing);
 
-  async function inspect({ organizationId, databaseId, tableId }: TablePath) {
+  async function inspect({ organizationId, databaseId, tableId }: TablePath, history?: Awaited<ReturnType<StreamStore["read"]>>) {
     const path = { organizationId, databaseId, tableId };
     const table = await readTableHistory(store, accountId, path, preconfiguredOrganization);
     const field = table.view.fields[0]!;
     const stream = publishingStream(path);
     const destination = binding && stream === publishingStream(binding.path) ? binding.destination : undefined;
-    const { version, events } = await store.read(stream);
+    const { version, events } = history ?? await store.read(stream);
     const first = events[0];
     const publicView = first?.type === "ViewMadePublic" ? first.data : undefined;
     if (publicView && (!destination || !sameDestination(publicView.destination, destination)
@@ -137,7 +137,10 @@ export function createPublishing({ store, accountId, preconfiguredOrganization, 
     },
     async outstanding() {
       if (!binding) return;
-      const { publicView, revision, completed, view, edits } = await inspect(binding.path);
+      // The host can start before the bound Table has been created.
+      const history = await store.read(publishingStream(binding.path));
+      if (history.events[0]?.type !== "ViewMadePublic") return;
+      const { publicView, revision, completed, view, edits } = await inspect(binding.path, history);
       if (!publicView || revision < BigInt(publicView.revision) || (completed && revision <= BigInt(completed))) return;
       // A lost reply may leave an intermediate revision public. Only consider
       // values that were current at approval or later.

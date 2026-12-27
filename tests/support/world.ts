@@ -40,6 +40,7 @@ export class CellsWorld extends cucumber.World<{ driver?: "mcp" | "browser"; sto
   deniedPreview!: PublicationPreview | Denied;
   tenantsId?: string;
   publicRooms!: NamedEntity[];
+  publicationYaml!: string;
   yaml!: string[];
   organizationId!: string;
   databaseId!: string;

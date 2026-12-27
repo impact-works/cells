@@ -8,7 +8,7 @@ import { databaseStream, type CellsEvent, type StreamStore } from "./store.js";
 export type ReadModel =
   | { type: "ListOrganizations"; organizations: NamedEntity[] }
   | { type: "ListDatabases"; databases: NamedEntity[] }
-  | { type: "ListTables"; tables: NamedEntity[] }
+  | { type: "ListTables"; databaseName: string; tables: NamedEntity[] }
   | TableView | PublicationPreview | PublicationStatus;
 
 function named({ id, name }: NamedEntity): NamedEntity {
@@ -77,6 +77,6 @@ export async function readModel(
   }
 
   const { events } = await store.read(databaseStream(query));
-  requireDatabase(events, query);
-  return { type: query.type, tables: tablesIn(events, query.databaseId).map(named) };
+  const { name: databaseName } = requireDatabase(events, query);
+  return { type: query.type, databaseName, tables: tablesIn(events, query.databaseId).map(named) };
 }

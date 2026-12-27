@@ -28,7 +28,9 @@ React and MCP use the [same commands and queries](../packages/application/src/in
 
 A local Organization stream holds its creation. Each [Database](../packages/application/src/database.ts) has a separate stream for creation, Tables, Fields and records. Iterations [001](iterations/001-first-private-table/design.md#model-for-this-example) and 002 mixed these events in one Organization stream. Since 003, Cells rejects mixed streams, leaves them intact and requires a fresh demo store.
 
-One host serialises writes per Organization to catch ID reuse across Databases. The [store](../packages/local/src/emmett.ts) checks the expected stream version. On conflict, Cells rechecks intent against current history. After a lost reply it checks whether the command was accepted before reporting failure.
+The Organization ID and Database ID select the stream. Each Database checks new Table, Field and record IDs against its own history. They must be distinct from each other and from the Database and Organization IDs. Two Databases can use the same record ID and store different values.
+
+One host serialises writes per Organization to keep edits and publication approvals in order. The [store](../packages/local/src/emmett.ts) checks the expected stream version. On conflict, Cells rechecks intent against current history. After a lost reply it checks whether the command was accepted before reporting failure.
 
 [Queries](../packages/application/src/queries.ts) replay committed events without changing history. `ListOrganizations`, `ListDatabases` and `ListTables` build navigation. `OpenTable` takes the Primary field from `TableCreated`, adds rows in `RecordAdded` order and applies `CellEdited` to the matching record and Field.
 

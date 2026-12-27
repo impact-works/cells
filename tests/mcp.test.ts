@@ -158,7 +158,7 @@ test("MCP uses the host Account", async (t) => {
     type: "ListDatabases", databases: [{ id: databaseId, name: database.name }],
   });
   assert.deepEqual((await reopened.callTool({ name: "list_tables", arguments: { organizationId, databaseId } })).structuredContent, {
-    type: "ListTables", tables: [{ id: tableId, name: table.name }],
+    type: "ListTables", databaseName: database.name, tables: [{ id: tableId, name: table.name }],
   });
 });
 

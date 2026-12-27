@@ -1,5 +1,5 @@
-import { checkDatabaseIds, decideDatabase } from "./database.js";
-import { prepareOrganization, requireOrganization } from "./organization.js";
+import { decideDatabase } from "./database.js";
+import { ConflictingId, LegacyOrganizationStream, prepareOrganization, requireOrganization, Unavailable } from "./organization.js";
 import { createPublishing, publishViewSchema, type PublishingOptions, type PublishView, type PublishViewResult } from "./publishing.js";
 import { readModel, type ReadModel } from "./queries.js";
 import { commandSchema, id as idSchema, name, querySchema, type Command, type Query } from "./schema.js";
@@ -20,7 +20,7 @@ export interface Cells {
   publishView(command: PublishView): Promise<PublishViewResult>;
 }
 
-// A single host serializes ID checks and appends across sibling Databases.
+// Keep edits and publication approvals in order across the host's sessions.
 const writes = new WeakMap<StreamStore, Map<string, Promise<unknown>>>();
 
 export function createCells(options: PublishingOptions & { newId: () => string }): Cells {
@@ -56,8 +56,13 @@ export function createCells(options: PublishingOptions & { newId: () => string }
         if (error instanceof VersionConflict && attempt < 5) continue;
 
         // A lost reply can hide a successful append. Recheck authority and intent.
-        const committed = await store.read(stream).catch(() => undefined);
-        if (committed && !(await prepare()).event) return;
+        try {
+          if (!(await prepare()).event) return;
+        } catch (recoveryError) {
+          if (recoveryError instanceof Unavailable || recoveryError instanceof ConflictingId
+              || recoveryError instanceof LegacyOrganizationStream) throw recoveryError;
+          // If storage is still unreachable, preserve the original append failure.
+        }
         throw error;
       }
     }
@@ -77,9 +82,7 @@ export function createCells(options: PublishingOptions & { newId: () => string }
     return commit(stream, async () => {
       await requireOrganization(store, organizationId, accountId, configured);
       const { version, events } = await store.read(stream);
-      const event = decideDatabase(events, accountId, command, primaryFieldId);
-      if (event && event.type !== "CellEdited") await checkDatabaseIds(store, path, events, event);
-      return { version, event };
+      return { version, event: decideDatabase(events, accountId, command, primaryFieldId) };
     });
   }
 

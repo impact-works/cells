@@ -10,13 +10,14 @@ import { requests, unavailable } from "./requests.js";
 import { openCells, openCellsOnStore } from "@cells/local";
 import { openMemoryStore } from "../../packages/local/src/memory.js";
 import { atprotoTestConfig } from "./atproto.js";
-import type { Reply, Request } from "./child.js";
+import type { Reply } from "./child.js";
 import { fixtureOptions, organization, type PublicRepoFixture } from "./public-repo.js";
 import type { Driver, TestAccount } from "./world.js";
 
 type Host = Awaited<ReturnType<typeof openCells>>;
+type QueryHost = Pick<Host, "query" | "close">;
 
-function startChild(storage: "file" | "atproto", accountId: string, file: string | undefined, collection: string | undefined, publicRepo?: PublicRepoFixture): Host {
+function startChild(storage: "file" | "atproto", accountId: string, file: string | undefined, collection: string | undefined, publicRepo?: PublicRepoFixture): QueryHost {
   const env = { ...process.env };
   if (collection) env.CELLS_ATPROTO_COLLECTION = collection;
   if (accountId === organization.accountId) Object.assign(env, publicRepo?.env);
@@ -26,30 +27,15 @@ function startChild(storage: "file" | "atproto", accountId: string, file: string
   });
   const replies = on(child, "message", { close: ["exit", "disconnect"] });
   const exited = once(child, "exit");
-  async function request(message: Request) {
-    child.send(message);
-    const { value, done } = await replies.next();
-    if (done) throw new Error("The Cells child process exited before replying");
-    const [reply] = value as [Reply];
-    if ("result" in reply) return reply.result;
-    if (reply.error === "unavailable") throw new Unavailable();
-    throw new Error("Child request failed");
-  }
   return {
-    async execute(command) {
-      const result = await request({ execute: command });
-      assert.ok("id" in result);
-      return result;
-    },
-    async publishView(publish) {
-      const result = await request({ publish });
-      assert.ok("type" in result && (result.type === "ViewMadePublic" || result.type === "ReviewRequired"));
-      return result;
-    },
     async query(query) {
-      const result = await request({ query });
-      assert.ok("type" in result && result.type !== "ViewMadePublic" && result.type !== "ReviewRequired");
-      return result;
+      child.send(query);
+      const { value, done } = await replies.next();
+      if (done) throw new Error("The Cells child process exited before replying");
+      const [reply] = value as [Reply];
+      if ("result" in reply) return reply.result;
+      if (reply.error === "unavailable") throw new Unavailable();
+      throw new Error("Child query failed");
     },
     async close() {
       if (child.connected) child.disconnect();
@@ -62,7 +48,7 @@ function startChild(storage: "file" | "atproto", accountId: string, file: string
 export async function directDriver(storage?: "file" | "atproto", publicRepo?: PublicRepoFixture): Promise<Driver> {
   const directory = storage === "file" ? await mkdtemp(join(tmpdir(), "cells-direct-")) : undefined;
   const file = directory && join(directory, "cells.sqlite");
-  let accountId: TestAccount = "colleen";
+  let accountId: TestAccount = publicRepo ? "matt" : "colleen";
   const memory = storage === undefined ? openMemoryStore() : undefined;
   const atproto = storage === "atproto" ? atprotoTestConfig() : undefined;
   const open = async (): Promise<Host> => {
@@ -70,7 +56,7 @@ export async function directDriver(storage?: "file" | "atproto", publicRepo?: Pu
     if (memory) return openCellsOnStore({ ...memory, async close() {} }, options);
     return atproto ? openCells({ accountId, atproto }) : openCells({ file, ...options });
   };
-  let host: Host | undefined;
+  let host: Host | QueryHost | undefined;
   try {
     host = await open();
   } catch (error) {
@@ -83,9 +69,14 @@ export async function directDriver(storage?: "file" | "atproto", publicRepo?: Pu
     host = undefined;
   }
 
+  function writer() {
+    assert.ok(host && "execute" in host, "The restart fixture supports queries only");
+    return host;
+  }
+
   return {
-    ...requests((command) => host!.execute(command), (query) => host!.query(query), publicRepo),
-    publishView: (command) => host!.publishView(command).catch(unavailable),
+    ...requests((command) => writer().execute(command), (query) => host!.query(query), publicRepo),
+    publishView: (command) => writer().publishView(command).catch(unavailable),
     async cancelPublication() {
       // The direct client dismisses the preview without submitting a command.
     },

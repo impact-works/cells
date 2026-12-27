@@ -50,7 +50,7 @@ export async function openMcpClient(file: string, accountId: TestAccount, {
 export async function mcpDriver(repo?: PublicRepoFixture): Promise<Driver> {
   const directory = await mkdtemp(join(tmpdir(), "cells-mcp-"));
   const file = join(directory, "cells.sqlite");
-  let accountId: TestAccount = "colleen";
+  let accountId: TestAccount = repo ? "matt" : "colleen";
   let client: Client;
   let review: { answer: (value: ElicitResult) => void; result: Promise<Record<string, unknown>> } | undefined;
   let onPrompt: Elicit | undefined;

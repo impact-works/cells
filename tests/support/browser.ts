@@ -155,7 +155,7 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
   let browserServer: BrowserServer | undefined;
   let context: BrowserContext | undefined;
   let host: Awaited<ReturnType<typeof startHost>> | undefined;
-  let account: TestAccount = "colleen";
+  let account: TestAccount = repo ? "matt" : "colleen";
   let page: Page;
 
   async function stopHost() {
