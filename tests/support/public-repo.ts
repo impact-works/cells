@@ -94,7 +94,6 @@ export async function publicRepoFixture() {
       }
       return send(200, { uri, cid });
     }
-    if (endpoint.startsWith("com.atproto.space.")) return send(401, { error: "AuthenticationRequired" });
     if (request.method !== "GET" || params.get("repo") !== repo || request.headers.authorization) {
       return send(400, { error: "InvalidRequest" });
     }

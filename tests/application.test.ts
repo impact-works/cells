@@ -68,7 +68,8 @@ test("equal names retain distinct identities and creation and editing preserve t
     [database.id, "  Wildflower Ski Days  "], [sameDatabase.id, "  Wildflower Ski Days  "],
   ]));
   assert.deepEqual(await cells.query({ type: "ListTables", organizationId: path.organizationId, databaseId: path.databaseId }), {
-    type: "ListTables", tables: [{ id: table.id, name: "  Kids  " }, { id: sameTable.id, name: "  Kids  " }],
+    type: "ListTables", databaseName: database.name,
+    tables: [{ id: table.id, name: "  Kids  " }, { id: sameTable.id, name: "  Kids  " }],
   });
   const view = await openTable(cells, path);
   const [field] = view.fields;
@@ -225,7 +226,7 @@ test("identical creation retries return the original IDs and conflicting reuse f
     assert.deepEqual(await cells.execute(command), { id: command.id });
     await assert.rejects(cells.execute({ ...command, name: "Changed" }), /already used/i);
   }
-  await assert.rejects(cells.execute({ ...database, id: table.id }), /already used/i);
+  await assert.rejects(cells.execute({ ...table, id: database.id }), ConflictingId);
   const [field] = saved.fields;
   assert.ok(field);
   await assert.rejects(cells.execute({ ...record, id: field.id }), /already used/i);
@@ -400,24 +401,20 @@ test("an old mixed stream is rejected with a fresh-store instruction and left in
   assert.deepEqual(await store.read(organizationStream(organizationId)), before);
 });
 
-test("competing Databases cannot claim the same Table, Record or Field ID", async () => {
+test("Databases with the same Table, Field and Record IDs keep their own values", async () => {
   const { store, cells, path, database, table, record } = await prepareRoster();
-  const second = { ...database, id: randomUUID() };
-  await cells.execute(second);
-  const otherTable = { ...table, id: randomUUID(), databaseId: second.id };
-  const competingTable = { ...otherTable, databaseId: path.databaseId };
-  const results = await Promise.allSettled([cells.execute(otherTable), asAccount(store).execute(competingTable)]);
-  assert.deepEqual(results[0], { status: "fulfilled", value: { id: otherTable.id } });
-  assert.ok(results[1]?.status === "rejected" && results[1].reason instanceof ConflictingId);
-
-  const otherPath = { ...path, databaseId: second.id, tableId: otherTable.id };
   await cells.execute(record);
-  await assert.rejects(cells.execute({ ...record, ...otherPath }), ConflictingId);
   const [field] = (await openTable(cells, path)).fields;
   assert.ok(field);
-  const duplicateField = createCells({ accountId: "colleen", store, newId: () => field.id });
-  await assert.rejects(duplicateField.execute({ ...otherTable, id: randomUUID() }), ConflictingId);
-  assert.deepEqual((await openTable(cells, otherPath)).records, []);
+
+  const other = createCells({ accountId: "colleen", store, newId: () => field.id });
+  const databaseId = randomUUID();
+  await other.execute({ ...database, id: databaseId });
+  await other.execute({ ...table, databaseId });
+  await other.execute({ ...record, databaseId, name: "Jo" });
+
+  assert.deepEqual((await openTable(cells, path)).records, [{ id: record.id, values: { [field.id]: "Sam" } }]);
+  assert.deepEqual((await openTable(cells, { ...path, databaseId })).records, [{ id: record.id, values: { [field.id]: "Jo" } }]);
 });
 
 test("a lost Table reply is recovered with its original Field ID only by its administrator", async () => {

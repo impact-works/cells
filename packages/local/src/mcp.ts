@@ -45,7 +45,7 @@ export function createMcpServer(cells: Cells): McpServer {
   const queries = {
     ListOrganizations: ["list_organizations", "List the Organizations available to this Account."],
     ListDatabases: ["list_databases", "List the Databases in an Organization."],
-    ListTables: ["list_tables", "List the Tables in a Database."],
+    ListTables: ["list_tables", "Return a Database’s name and list its Tables."],
     OpenTable: ["open_table", "Read a Table’s Fields and records by its full parent path."],
     PreviewPublication: ["preview_publication", "Read the authorised publication summary for a Table’s Default View."],
     GetPublicationStatus: ["get_publication_status", "Check the public decision and delivery progress for a Table’s Default View."],

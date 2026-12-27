@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { checkStore, createCells, publishingConfigSchema,
-  type Cells, type OrganizationAccess, type PublishingConfig, type StreamStore, type TablePath } from "@cells/application";
+  type Cells, type OrganizationAccess, type PublishingConfig, type StreamStore } from "@cells/application";
 import type { AtprotoEventStoreOptions } from "emmett-atproto";
 import type { openPublicationConsumer } from "./delivery.js";
 import { openGroupHost } from "./group-host.js";
@@ -31,7 +31,7 @@ async function openStore(file?: string, atproto?: AtprotoEventStoreOptions): Pro
 export async function openCellsOnStore(
   store: HostStore, { accountId, preconfiguredOrganization, publishing }: HostOptions,
 ): Promise<Cells & { close(): Promise<void> }> {
-  let delivery: Awaited<ReturnType<typeof openPublicationConsumer>> | undefined;
+  let delivery: ReturnType<typeof openPublicationConsumer> | undefined;
   try {
     const configured = preconfiguredOrganization && {
       ...preconfiguredOrganization, id: preconfiguredOrganization.id.toLowerCase(),
@@ -56,7 +56,7 @@ export async function openCellsOnStore(
     const cells = createCells({ ...options, store: committed, newId: randomUUID, retrying: () => delivery?.retrying() ?? false });
     if (publishing && binding && configured?.accountId === accountId) {
       const { openPublicationConsumer } = await import("./delivery.js");
-      delivery = await openPublicationConsumer({
+      delivery = openPublicationConsumer({
         ...options, store, publishing: binding, writeFetch: publishing.writeFetch,
       });
     }
@@ -81,23 +81,18 @@ export async function openCells({ file, atproto, ...options }: CellsOptions) {
   return openCellsOnStore(await openStore(file, atproto), options);
 }
 
-export async function openGroupCells(configPath: string, {
-  accountId, organization, path, collection,
-}: { accountId: string; organization: OrganizationAccess; path: TablePath; collection: string }) {
-  if (organization.id.toLowerCase() !== path.organizationId.toLowerCase()) {
-    throw new Error("Publication path must belong to the configured Organization");
-  }
-  const { atproto, publicFetch } = await openGroupHost(configPath);
-  return openCellsOnStore(await openStore(undefined, atproto), {
-    accountId, preconfiguredOrganization: organization,
-    publishing: { path, destination: { origin: atproto.pds, repo: atproto.repo, collection }, writeFetch: publicFetch },
-  });
-}
-
 export async function openLocalCells(file: string, accountId: string) {
   if (process.env.CELLS_STORAGE === "group-host") {
     const { nclt, roomsPath, roomCollection } = await import("./nclt.js");
-    return openGroupCells(file, { accountId, organization: nclt, path: roomsPath, collection: roomCollection });
+    const { atproto, publicFetch } = await openGroupHost(file);
+    return openCellsOnStore(await openStore(undefined, atproto), {
+      accountId, preconfiguredOrganization: nclt,
+      publishing: {
+        path: roomsPath,
+        destination: { origin: atproto.pds, repo: atproto.repo, collection: roomCollection },
+        writeFetch: publicFetch,
+      },
+    });
   }
   if (process.env.CELLS_STORAGE === "atproto") {
     const { atprotoConfigFromEnv } = await import("./atproto.js");

@@ -19,7 +19,7 @@ assert.equal(signup(direct).email,'example@example.org')
 assert.equal(signup(direct).role,null)
 assert.equal(signup(direct).cta_from,null)
 const social=visitor('social')
-const flags=['tour','delivery','example','budget','ski','research','remix','scenario','linked','report','answer','start','cta','story_apps','story_delivery','story_budget','story_ski','story_research','cta_ski','cta_apps','cta_budget','cta_research']
+const flags=['tour','start','cta','story_apps','story_ski','story_research','cta_ski','cta_apps','cta_research']
 for(let i=0;i<2;i++){
  for(const event of ['view',...flags])await send('event',{...social,event})
  await send('interest',{...social,email:'test@example.org',ctaFrom:'ski'})
@@ -49,20 +49,22 @@ await send('details',{...delegate,role:'curious'})
 assert.deepEqual([signup(delegate).role,signup(delegate).call_ok,signup(delegate).workflow],['curious',0,null])
 assert.equal(db.prepare('SELECT COUNT(*) n FROM interest').get().n,3)
 const sample={...visitor(),email:'user@example.org'}
-for(const data of [{email:'x'},{email:null},{email:'x'.repeat(255)+'@example.org'},{group:'invalid'},{group:'general'},{id:'script'},{requestId:'bad'},{source:'@user'},{ctaFrom:'footer'}]){
+for(const data of [{email:'x'},{email:null},{email:'x'.repeat(255)+'@example.org'},{group:'invalid'},{group:'general'},{id:'script'},{requestId:'bad'},{source:'@user'},{ctaFrom:'footer'},{ctaFrom:'budget'}]){
  assert.equal((await post('interest',{...sample,...data})).status,400)
 }
 for(const data of [{},{role:'boss'},{others:['Strangers']},{others:'Colleagues'},{workflow:'x'.repeat(201)},{workflow:7},{call:'yes'},{role:null,workflow:'   '}]){
  assert.equal((await post('details',{...sample,...data})).status,400,JSON.stringify(data))
 }
-assert.equal((await post('event',{...sample,event:'wrong'})).status,400)
-assert.equal((await post('event',{...sample,event:'cta_footer'})).status,400)
+for(const event of ['wrong','cta_footer','example','delivery','budget','ski','research','remix','scenario','linked','report','answer','story_delivery','story_budget','cta_budget']){
+ assert.equal((await post('event',{...sample,event})).status,400,event)
+}
 assert.equal((await post('interest',sample,'https://elsewhere.test')).status,403)
 for(const path of ['interest','details','switching','event','interest_totals']){
  assert.equal((await api.fetch(new Request('https://cells.test/api/'+path),{DB})).status,404)
 }
 assert.equal((await post('switching',{...sample,tool:'Excel'})).status,404)
 assert.equal(signup(sample),undefined)
+assert.equal(db.prepare('SELECT id FROM interest_visitors WHERE id=?').get(sample.id),undefined)
 console.log('Email signup, duplicate protection, follow-up answers, CTA attribution and privacy passed')
 const html=await (await api.fetch(new Request('https://cells.test/'),{DB})).text()
 assert(html.includes('/api/interest')&&html.includes('/api/details')&&html.includes('/api/event')&&html.trim().endsWith('</html>')&&!html.includes('<iframe'))
@@ -252,6 +254,7 @@ observe(.32)
 assert.deepEqual(viewed,['story_directory'])
 
 // The visitor who saw the old budget story does not count as a directory viewer.
+db.prepare('UPDATE interest_visitors SET story_budget=1,cta_budget=1 WHERE id=?').run(social.id)
 const directoryVisitor=visitor('delegate')
 for(const event of ['story_directory','cta_directory'])await send('event',{...directoryVisitor,event})
 await send('interest',{...directoryVisitor,email:'directory@example.org',ctaFrom:'directory'})

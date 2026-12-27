@@ -1,7 +1,7 @@
 import { approval } from "@cells/application/review";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { openCells } from "@cells/local";
+import { openCells, openCellsOnStore } from "@cells/local";
 import { setTimeout } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 import { createCells, createPublicationDelivery, publishingStream, Unavailable, type Cells } from "@cells/application";
@@ -126,7 +126,7 @@ async function waitFor(predicate: () => Promise<boolean>) {
 
 async function withDelivery(repo: PublicRepoFixture) {
   const f = await setup(openMemoryStore(), bindings(repo.destination));
-  const start = () => session(openPublicationConsumer({ ...f.options, writeFetch: repo.writeFetch }));
+  const start = () => session(Promise.resolve(openPublicationConsumer({ ...f.options, writeFetch: repo.writeFetch })));
   return { ...f, start };
 }
 
@@ -150,7 +150,8 @@ test("a Room saved during delivery remains pending until a second revision is ve
   } finally {
     gate.resolve();
   }
-  await waitFor(async () => (await f.status()).phase === "Published");
+  await delivery.whenCaughtUp();
+  assert.equal((await f.status()).phase, "Published");
   const [stream] = await f.store.listStreams("Publishing-");
   const history = (await f.store.read(stream!)).events;
   assert.deepEqual(history.map(({ type }) => type), ["ViewMadePublic", "PublicationCompleted", "PublicationCompleted"]);
@@ -261,6 +262,42 @@ test("a lost public reply is recovered by anonymous reads, and confirmed history
   await reopened.whenCaughtUp();
   assert.equal(repo.controls.writeRequests, 2);
   assert.equal((await f.store.read(publishingStream(roomsPath))).events.length, 2);
+});
+
+test("delivery finds a committed Room after the append reply and recovery read fail", async () => {
+  await using repo = await session(publicRepoFixture());
+  const store = openMemoryStore();
+  const lostReply = new Error("Lost append reply");
+  let dropReply = false;
+  let unreachable = false;
+  await using host = await session(openCellsOnStore({
+    ...store,
+    async append(...args) {
+      await store.append(...args);
+      if (dropReply && args[2].type === "RecordAdded") {
+        unreachable = true;
+        throw lostReply;
+      }
+    },
+    async read(stream) {
+      if (unreachable) throw new Error("Storage unreachable");
+      return store.read(stream);
+    },
+    async close() {},
+  }, {
+    accountId: "matt", preconfiguredOrganization: organization,
+    publishing: { ...bindings(repo.destination), writeFetch: repo.writeFetch },
+  }));
+  const f = await rooms(host);
+  await f.add("Gallery");
+  await approve(f);
+  await waitFor(async () => (await f.status()).phase === "Published");
+
+  dropReply = true;
+  await assert.rejects(f.add("Pottery studio"), (error) => error === lostReply);
+  unreachable = false;
+  await waitFor(async () => (await f.status()).phase === "Published");
+  assert.match(await repo.yaml(), /Pottery studio/);
 });
 
 test("restarting after public writes but before verification records one completion without more creates", async () => {

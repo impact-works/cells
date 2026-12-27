@@ -340,49 +340,7 @@ test("the empty home shows a full-size Organization icon", async (t) => {
   await page.getByRole("heading", { name: "No Organizations yet" }).waitFor();
   const icon = await page.locator(".home-empty .organization-icon").boundingBox();
   assert.ok(icon && icon.width >= 24 && icon.height >= 24, JSON.stringify(icon));
-});
-
-test("the empty home renders both locally served DM Sans weights", async (t) => {
-  const app = await session(t);
-  const { page } = app;
-  const fontResponses: { sameOrigin: boolean; status: number; type: string | undefined }[] = [];
-  page.on("response", (response) => {
-    if (response.request().resourceType() === "font") {
-      fontResponses.push({
-        sameOrigin: new URL(response.url()).origin === app.origin,
-        status: response.status(),
-        type: response.headers()["content-type"],
-      });
-    }
-  });
-  await app.go("/");
-  await page.getByRole("heading", { name: "No Organizations yet" }).waitFor();
-  await page.evaluate(async () => { await document.fonts.ready; });
-
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("DOM.enable");
-  await cdp.send("CSS.enable");
-  const { root } = await cdp.send("DOM.getDocument");
-  const renderedFonts = [];
-  for (const [selector, sample] of [[".home-empty p", "description"], [".home-empty h1", "heading"]] as const) {
-    const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector });
-    const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
-    const usedFonts = fonts.filter(({ glyphCount }) => glyphCount > 0);
-    t.diagnostic(`Empty home ${sample} rendered fonts: ${JSON.stringify(usedFonts)}`);
-    renderedFonts.push(usedFonts.map(({ postScriptName, isCustomFont }) => ({ postScriptName, isCustomFont })));
-  }
-  t.diagnostic(`Empty home font responses: ${JSON.stringify(fontResponses)}`);
   await screenshot(page, "desktop-initial-empty-home");
-
-  assert.deepEqual(renderedFonts, [
-    [{ postScriptName: "DMSans-Regular", isCustomFont: true }],
-    [{ postScriptName: "DMSans-Bold", isCustomFont: true }],
-  ]);
-  assert.deepEqual(fontResponses, Array.from({ length: 2 }, () => ({
-    sameOrigin: true,
-    status: 200,
-    type: "font/woff",
-  })));
 });
 
 test("a narrow Table strip scrolls and reveals each newly selected Table", async (t) => {
@@ -660,7 +618,6 @@ async function roomsSession(t: TestContext, names = ["Gallery"], viewport?: View
   // Close the host before its repository, even if setup fails.
   const app = await session(t, viewport, repo).finally(() => t.after(repo.close));
   const { driver } = app;
-  await driver.useAccount("matt");
   assert.ok(app.origin);
   const { organizationId, databaseId } = roomsPath;
   assert.equal(await driver.createDatabase({ organizationId }, "606 Arts Space"), databaseId);

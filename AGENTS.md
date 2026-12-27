@@ -2,6 +2,8 @@
 
 Read the [vision](docs/VISION.md), [principles](docs/PRINCIPLES.md) and [decisions](docs/DECISIONS.md) for product context. Use the [README](README.md) to find the relevant documents.
 
+When refactoring, keep the Cucumber scenarios passing, follow the [ADRs](docs/adrs/README.md) and apply the [backwards compatibility policy](docs/knowledge/README.md#backwards-compatibility).
+
 ## Product and discovery
 
 - Keep the broad vision distinct from the audience or example used in any one experiment. Label illustrative scenarios as examples.
