@@ -24,4 +24,4 @@ Calling provider SDKs directly from a use case would be shorter, but would make 
 **Harder**
 
 - Fakes can drift from real adapters on concurrency, error handling and access. Both need checks against the same observable contract.
-- A passing fake cannot demonstrate that a real Space protects records. [Verification with fictional data](../DECISIONS.md#design-choices) remains essential.
+- A passing fake cannot demonstrate that a real Space protects records. [Independent checks with fictional data](../discovery/experiments.md#e6--can-other-tools-and-hosts-honour-the-rules-h11-h12-h17) must pass before a trial with real private records.

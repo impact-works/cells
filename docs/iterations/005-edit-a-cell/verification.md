@@ -29,4 +29,4 @@ The [Rooms CI run for `c16c817`](https://github.com/impact-works/cells/actions/r
 - The [Group Host tests](../../../packages/acceptance/group-host-live.test.ts) updated a Room under its original URI. The host rejected a stale write and denied an update to the public schema. After a restart, an MCP edit changed Metal studio to Metal workshop under the same public ID.
 - In the [Playwright demo](../../../packages/acceptance/demo-live.test.ts), the independent YAML reader saw the correction and then a fourth Room, Pottery studio. The original three IDs stayed the same.
 
-The run used a fresh grant and one Cells host. [Demos created before 005](../../../README.md#publish-the-rooms-view-on-your-laptop) need a fresh grant to update public Rooms.
+The run used a fresh grant and one Cells host. [Demos created before 005](../../demos/public-view.md) need a fresh grant to update public Rooms.

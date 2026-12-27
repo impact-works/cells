@@ -1,6 +1,6 @@
 # Worked example · Unlink records
 
-This fictional example takes one proposed model through the [Cells rule for unlinking](../../../../docs/domain-model.md#example--one-link-two-ways-to-edit-it). A coordinator removes Jo from Sam’s Parents field. Jo’s Students field also loses Sam, and both records remain available.
+This fictional example explores one way to implement the [Wildflower unlinking proposal](../../../../docs/story-map.yaml). A coordinator removes Jo from Sam’s Parents field. Jo’s Students field also loses Sam, and both records remain available.
 
 ## One Link and one decision
 

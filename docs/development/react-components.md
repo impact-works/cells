@@ -1,6 +1,6 @@
 # Reusable React components for Cells
 
-[React and reusable components are decided](adrs/0006-use-react.md). The libraries and interactions below are proposals for the [first iteration](story-maps/from-source-to-shared-data.md#example-slices).
+[React and reusable components are decided](../adrs/0006-use-react.md). The libraries and interactions below are ideas for the [editing journey proposed for the first iteration](../story-map.yaml).
 
 ## Start with one editor in two Tables
 
@@ -32,4 +32,4 @@ Cover empty, selected, no matches, pending and rejected states in [Storybook](ht
 - Dismissing a search for a missing Season creates nothing. **Create** adds it alongside the existing selection and makes it available for another Kid.
 - Rejection preserves the saved value, announces the error and lets the user recover in place.
 
-Keep outcomes such as finding Sam from either end of a Link in [shared Cucumber features](adrs/0005-share-cucumber-features.md). Check focus in the browser.
+Keep outcomes such as finding Sam from either end of a Link in [shared Cucumber features](../adrs/0005-share-cucumber-features.md). Check focus in the browser.

@@ -20,4 +20,4 @@ A club moves its membership system to another host. Members can still correct th
 
 What did you have to rebuild the last time you moved? Did the ability to leave affect which provider you chose?
 
-A successful move would show that the system can travel (H11). A buyer ruling out a provider over the risk of getting stuck would tell us something different (H10). See the [hypotheses](../discovery/hypotheses.csv).
+A successful move would show that the system can travel (H11). A buyer ruling out a provider over the risk of getting stuck would tell us something different (H10). See the [hypotheses](hypotheses.csv).

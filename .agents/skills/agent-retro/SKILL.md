@@ -11,7 +11,8 @@ Use the completed work to improve the agents’ working environment so they can 
 
 - Identify the change, the work period and the project goals. Read the relevant plan, diff or PR, and available test and UX evidence. Find every agent or BB thread that contributed, including reviewers, testers and nested delegates. Use the collaboration roster and the change’s handoffs. In BB, follow the parent-thread links with `bb thread list --parent-thread <id> --include-archived --json` and check named collaborators elsewhere in the project. Include the facilitator’s own observations where relevant.
 - Message existing participants as authorised by the user’s retro request. Deduplicate agents represented both in BB and in the collaboration roster. Use collaboration messages and follow-ups for existing agents. In BB, use `bb thread tell <id> --mode queue --message-file -` for busy threads and `--mode auto` for idle threads. Keep the message scoped to this change. If a participant cannot be reached, record the gap and use their existing reports only as historical evidence.
-- Open one shared Markdown record using the [retro record template](references/retro-record.md). Use the project’s existing location for retros or default to `docs/retrospectives/YYYY-MM-DD-<change>.md`. Share the path with the participants and include the relevant summary in messages so that participants in different checkouts can read it.
+- Use the [retro record template](references/retro-record.md) for one shared record. For a numbered iteration, save it as `retro.md` alongside `design.md` and `plan.md` in the [existing iteration folder](../brainstorming/iteration-design.md#files-for-a-numbered-iteration). For other work, keep the record in the discussion or alongside the change.
+- Share the record’s location with participants and include the relevant summary in messages so that participants in different checkouts can read it.
 
 ## Run the four ORID rounds
 

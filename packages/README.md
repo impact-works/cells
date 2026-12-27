@@ -46,4 +46,4 @@ Keep focused tests in the owning package's `tests/` directory. For example, run 
 
 Put shared scenarios in [features](../features) at the repository root. The [step definitions and drivers](acceptance/support) in the acceptance package run those examples directly, through MCP and in a browser.
 
-Run `npm run verify` from the root for the [local suite](../docs/verification.md). The live AT Protocol and Docker checks run separately.
+Run `npm run verify` from the root for the [local suite](../docs/development/verification.md). The live AT Protocol and Docker checks run separately.

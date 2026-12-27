@@ -8,7 +8,7 @@ Specify each new state, fictional data, viewport and visible checks. Capture it 
 
 ## Review the first run
 
-Open `screens/` in the [verification evidence](verification.md). For `npm run test:browser` alone, set `CELLS_SCREENSHOTS` to a fresh absolute directory. Keep references and captures outside Git.
+In the evidence from `npm run verify`, open the `screens/` directory beside `report.md`. For `npm run test:browser` alone, set `CELLS_SCREENSHOTS` to a fresh absolute directory. Keep references and captures outside Git.
 
 Each filename is `desktop-<state>.png` (1440 × 900 CSS pixels) or `narrow-<state>.png` (390 × 844). Check both unless specified.
 

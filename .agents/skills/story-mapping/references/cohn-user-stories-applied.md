@@ -4,7 +4,7 @@ Apply Mike Cohn’s *User Stories Applied* to the individual cards in [Jeff Patt
 
 ## Start with the role and its goal
 
-Name roles by what people are trying to accomplish. A person can take different roles at different points in the journey. A short card title works when the map supplies the context. In a story file, make the role, action and benefit explicit in whatever sentence reads naturally. [Cohn, ch. 3, “User Role Modeling”](https://www.informit.com/articles/article.aspx?p=170964), [ch. 7, “Guidelines for Good Stories”](https://www.oreilly.com/library/view/user-stories-applied/0321205685/ch07.html)
+Name roles by what people are trying to accomplish. A person can take different roles at different points in the journey. A short card title works when the map supplies the context. When fleshing out a story, make the role, action and benefit explicit in whatever sentence reads naturally. [Cohn, ch. 3, “User Role Modeling”](https://www.informit.com/articles/article.aspx?p=170964), [ch. 7, “Guidelines for Good Stories”](https://www.oreilly.com/library/view/user-stories-applied/0321205685/ch07.html)
 
 **Illustrative Cells story.** “Create an Organization” could serve a ski coordinator and a website maintainer. The shared goal is to let their group own its Databases. Creating an Organization named Wildflower is a concrete example to discuss under that card.
 

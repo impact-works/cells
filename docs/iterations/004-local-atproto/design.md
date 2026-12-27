@@ -1,6 +1,6 @@
 # Iteration 004 · Run the Rooms demo on a laptop
 
-**Approved technical iteration.** Matt wants to open Cells on his Mac as **Matt**, with **NCLT** ready. He should be able to try [the 003 stories](../../story-maps/from-source-to-shared-data.md#003--publish-the-rooms-view) without signing in, configuring an AT Protocol account or compiling a Linux networking workaround.
+**Approved technical iteration.** Matt wants to open Cells on his Mac as **Matt**, with **NCLT** ready. He should be able to try [the 003 stories](../../story-map.yaml) without signing in, configuring an AT Protocol account or compiling a Linux networking workaround.
 
 Setup automatically authorises Cells to act for the fictional NCLT. **Only Matt's confirmation makes Rooms public.** Here, public means anyone on the laptop can read the published records without credentials. The demo never publishes to the internet.
 
@@ -55,7 +55,7 @@ flowchart TD
 
 Check the connection between Docker and native Cells early. Start the pinned images, authenticate Matt through the local PDS, obtain NCLT's grant from Group Host, then read and append through the native Cells process. Check image architecture, any required emulation, port bindings, proof URLs and the ability to rotate the credential file. Demonstrate the example on an Apple Silicon Mac and Linux. Record what actually ran on each platform.
 
-Reuse the [Rooms scenarios](../../../features/publish-view.feature) and [live Group Host tests](../../../packages/acceptance/group-host-live.test.ts). The existing tests cover cancellation, reading YAML while Cells is stopped and catching up after a restart. Keep those checks in automation. Give live tests a disposable instance isolated from the interactive demo. Add focused coverage only for gaps in the new setup. Explore a second launch with the port occupied and verify the first demo remains intact. Save evidence using the [verification guide](../../verification.md).
+Reuse the [Rooms scenarios](../../../features/publish-view.feature) and [live Group Host tests](../../../packages/acceptance/group-host-live.test.ts). The existing tests cover cancellation, reading YAML while Cells is stopped and catching up after a restart. Keep those checks in automation. Give live tests a disposable instance isolated from the interactive demo. Add focused coverage only for gaps in the new setup. Explore a second launch with the port occupied and verify the first demo remains intact. Save evidence using the [verification guide](../../development/verification.md).
 
 Matt checks Apple Silicon on his Mac. GitHub Actions runs on [GitHub's Ubuntu 24.04 image](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md). PA currently has no Docker. Keep the existing 003 fixture until the opt-in `npm run test:group-host` passes on its Compose replacement. Then retire the custom identity server, binary extraction and C bind override. The live Group Host suite will require Compose. Preserve the SQLite workflow, the standalone 002 experiment and the ordinary test suite without Docker. Keep PA's scratch controls outside the portable demo.
 

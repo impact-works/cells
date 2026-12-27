@@ -12,7 +12,7 @@ Find out who entered what, which messages followed, who waited and what happened
 
 ### Recording evidence
 
-Use one [observation](observations.csv) per side of each exchange per cycle, with an anonymous case ID. Distinguish reports, estimates and direct observations. Add each side’s active minutes once. Keep waiting separate. Leave unknowns blank and use zero only when observed. Keep contact details, consent records and original files outside the repo.
+Use an anonymous case ID. For each cycle, record what happened on each side of the exchange separately. Distinguish reports, estimates and direct observations. Add each side’s active minutes once. Keep waiting separate. Leave unknowns blank and use zero only when observed. Keep contact details, consent records and original files outside the repo.
 
 Record decisions, contrary evidence and what would change our minds in the [learning log](learning-log.md). Before each test, agree who decides and record any changes to the criteria. Track interest, changes in routine and payments separately. See the [hypotheses](hypotheses.csv) and [research behind the proposed sample](../research/2026-12-17-desk-research/discovery-memo.md).
 

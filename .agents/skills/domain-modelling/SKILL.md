@@ -5,7 +5,7 @@ description: Turn Cells behaviour examples into domain commands, events and aggr
 
 # Domain modelling
 
-Start with one selected story and a concrete example from [BDD discovery](../bdd-discovery/SKILL.md). Read the relevant [domain model](../../../docs/domain-model.md), [lexicon](../../../docs/lexicon.md) and architecture decisions. Treat drafts as proposals. Use [ubiquitous language](../ubiquitous-language/SKILL.md) for names and identify the bounded context where the rule belongs. If a modelling choice changes the user-visible outcome, take that example back to discovery.
+Start with one selected story and a concrete example from [BDD discovery](../bdd-discovery/SKILL.md). Check the [lexicon](../../../docs/lexicon.md) for terms. Trace the current rule from the [executable specifications](../../../features) through the [application code](../../../packages/application/src) and read the relevant [architecture decisions](../../../docs/adrs/README.md). Treat drafts as proposals. Use [ubiquitous language](../ubiquitous-language/SKILL.md) for names and identify the bounded context where the rule belongs. If a modelling choice changes the user-visible outcome, take that example back to discovery.
 
 ## Walk the change
 
@@ -18,7 +18,7 @@ When changing an existing aggregate, walk an example using history already writt
 
 ## Carry it into the iteration
 
-Record the smallest useful model in the iteration design. Link the relevant scenario and capture the command, owner of each invariant, event, state change and observable result. Identify what changes in the existing model. Mark unresolved choices and the example that would settle them. Carry agreed, enduring changes into the domain model. Use [writing-adrs](../writing-adrs/SKILL.md) when an architectural decision needs a record.
+Record the smallest useful model in the iteration design. Link the relevant scenario and capture the command, owner of each invariant, event, state change and observable result. Identify what changes in the existing model. Mark unresolved choices and the example that would settle them. Keep proposals on the story map. Update the lexicon for agreed terms and carry agreed rules into executable examples and code during implementation. Use [writing-adrs](../writing-adrs/SKILL.md) when an architectural decision needs a record.
 
 Keep shared Gherkin in user language. For focused model checks, use prior events to set up state, submit a command, and check the resulting events or rejection. Verify the state after applying those events and test the projection when that is where the observable result appears. See the [worked unlink example](references/unlink-records.md) for a full pass through the model.
 

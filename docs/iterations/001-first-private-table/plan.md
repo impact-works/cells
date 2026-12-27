@@ -10,7 +10,7 @@
 
 **Spec:** [Iteration design](design.md) and [ADRs](../../adrs/README.md).
 
-**Iteration:** The first four creation steps of [iteration 001](../../story-maps/from-source-to-shared-data.md#proposed-first-iteration). Use all four [examples](design.md#behaviour) below in every driver. Matt owns later decisions on production storage and Space delivery.
+**Iteration:** The four [creation steps in 001](../../story-map.yaml) cover the Organization, Database, Table and record. Use all four [examples](design.md#behaviour) below in every driver. Matt owns later decisions on production storage and Space delivery.
 
 ## Global Constraints
 

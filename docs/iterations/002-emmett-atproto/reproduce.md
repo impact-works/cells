@@ -57,4 +57,4 @@ For an existing **disposable** PDS, set these values privately in the trusted ho
 
 Build the UI before starting HTTP. Both entry points ignore the first positional argument for AT Protocol storage and take a fake Cells Account second. The PDS credential stays with the host. Reopen with the same connection and Account.
 
-For a provisioned loopback target, run `npm run test:atproto` inside scratch. Run [general verification](../../verification.md) in a separate job. It covers adapter units without a PDS. See the [design](design.md) for isolation, serialisation, batch and pagination assumptions.
+For a provisioned loopback target, run `npm run test:atproto` inside scratch. Run [general verification](../../development/verification.md) in a separate job. It covers adapter units without a PDS. See the [design](design.md) for isolation, serialisation, batch and pagination assumptions.

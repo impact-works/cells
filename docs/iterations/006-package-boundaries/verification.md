@@ -2,7 +2,7 @@
 
 See the [design](design.md), [plan](plan.md) and [package map](../../../packages/README.md).
 
-The working tree included changes beyond `a183829`, including the rename to `publish-view.feature`. The first clean installation passed, but Playwright could not find its default Chromium executable. The [browser checks](../../verification.md#focused-runs) passed with Chromium 156 selected through `CELLS_CHROMIUM_EXECUTABLE`.
+The working tree included changes beyond `a183829`, including the rename to `publish-view.feature`. The first clean installation passed, but Playwright could not find its default Chromium executable. The [browser checks](../../development/verification.md#focused-runs) passed with Chromium 156 selected through `CELLS_CHROMIUM_EXECUTABLE`.
 
 Before moving the features to the repository root, a clean run of `npm run verify -- full --archive` passed on Node 24.21.0 and Chromium 156.0.8078.4. The source snapshot included the working tree's packages, scripts, demo, landing page and build configuration (SHA-256 prefix `835b1c6073f793d5`). All 18 scenarios passed in memory, with SQLite, over MCP and in Chromium. The runner passed 5 checks, the unit command passed 79 and the browser suite passed 30. Installation, lint, typecheck, UI build, landing page and audit all passed.
 
@@ -20,4 +20,4 @@ A comparison with the original suite found all test names accounted for. The HTT
 
 The [disposable reference PDS](../002-emmett-atproto/reproduce.md) ran with fictional Accounts on the first snapshot (`6361d91dd08c8188`, SHA-256 prefix). All three live tests, four storage checks and five private Table scenarios passed. Subsequent changes moved HTTP and MCP checks, adjusted the UI asset path and allowed Cucumber to select a single feature. The AT Protocol profile still selects the private Table feature.
 
-Docker was unavailable, so the [Group Host and live Rooms demo](../../verification.md#rooms-in-ci) remain unverified.
+Docker was unavailable, so the [Group Host and live Rooms demo](../../development/verification.md#rooms-in-ci) remain unverified.

@@ -6,7 +6,7 @@
 
 Start with the example NCLT Organization already configured, Matt as its administrator and one valid authorisation. Matt creates the **606 Arts Space** Database and the **Rooms** Table. The **Default View** contains every row and just the Text Field **Name**. Add Metal studio, Wood studio and Gallery. A public reader finds no Rooms.
 
-These are the three [selected stories](../../story-maps/from-source-to-shared-data.md#003--publish-the-rooms-view). The [Gherkin examples](../../../features/publish-view.feature) are their acceptance criteria.
+These are the three [stories selected for 003](../../story-map.yaml). The [Gherkin examples](../../../features/publish-view.feature) are their acceptance criteria.
 
 1. **Publish a View.** Matt reviews the summary and confirms. Wait for **Public · Published**. Anyone can now read the Lexicon and three Rooms. An empty View can also be published.
 2. **Use published records in another application.** Stop Cells, leave the Group Host running and generate YAML with the independent script. Check the three Names and save the IDs for comparison.
@@ -47,7 +47,7 @@ On a temporary delivery failure, keep the saved Room and show that Cells will re
 
 ## Model and vocabulary
 
-The [lexicon](../../lexicon.md) and [current model](../../domain-model.md) distinguish these responsibilities.
+This iteration separates three responsibilities using the terms in the [lexicon](../../lexicon.md).
 
 **Sharing.** The Organization owns the Database. Only an administrator can preview, publish or see private status. Check the host-bound Account and full Organization, Database and Table path before any result, including retries. Clara belongs to Wildflower only. Her request for NCLT’s View gets the same response as for a missing View. Matt succeeds for that exact path. A public reader needs no Account.
 
@@ -115,4 +115,4 @@ On restart rediscover public Views and compare each current revision with its la
 
 The builder chooses the local fixture setup, test namespace, key encoding, consumer scheduling and retry timing. The first integration check must establish that the pinned host supports the required private and public operations together. If it fails, report which operation failed before changing the architecture.
 
-Later stories include administrator invitations and handover, user onboarding, private View sharing, private Table projections, editing and additional Fields, configurable Views, unpublishing, migration and portability. See the [story map](../../story-maps/from-source-to-shared-data.md). This experiment uses no real personal data.
+Later stories include administrator invitations and handover, user onboarding, private View sharing, private Table projections, editing and additional Fields, configurable Views, unpublishing, migration and portability. See the [story map](../../story-map.yaml). This experiment uses no real personal data.

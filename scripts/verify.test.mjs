@@ -44,8 +44,9 @@ function browserFixture(t, { build = "node build.cjs" } = {}) {
     "test:browser:scenarios": "node -e \"console.error('scenario failed'); process.exit(7)\"",
     "test:browser:unit": "node capture.cjs",
   });
-  mkdirSync(join(root, "docs"));
-  writeFileSync(join(root, "docs", "visual-review.md"), "# Visual review fixture\n");
+  const guides = join(root, "docs", "development");
+  mkdirSync(guides, { recursive: true });
+  writeFileSync(join(guides, "visual-review.md"), "# Visual review fixture\n");
   writeFileSync(join(root, "build.cjs"), 'require("node:fs").appendFileSync("build-count", "built\\n");');
   const playwright = join(root, "node_modules", "playwright");
   mkdirSync(playwright, { recursive: true });

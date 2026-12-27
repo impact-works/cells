@@ -1,6 +1,6 @@
 # Reproduce the Group Host check
 
-[Iteration 004](../004-local-atproto/design.md) runs the 003 checks against a local PDS, PLC directory and pinned Group Host 0.15.0. To try the interactive demo, follow the [laptop walkthrough](../../../README.md#publish-the-rooms-view-on-your-laptop). For the original Linux-only setup, see [the 003 runbook at 2d36715](https://github.com/impact-works/cells/blob/2d36715/docs/iterations/003-publish-the-rooms-view/reproduce.md).
+[Iteration 004](../004-local-atproto/design.md) runs the 003 checks against a local PDS, PLC directory and pinned Group Host 0.15.0. To try the interactive demo, follow the [laptop walkthrough](../../demos/public-view.md). For the original Linux-only setup, see [the 003 runbook at 2d36715](https://github.com/impact-works/cells/blob/2d36715/docs/iterations/003-publish-the-rooms-view/reproduce.md).
 
 ## Automated checks
 

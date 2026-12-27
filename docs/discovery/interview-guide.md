@@ -29,4 +29,4 @@ Follow their story. Use these prompts to fill gaps.
 
 > What have I misunderstood? When will this happen again? Could you introduce me to the person on the other end? Would you both try the task with made-up details?
 
-Offer a date if they’re interested. Keep each account separate until you’ve heard both. Record [what happened](observations.csv), including estimates, disagreements and follow-through. Count offers, bookings and attendance separately. Keep any identifiable notes outside the repo.
+Offer a date if they’re interested. Keep each account separate until you’ve heard both. Record what happened, including estimates, disagreements and follow-through. Count offers, bookings and attendance separately. Keep any identifiable notes outside the repo.

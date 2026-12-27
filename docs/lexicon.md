@@ -1,8 +1,10 @@
-See the [domain model](domain-model.md) for examples. *Planned* means beyond the local demos. Add a term when an example needs it or people use the same word differently.
+See the [executable examples](../features) for current behaviour and the [story map](story-map.yaml) for proposals. *Planned* means beyond the local demos. Add a term when an example needs it or people use the same word differently.
 
 # Data
 
 A spreadsheet grid shows records as rows and Fields as columns.
+
+Within a Database, [Table, Field and record IDs must be distinct](../packages/application/tests/application.test.ts#L220-L239) from one another and from the Database and Organization IDs. [Two Databases can use the same record ID](../packages/application/tests/application.test.ts#L404-L418) and store different values.
 
 - **Database** — Related Tables owned by one Organization.
 - **Table** — Records in a Database that share the same Fields.

@@ -59,6 +59,6 @@ Follow [the agreed ordering examples](design.md#when-publication-and-editing-ove
 
 ## Delivery
 
-- [x] Update the [domain model](../../domain-model.md), demo instructions, affected visual guidance and scenario links. Keep one source per example.
+- [x] Document the [changes to the domain model](design.md#changes-to-the-domain-model) and update demo instructions, affected visual guidance and scenario links. Keep one source per example.
 - [x] Run `npm run verify` on a clean copy. Expect all four drivers and regression checks to pass. Inspect the rendered grid and independently replay the first working example, including a change during an outstanding save. Record [verification results and remaining gaps](verification.md).
 - [x] Review the whole branch, reproduce material findings, recheck fixes and record results before handing over.

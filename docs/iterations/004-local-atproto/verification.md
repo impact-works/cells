@@ -7,4 +7,4 @@ The [Ubuntu 24.04 run at 410c644](https://github.com/impact-works/cells/actions/
 - Interrupting startup reproduced a stale lock. The test passed with the OS releasing the lock on exit.
 - The browser now waits for the fourth YAML entry because Published can persist between polls. Inspection revealed the race. The first Ubuntu run passed.
 
-Use the [Rooms workflow](../../../.github/workflows/rooms.yml) for later revisions. Apple Silicon emulation and the [Mac walkthrough](../../../README.md#publish-the-rooms-view-on-your-laptop) remain for Matt to verify.
+Use the [Rooms workflow](../../../.github/workflows/rooms.yml) for later revisions. Apple Silicon emulation and the [Mac walkthrough](../../demos/public-view.md) remain for Matt to verify.

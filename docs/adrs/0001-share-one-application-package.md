@@ -6,7 +6,7 @@ accepted
 
 ## Context
 
-Someone working in Cells and an assistant acting for them need to see the same permitted data and make the same changes. In the [606 example](../story-maps/from-source-to-shared-data.md#example-slices), either might publish the Rooms View. Separate implementations could disagree about which tenant details may leave the Organization.
+Someone working in Cells and an assistant acting for them need to see the same permitted data and make the same changes. In the [606 example](../story-map.yaml), either might publish the Rooms View. Separate implementations could disagree about which tenant details may leave the Organization.
 
 ## Decision
 

@@ -1,6 +1,6 @@
 # Architecture decision records
 
-The founder accepted these decisions. Check [verification](../verification.md) separately for implementation evidence. See also the [product decisions](../DECISIONS.md#design-choices) and [story map](../story-maps/from-source-to-shared-data.md).
+The founder accepted these decisions. Check [verification](../development/verification.md) separately for implementation evidence. See also the [product vision](../VISION.md) and [story map](../story-map.yaml).
 
 | ADR | Decision |
 | --- | --- |

@@ -6,4 +6,4 @@ The [browser](browser.test.ts) and [MCP](mcp.test.ts) tests cover details specif
 
 For HTTP request validation and MCP tool schemas, see the [HTTP tests](../http/tests/requests.test.ts) and [MCP tests](../mcp/tests/tools.test.ts).
 
-From the repository root, run `npm test` for the in-memory examples. See [verification](../../docs/verification.md) for SQLite, MCP, browser and live service checks.
+From the repository root, run `npm test` for the in-memory examples. See [verification](../../docs/development/verification.md) for SQLite, MCP, browser and live service checks.

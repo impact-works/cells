@@ -119,7 +119,7 @@ async function verify(focus, archive) {
   mkdirSync(screens);
   mkdirSync(join(evidence, "logs"));
   if (provenance.status !== undefined) writeFileSync(join(evidence, "git-status.txt"), provenance.status);
-  const guide = join(root, "docs", "visual-review.md");
+  const guide = join(root, "docs", "development", "visual-review.md");
   const hasGuide = existsSync(guide);
   if (hasGuide) copyFileSync(guide, join(evidence, "visual-review.md"));
 

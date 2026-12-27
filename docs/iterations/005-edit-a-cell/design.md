@@ -4,11 +4,11 @@
 
 Matt wants to correct a Room's Name without breaking the website's reference to it. Clara needs the same edit in a private Table. Both examples are fictional.
 
-This slice connects three cards on the [story map](../../story-maps/from-source-to-shared-data.md). An administrator can **edit a record by hand** in any Table. If the Rooms Default View is already public, Cells **updates the published records when the View changes**. The website script **uses those records in another application**. Stop at the YAML.
+This slice connects three cards on the [story map](../../story-map.yaml). An administrator can **edit a record by hand** in any Table. If the Rooms Default View is already public, Cells **updates the published records when the View changes**. The website script **uses those records in another application**. Stop at the YAML.
 
 ## First working example
 
-Open the [local demo](../../../README.md) as Matt in NCLT → 606 Arts Space → Rooms. Publish the Default View once. At **Public · Published**, run `npm run --silent demo:yaml` and keep the three IDs.
+Open the [local demo](../../demos/public-view.md) as Matt in NCLT → 606 Arts Space → Rooms. Publish the Default View once. At **Public · Published**, run `npm run --silent demo:yaml` and keep the three IDs.
 
 Double-click **Metal studio**, enter **Metal workshop** and press Enter. Reopen Rooms to see the saved Name. Run the script again once publishing catches up. The same public ID now says **Metal workshop**. Wood studio and Gallery are unchanged. No second approval is needed. Anyone who can reach the local demo's public repository can read the result.
 
@@ -38,7 +38,7 @@ The grid shows publication status and reports failed checks. Editing continues w
 
 The [private Table feature](../../../features/private-table.feature) covers correcting the second of two children called Sam. The [Rooms feature](../../../features/publish-view.feature) covers clearing a published Name and recovering after two corrections. The [application tests](../../../packages/application/tests/application.test.ts) cover a stale preview and retrying an earlier edit after a later one succeeds. The [browser tests](../../../packages/acceptance/browser.test.ts) cover gestures, focus and recovery. They use two tabs for the same demo administrator to check publication during a draft and during a delayed save.
 
-## Changes to the [domain model](../../domain-model.md)
+## Changes to the domain model
 
 **Sharing** checks the host's Account and the full Organization, Database and Table path before any edit or retry. A denied or missing target is unavailable. Keep the current administrator rules.
 

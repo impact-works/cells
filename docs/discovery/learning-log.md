@@ -2,7 +2,7 @@
 
 ## Starting position · 17 December 2026
 
-**Founder choices.** Build around AT Protocol. Prioritise the work of maintaining information. Preserve the freedom to move hosts. Keep modelling implicit and the marketing grounded in benefits. See [decisions](../DECISIONS.md).
+**Founder choices.** Build around AT Protocol. Prioritise the work of maintaining information. Preserve the freedom to move hosts. Keep modelling implicit and the marketing grounded in benefits.
 
 **Desk research.** The [memo](../research/2026-12-17-desk-research/discovery-memo.md) suggests recruiting at the first handoff. B1 and D1 show costs on different sides of different exchanges. S4 and B5 show existing solutions. B4 gives a reason to choose a snapshot. No decision to switch to Cells has been observed in this research.
 
@@ -42,7 +42,7 @@ The public preview collects no signups. E0’s decision criteria are unchanged. 
 
 ## Headline review · 20 December 2026
 
-**E0 · H15.** The initial v6 draft paired “Social data” with “Share a single cell. Connect entire organisations.” from the [founding vision](../archive/founding-vision.md). The other headline remains “Share the job, not the whole sheet.” We removed the audience line and opening paragraphs from both versions so the demo can show the idea on a phone. The development notice introduces the examples.
+**E0 · H15.** The initial v6 draft paired “Social data” with “Share a single cell. Connect entire organisations.” from the founding vision (Git commit `acc7fcd`). The other headline remains “Share the job, not the whole sheet.” We removed the audience line and opening paragraphs from both versions so the demo can show the idea on a phone. The development notice introduces the examples.
 
 “Remixes” and the tour paragraph together suggested a music product. The original line covers more uses, though “organisations” may sound formal to a small group. This is an editorial judgement. We have no new participant evidence. E0’s decision criteria stay the same.
 
@@ -54,25 +54,18 @@ For the public preview the founder chose **“Spreadsheets with a social life.�
 
 The calculator runs in the browser. E0 still measures interest in the invitation and its decision criteria are unchanged. We have no new participant evidence. Public datasets still cost money to serve. Check hosting costs and whether people understand how mixed records count before offering a paid pilot in E5.
 
-## Copy one entry per experiment
-
-- **Date, owner, case ID, H and E IDs**
-- **What decision depends on this?**
-- **Prediction and stopping rule agreed before the test**
-- **Who participated, by role, and who was missing?**
-- **Evidence type and source** — observed action, public account, participant report, estimate, technical test or founder decision
-- **Permission for use and expiry** — keep consent records in a separate private location
-- **What happened?** Record both sides, denominators, repeat use, costs and failed attempts.
-- **Strongest contrary observation and alternative explanation**
-- **What changed in our understanding?**
-- **Decision** — keep, narrow, revise, pause or inconclusive
-- **Next action, accountable person and review date**
-- **Files changed and previous decision superseded**
-
-Use anonymous case IDs. Keep addresses, names and original working files out of this log. If this entry changes a hypothesis, keep the original wording and record what replaced it.
-
 ## Benefits before the stories · 20 December 2026
 
 **E0 · H15 · H03.** The founder wanted visitors to see what they gain before reading the examples. Both introductions now show “Keep everyone up to date with one edit”, “Let people update their own details” and “Let others build on your work” below the demo. The four stories follow in the same order.
 
 This is a copy choice. We have no new visitor evidence. The extra scrolling may affect how many people reach each story, so keep those results separate from earlier versions. E0 still compares the headlines and its criteria are unchanged.
+
+## Adding an entry
+
+- What did we expect?
+- What actually happened?
+- What have we changed our minds about?
+
+Use anonymous case IDs. Keep names, contact details, consent records and original files outside the repo.
+
+Record the decision, the strongest contrary evidence and what would change our decision. If a hypothesis changes, keep the original wording alongside the revision.

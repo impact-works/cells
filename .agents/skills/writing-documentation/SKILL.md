@@ -38,9 +38,11 @@ These levels can fit on one page. Add a separate overview only when it helps som
 
 **What happens if someone edits a Name during approval?** If Cells saves the edit first, the publisher must review a fresh summary. If approval comes first, the saved edit becomes public even if the person started typing while Rooms was private.
 
-**Check the rule.** The [domain model](../../../docs/domain-model.md#publishing-the-rooms-view) explains the ordering. [Iteration 005](../../../docs/iterations/005-edit-a-cell/design.md#when-publication-and-editing-overlap) walks through both cases.
+**Check the rule.** [Iteration 005](../../../docs/iterations/005-edit-a-cell/design.md#when-publication-and-editing-overlap) explains why the order matters. See the tests for [an edit that expires the preview](../../../packages/application/tests/application.test.ts#L149-L173) and [a save that arrives after approval](../../../packages/acceptance/browser.test.ts#L776).
 
 ## Keep the knowledge base trustworthy
+
+Keep general explanations from public sources in [docs/reference](../../../docs/reference), in our own words with links to the originals. Put Cells-specific guidance and ideas in [docs/development](../../../docs/development/README.md) and link to the reference where it helps.
 
 Give each detailed answer one home. When it changes, update the summaries that point to it. Preserve the history in dated research, numbered iterations and decision records. Link from current guidance to the relevant record.
 

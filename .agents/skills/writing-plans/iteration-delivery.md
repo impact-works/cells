@@ -22,6 +22,8 @@ in product behaviour.
   demonstration criteria. Update the iteration’s
   [verification notes](#record-verification-notes). Report what someone can
   now do, anything unverified, remaining questions and lexicon gaps.
+  For each new or extended capability, [record delivery](../story-mapping/SKILL.md#keep-one-map-in-yaml)
+  on its story card once verified. Include any limits on what changed.
   Keep any need for user research distinct from evidence that the code works.
 
 ## Decisions during delivery
@@ -81,7 +83,7 @@ alongside the regression checks.
 Create or update `verification.md` beside the iteration’s `design.md` and
 `plan.md` in `docs/iterations/NNN-short-title/`. Keep the planned checks
 and completion status in `plan.md` and link to the results. Use
-[`docs/verification.md`](../../../docs/verification.md) for reusable local
+[`docs/development/verification.md`](../../../docs/development/verification.md) for reusable local
 and CI instructions and links to iteration records.
 
 Record the tested revision and any working changes, the relevant environment,

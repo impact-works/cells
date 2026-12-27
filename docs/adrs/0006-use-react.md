@@ -24,4 +24,4 @@ Build the Cells front end with [React](https://react.dev/learn/thinking-in-react
 - We must coordinate focus, keyboard interaction, pending edits and rejected changes across components.
 - Premature generalisation can make a component harder to change. Use concrete examples to test its interface.
 
-[Component research](../react-components.md) discusses possible tools and how to evaluate them. Library selection remains open.
+[Component research](../development/react-components.md) discusses possible tools and how to evaluate them. Library selection remains open.

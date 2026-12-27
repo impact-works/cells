@@ -8,7 +8,7 @@ From the repository root, run the full suite with
 npm run verify
 ```
 
-This runs `npm ci` and the checks in [Focused runs](#focused-runs). The [live PDS tests](iterations/002-emmett-atproto/reproduce.md) and [Group Host demo](iterations/003-publish-the-rooms-view/reproduce.md) run separately. If Docker is unavailable locally, use [Rooms in CI](#rooms-in-ci).
+This runs `npm ci` and the checks in [Focused runs](#focused-runs). The [live PDS tests](../iterations/002-emmett-atproto/reproduce.md) and [Group Host demo](../iterations/003-publish-the-rooms-view/reproduce.md) run separately. If Docker is unavailable locally, use [Rooms in CI](#rooms-in-ci).
 
 ## Focused runs
 
@@ -30,11 +30,11 @@ The runner records Git HEAD and initial working-tree status. It tests files on d
 npm run verify -- browser --archive "git archive from <full commit ID>"
 ```
 
-See the [package map](../packages/README.md) for test ownership. Run a single package’s tests with `npm test --workspace @cells/application`, for example. The [acceptance workspace](../packages/acceptance/README.md) runs Cucumber from the repository root. Use `npm test -- features/private-table.feature` to run just the [private Table examples](../features/private-table.feature).
+See the [package map](../../packages/README.md) for test ownership. Run a single package’s tests with `npm test --workspace @cells/application`, for example. The [acceptance workspace](../../packages/acceptance/README.md) runs Cucumber from the repository root. Use `npm test -- features/private-table.feature` to run just the [private Table examples](../../features/private-table.feature).
 
 ## Rooms in CI
 
-The [Rooms demo workflow](../.github/workflows/rooms.yml) runs the [live Group Host and Playwright demo checks](iterations/003-publish-the-rooms-view/reproduce.md) on Ubuntu with Docker Compose. Pull requests run it automatically. To test before opening a pull request, use a branch already pushed to GitHub. Local edits are excluded.
+The [Rooms demo workflow](../../.github/workflows/rooms.yml) runs the [live Group Host and Playwright demo checks](../iterations/003-publish-the-rooms-view/reproduce.md) on Ubuntu with Docker Compose. Pull requests run it automatically. To test before opening a pull request, use a branch already pushed to GitHub. Local edits are excluded.
 
 From the Cells checkout, confirm the remote branch points to the commit you want to test. Then dispatch the workflow with the GitHub CLI.
 
@@ -69,8 +69,8 @@ On managed hosts, run installs, builds and tests inside the admitted scratch job
 
 Keep the results in `verification.md` beside the iteration’s design and plan. Record the revision, what you ran, what you observed and what remains unverified. Link to the CI run or retained evidence.
 
-- [002 · Emmett AT Protocol adapter](iterations/002-emmett-atproto/verification.md)
-- [003 · Publish the Rooms View](iterations/003-publish-the-rooms-view/verification.md)
-- [004 · Rooms on a laptop](iterations/004-local-atproto/verification.md)
-- [005 · Edit a Cell](iterations/005-edit-a-cell/verification.md)
-- [006 · Package boundaries](iterations/006-package-boundaries/verification.md)
+- [002 · Emmett AT Protocol adapter](../iterations/002-emmett-atproto/verification.md)
+- [003 · Publish the Rooms View](../iterations/003-publish-the-rooms-view/verification.md)
+- [004 · Rooms on a laptop](../iterations/004-local-atproto/verification.md)
+- [005 · Edit a Cell](../iterations/005-edit-a-cell/verification.md)
+- [006 · Package boundaries](../iterations/006-package-boundaries/verification.md)

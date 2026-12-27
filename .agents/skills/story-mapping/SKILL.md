@@ -1,11 +1,11 @@
 ---
 name: story-mapping
-description: Facilitate Jeff Patton-style user story mapping. Walk a user journey, build and revise a generative UI map, slice it by outcome, and capture selected stories as numbered Markdown files in docs/stories/.
+description: Facilitate Jeff Patton-style user story mapping. Walk a user journey, revise the Cells story map in YAML, show it in generative UI and slice it by outcome.
 ---
 
 # Story mapping
 
-Use the map to build shared understanding of what people do and what will help them succeed. Start from the conversation, an existing map, or supplied research and backlog material. Label inferred steps and unconfirmed priorities as proposals.
+Start with the [Cells story map](../../../docs/story-map.yaml). Use the conversation, research and backlog material to understand what people do and what will help them succeed. Label inferred steps and unconfirmed priorities as proposals.
 
 ## Build the map together
 
@@ -26,30 +26,13 @@ Keep later cards brief. When brainstorming selects a story, discuss its scope, n
 
 Read [Mike Cohn’s guidance on writing user stories](references/cohn-user-stories-applied.md) when a card is hard to name, too broad to select, or hard to distinguish from an example.
 
-## Capture selected stories
+## Keep one map in YAML
 
-When the user asks to capture stories, use the active project repository and the cards or slices they selected. A request to capture a slice covers its detailed stories. Leave the backbone, open questions, and other candidates on the map. If the selection is unclear, show the candidate cards and ask which to capture.
+Edit `docs/story-map.yaml` in place. Keep all cards and proposals there. Use the [numbered iteration folder](../brainstorming/iteration-design.md#files-for-a-numbered-iteration) for the selected stories’ design, plan and verification.
 
-- Inspect `docs/stories/` and applicable project conventions before writing. Create the directory if needed. If a card already has a file, reuse it and edit it in place when the user requests an update. Resolve ambiguous matches before writing.
-- For each new story, create `docs/stories/nnn-title.md`. Start at `001` for an empty directory, otherwise start after the highest numeric prefix in story filenames. Use at least three digits and a short lowercase, hyphenated title. Create new files without overwriting existing paths and rescan if the allocation conflicts. The number identifies the story and stays with it as priorities, slices, and titles change.
-- Use the project's story template if it has one. Otherwise use the structure below. Describe agreed behaviour with concrete examples. Keep known constraints and open questions alongside them. Omit optional sections with no content.
-- Verify each written file, then redraw the map with the captured story numbers and link to the files. When a renderer cannot link to the repository, put normal file links next to the map. A capture records scope in Markdown. Treat implementation as a separate request.
-
-```markdown
-# Borrow an available copy
-
-A library member can borrow an available copy so they can take the book home.
-
-- Journey step: Get the book
-- Slice: Borrow and return an available book
-
-## Acceptance examples
-
-- When a member borrows the last available copy, the copy is recorded on their account and becomes unavailable to other members.
-
-## Open questions
-
-- What should a member see if another person borrows the last copy first?
-```
+- Keep `activities` in journey order. Under each slice’s `stories`, group cards by the exact activity name. Each card has a `story` title and `examples` labels such as `[Wildflower, '606']`.
+- Keep fictional examples, proposed rules and unresolved questions in the top-level `examples`, `rules` and `openQuestions` blocks. Write links relative to `docs/`.
+- Leave `delivered` off open cards. When an iteration delivers a capability, add its quoted number to the card’s list, preserving earlier deliveries. For example, `delivered: ['003', '005']` covers automatic updates for new Rooms, then Name edits. Use `scope` to explain limits. Derive delivery from this list alone.
+- Parse the YAML and check the affected cards, examples and links. Redraw the map in the conversation and link to the YAML.
 
 See [Jeff Patton’s story mapping method](references/patton-story-mapping.md) for a short reference with an illustrated example and links to Patton’s originals.

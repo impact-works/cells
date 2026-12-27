@@ -1,6 +1,6 @@
 ---
 name: brainstorming
-description: Use when designing a Cells iteration or changing product behaviour. Start from a story map, select and flesh out stories, then discover rules and examples before planning.
+description: Use when designing a Cells iteration or changing product behaviour. Start from the Cells story map, select and flesh out stories, then discover rules and examples before planning.
 ---
 
 # Brainstorming
@@ -61,8 +61,8 @@ already decided.
 
 ## Design the iteration
 
-For product behaviour, start by finding the map for the relevant journey.
-If it needs to be created or updated to frame the work, use
+For product behaviour, start with the [Cells story map](../../../docs/story-map.yaml).
+If the journey needs to be added or updated, use
 [story-mapping](../story-mapping/SKILL.md) before brainstorming.
 Follow [Designing a Cells iteration](iteration-design.md) to select stories
 from the map, add new candidates as they come up, and flesh out the
@@ -284,9 +284,9 @@ from without going back to your human partner. Cover:
 - intent and the why
 - for behaviour changes, the selected stories and their map, bounded
   context, agreed terms and translations, rules with their scenarios or
-  links, open questions with owners, and stories left for later. Include or
-  link the domain model changes when the slice has them. State how someone
-  can try the slice
+  links, open questions with owners, and stories left for later. Describe
+  any changes to commands, events and aggregates in the iteration design.
+  State how someone can try the slice
 - goals, non-goals, anti-goals
 - constraints
 - approaches (above)

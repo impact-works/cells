@@ -6,13 +6,13 @@ accepted
 
 ## Context
 
-Cells needs to [trace changes](../PRINCIPLES.md) and reconstruct what people see in a grid. A single Link from a Kid to a Season appears from both ends. Storing only the current rows makes simple edits cheap but requires a separate history to explain how those rows came to be.
+Cells needs to [trace changes](../VISION.md#product-principles) and reconstruct what people see in a grid. A single Link from a Kid to a Season appears from both ends. Storing only the current rows makes simple edits cheap but requires a separate history to explain how those rows came to be.
 
 ## Decision
 
 Use [Emmett](https://github.com/event-driven-io/emmett) for event sourcing and command query responsibility segregation (CQRS) in the [TypeScript](0002-use-typescript.md) application. Commands request changes. Accepted changes produce events that form the application’s history. Projections derive the read models that answer queries. A Link can therefore appear on both records from one recorded fact.
 
-[AT Protocol Spaces](../DECISIONS.md#design-choices) remain the foundation for permissioned records. Publishing exposes only the approved View output. Application events stay private. The physical event store and how it coordinates with Space writes remain open.
+[AT Protocol Spaces](../lexicon.md#at-protocol) remain the foundation for permissioned records. Publishing exposes only the approved View output. Application events stay private. The physical event store and how it coordinates with Space writes remain open.
 
 ## Consequences
 
