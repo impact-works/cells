@@ -1,0 +1,16 @@
+{
+  "name": "@cells/http",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@cells/application": "0.0.0"
+  },
+  "scripts": {
+    "test": "node --import tsx --test \"tests/*.test.ts\""
+  },
+  "devDependencies": {
+    "tsx": "^4.20.0"
+  }
+}

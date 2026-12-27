@@ -1,0 +1,23 @@
+{
+  "name": "@cells/publishing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/delivery.ts",
+    "./rooms": "./src/rooms.mjs",
+    "./nclt": "./src/nclt.ts",
+    "./testing": "./tests/public-repo.ts",
+    "./testing/rooms": "./tests/rooms.ts"
+  },
+  "dependencies": {
+    "@cells/application": "0.0.0"
+  },
+  "devDependencies": {
+    "@cells/storage": "0.0.0",
+    "tsx": "^4.20.0"
+  },
+  "scripts": {
+    "test": "node --import tsx --test \"tests/*.test.ts\""
+  }
+}

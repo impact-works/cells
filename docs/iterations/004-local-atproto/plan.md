@@ -10,7 +10,7 @@
 
 **Spec:** [Iteration design](design.md)
 
-**Iteration:** Technical change to the 003 environment. Keep the existing domain model, [examples](../../../tests/features/publish-rooms.feature) and live tests. Matt will run the Apple Silicon check. Use GitHub Actions on Ubuntu for Linux.
+**Iteration:** Technical change to the 003 environment. Keep the existing domain model, [examples](../../../features/publish-view.feature) and live tests. Matt will run the Apple Silicon check. Use GitHub Actions on Ubuntu for Linux.
 
 ## Global Constraints
 

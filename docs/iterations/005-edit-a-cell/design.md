@@ -36,7 +36,7 @@ The grid shows publication status and reports failed checks. Editing continues w
 
 ## Acceptance examples
 
-The [private Table feature](../../../tests/features/private-table.feature) covers correcting the second of two children called Sam. The [Rooms feature](../../../tests/features/publish-rooms.feature) covers clearing a published Name and recovering after two corrections. The [application tests](../../../tests/application.test.ts) cover a stale preview and retrying an earlier edit after a later one succeeds. The [browser tests](../../../tests/browser.test.ts) cover gestures, focus and recovery. They use two tabs for the same demo administrator to check publication during a draft and during a delayed save.
+The [private Table feature](../../../features/private-table.feature) covers correcting the second of two children called Sam. The [Rooms feature](../../../features/publish-view.feature) covers clearing a published Name and recovering after two corrections. The [application tests](../../../packages/application/tests/application.test.ts) cover a stale preview and retrying an earlier edit after a later one succeeds. The [browser tests](../../../packages/acceptance/browser.test.ts) cover gestures, focus and recovery. They use two tabs for the same demo administrator to check publication during a draft and during a delayed save.
 
 ## Changes to the [domain model](../../domain-model.md)
 
@@ -56,7 +56,7 @@ Run a single Cells host against the demo, with one delivery consumer. Multiple t
 
 ## What the builder must verify
 
-Iteration 003’s [writer](../../../packages/local/src/public-repo.ts) could only create records. Prove an in-place update on the pinned Group Host with update permission limited to the Rooms collection. Keep the Lexicon unchanged and private event writes create-only. Check whether an existing demo grant needs explicit reprovisioning. Never silently reset a demo.
+Iteration 003’s [writer](../../../packages/publishing/src/public-repo.ts) could only create records. Prove an in-place update on the pinned Group Host with update permission limited to the Rooms collection. Keep the Lexicon unchanged and private event writes create-only. Check whether an existing demo grant needs explicit reprovisioning. Never silently reset a demo.
 
 Use the shared drivers for observable behaviour. Adapt existing tests that assume saved Cells are read-only or that Escape removes a new row. Check **+**, typing and Escape leave one blank row, and Enter followed by blur saves once. Reuse existing coverage where it already proves the rule. The builder can choose editor structure and the conditional write mechanism.
 

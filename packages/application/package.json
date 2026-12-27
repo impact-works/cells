@@ -5,9 +5,16 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./review": "./src/review.ts"
+    "./review": "./src/review.ts",
+    "./testing": "./tests/memory.ts"
   },
   "dependencies": {
     "zod": "^4.0.0"
+  },
+  "scripts": {
+    "test": "node --import tsx --test \"tests/*.test.ts\""
+  },
+  "devDependencies": {
+    "tsx": "^4.20.0"
   }
 }

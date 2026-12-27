@@ -1,6 +1,6 @@
 # Iteration 002 · Emmett AT Protocol adapter
 
-Matt approved this technical iteration. It preserves the [private Table scenarios](../../../tests/features/private-table.feature) and implements the storage boundary in [ADR 0003](../../adrs/0003-use-emmett.md) and [ADR 0004](../../adrs/0004-isolate-io.md). See the [implementation plan](plan.md).
+Matt approved this technical iteration. It preserves the [private Table scenarios](../../../features/private-table.feature) and implements the storage boundary in [ADR 0003](../../adrs/0003-use-emmett.md) and [ADR 0004](../../adrs/0004-isolate-io.md). See the [implementation plan](plan.md).
 
 ## Emmett contract
 
