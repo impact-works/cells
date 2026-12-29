@@ -5,6 +5,7 @@ import { Notice } from "./Notice.js";
 import { applicationLink } from "./client.js";
 import { Database } from "./Database.js";
 import { Home } from "./Home.js";
+import { Join } from "./Join.js";
 import "./styles.css";
 
 const routePattern = /^\/organizations\/([^/]+)(?:\/databases\/([^/]+)(?:\/tables\/([^/]+))?)?$/;
@@ -51,4 +52,5 @@ function App() {
   return <div className="app" onClick={follow}><Screen key={path} path={path} navigate={navigate} /></div>;
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+const joinHost = document.querySelector('meta[name="cells-mode"][content="join"]');
+createRoot(document.getElementById("root")!).render(joinHost ? <Join /> : <App />);

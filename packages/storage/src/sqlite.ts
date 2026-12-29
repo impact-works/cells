@@ -1,10 +1,16 @@
 import { SQL } from "@event-driven-io/dumbo";
 import { getSQLiteEventStore } from "@event-driven-io/emmett-sqlite";
 import { sqlite3EventStoreDriver } from "@event-driven-io/emmett-sqlite/sqlite3";
-import type { StreamStore } from "@cells/application";
+import type { InvitationEmails, InvitationEmailStatus, StreamStore } from "@cells/application";
 import { emmettStreams } from "./emmett.js";
 
-export async function openSQLiteStore(file: string): Promise<StreamStore & { close(): Promise<void> }> {
+type SQLiteStore = StreamStore & { close(): Promise<void> };
+
+export async function openSQLiteStore(file: string): Promise<SQLiteStore> {
+  return (await openSQLite(file)).streams;
+}
+
+async function openSQLite(file: string) {
   const driver = sqlite3EventStoreDriver;
   const pool = driver.dumboDriver.createPool({ fileName: file });
   // rc.2's generic driver constraint rejects its own concrete SQLite driver and pool.
@@ -26,7 +32,7 @@ export async function openSQLiteStore(file: string): Promise<StreamStore & { clo
     throw error;
   }
 
-  return {
+  const streams: SQLiteStore = {
     ...emmettStreams(store),
     async listStreams(prefix) {
       const { rows } = await pool.execute.query<{ stream_id: string }>(SQL`
@@ -38,5 +44,40 @@ export async function openSQLiteStore(file: string): Promise<StreamStore & { clo
       return rows.map(({ stream_id }) => stream_id);
     },
     close,
+  };
+  return { streams, pool };
+}
+
+export async function openSQLiteJoinStore(file: string): Promise<SQLiteStore & { emails: InvitationEmails }> {
+  const { streams, pool } = await openSQLite(file);
+  try {
+    await pool.execute.command(SQL`
+      CREATE TABLE IF NOT EXISTS invitation_emails (
+        invitation_id TEXT NOT NULL,
+        issue INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        PRIMARY KEY (invitation_id, issue)
+      )
+    `);
+  } catch (error) {
+    await streams.close();
+    throw error;
+  }
+
+  return {
+    ...streams,
+    emails: {
+      async read(id, issue) {
+        const { rows } = await pool.execute.query<{ status: InvitationEmailStatus }>(SQL`
+          SELECT status FROM invitation_emails WHERE invitation_id = ${id} AND issue = ${issue}
+        `);
+        return rows[0]?.status;
+      },
+      async record(id, issue, status) {
+        await pool.execute.command(SQL`
+          INSERT INTO invitation_emails (invitation_id, issue, status) VALUES (${id}, ${issue}, ${status})
+        `);
+      },
+    },
   };
 }

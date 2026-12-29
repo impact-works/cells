@@ -1,0 +1,100 @@
+import { once } from "node:events";
+import { open } from "node:fs/promises";
+import { constants } from "node:fs";
+import { isAbsolute, resolve } from "node:path";
+import { createIdentity, type Identity } from "@cells/application";
+import { createJoinHttpServer, loopback, type Frontend } from "@cells/http";
+import { createInvitationMcpServer } from "@cells/mcp";
+import { openSQLiteJoinStore } from "@cells/storage/sqlite";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { frontendDirectory, loadFrontend, privateStoreLocation } from "./http.js";
+import { submitToLocalInbox, verifyLocalCredentials } from "./identity.js";
+import { createJoinSessions } from "./join-sessions.js";
+import { reportFailure } from "./diagnostics.js";
+
+export async function listenJoinWeb(sessions: ReturnType<typeof createJoinSessions>, port: number, frontend?: Frontend) {
+  const server = createJoinHttpServer(sessions, frontend ?? await loadFrontend(await frontendDirectory()));
+  server.listen(port, loopback);
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Expected a loopback address");
+  return {
+    origin: `http://${loopback}:${address.port}`,
+    close() {
+      return new Promise<void>((done, reject) => {
+        server.close((error) => error ? reject(error) : done());
+        server.closeAllConnections();
+      });
+    },
+  };
+}
+
+export function openJoinConnection(identity: Identity, sessions: ReturnType<typeof createJoinSessions>, origin: () => string) {
+  const connection = sessions.connection(origin);
+  const server = createInvitationMcpServer(identity, connection);
+  server.server.onclose = connection.close;
+  server.server.onerror = (error) => reportFailure("MCP", "transport", error);
+  return server;
+}
+
+async function privateJoinFile(file: string) {
+  const location = await privateStoreLocation(file, await frontendDirectory(), "Join SQLite file");
+  const handle = await open(location, constants.O_CREAT | constants.O_RDWR | constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600);
+  try {
+    const info = await handle.stat();
+    if ((info.mode & 0o077) !== 0 || !info.isFile()) {
+      throw new Error("CELLS_JOIN_DB must be a private SQLite file");
+    }
+  } finally {
+    await handle.close();
+  }
+  return location;
+}
+
+async function runJoin(file: string, administratorDid: string) {
+  const store = await openSQLiteJoinStore(await privateJoinFile(file));
+  try {
+    const now = () => new Date();
+    const sessions = createJoinSessions(verifyLocalCredentials, now);
+    const web = await listenJoinWeb(sessions, 4175);
+    try {
+      const origin = () => web.origin;
+      const identity = createIdentity({ store, administratorDid, now, origin, emails: store.emails, submit: submitToLocalInbox });
+      const server = openJoinConnection(identity, sessions, origin);
+      const closed = Promise.withResolvers<void>();
+      const onClose = server.server.onclose;
+      server.server.onclose = () => { onClose?.(); closed.resolve(); };
+      process.stdin.once("end", closed.resolve);
+      process.once("SIGINT", closed.resolve);
+      process.once("SIGTERM", closed.resolve);
+      try {
+        await server.connect(new StdioServerTransport());
+        await closed.promise;
+      } finally {
+        process.stdin.removeListener("end", closed.resolve);
+        process.removeListener("SIGINT", closed.resolve);
+        process.removeListener("SIGTERM", closed.resolve);
+        await server.close();
+      }
+    } finally {
+      await web.close();
+    }
+  } finally {
+    await store.close();
+  }
+}
+
+if (import.meta.main ?? import.meta.filename === resolve(process.argv[1] ?? "")) {
+  const { CELLS_JOIN_DB: file, CELLS_SYSTEM_ADMIN_DID: did } = process.env;
+  if (!file || !isAbsolute(file) || !did) {
+    console.error("Set CELLS_JOIN_DB to an absolute private SQLite path and CELLS_SYSTEM_ADMIN_DID to the configured administrator DID.");
+    process.exitCode = 1;
+  } else {
+    try {
+      await runJoin(file, did);
+    } catch (error) {
+      reportFailure("MCP", "startup", error);
+      process.exitCode = 1;
+    }
+  }
+}

@@ -5,6 +5,7 @@ const shared = {
     "packages/acceptance/support/world.ts",
     "packages/acceptance/support/steps.ts",
     "packages/acceptance/support/publishing.ts",
+    "packages/acceptance/support/identity.ts",
   ],
 };
 

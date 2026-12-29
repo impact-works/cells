@@ -100,3 +100,6 @@ export async function openLocalCells(file: string, accountId: string) {
   }
   return openCells({ file, accountId });
 }
+
+export { createJoinSessions } from "./join-sessions.js";
+export { listenJoinWeb, openJoinConnection } from "./join.js";

@@ -8,6 +8,7 @@
     "verify": "node scripts/verify.mjs",
     "lint": "eslint .",
     "mcp": "node --import tsx packages/host/src/stdio.ts",
+    "join": "node --import tsx packages/host/src/join.ts",
     "build": "npm run build --workspace @cells/ui",
     "start": "node --import tsx packages/host/src/http.ts",
     "unit": "node --import tsx --test scripts/demo.test.ts \"packages/*/tests/*.test.ts\" packages/acceptance/mcp.test.ts",

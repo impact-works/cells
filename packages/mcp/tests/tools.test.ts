@@ -1,13 +1,18 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test, type TestContext } from "node:test";
-import { createTestCells } from "@cells/application/testing";
-import { createMcpServer } from "@cells/mcp";
+import { createIdentity, type VerifiedPrincipal } from "@cells/application";
+import { createTestCells, openMemoryStore } from "@cells/application/testing";
+import { createInvitationMcpServer, createMcpServer } from "@cells/mcp";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 
 async function connect(t: TestContext, accountId: string) {
-  const server = createMcpServer(createTestCells(accountId), () => assert.fail("Unexpected MCP failure"));
+  return connectServer(t, createMcpServer(createTestCells(accountId), () => assert.fail("Unexpected MCP failure")));
+}
+
+async function connectServer(t: TestContext, server: McpServer) {
   const client = new Client({ name: "cells-schema-test", version: "0.0.0" });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   t.after(async () => {
@@ -76,4 +81,56 @@ test("MCP publication accepts only the full View path", async (t) => {
     "databaseId", "organizationId", "tableId",
   ]);
   assert.equal(publish.inputSchema.additionalProperties, false);
+});
+
+test("Invitation management requires the connection's confirmed administrator DID", async (t) => {
+  const administratorDid = "did:plc:fictionalmatt";
+  const email = "clara@example.test";
+  const store = openMemoryStore();
+  let principal: VerifiedPrincipal | undefined;
+  let personalLink = "";
+  const identity = createIdentity({
+    store, administratorDid,
+    now: () => new Date("2026-12-29T20:00:00Z"), origin: () => "http://127.0.0.1:4175",
+    emails: { async read() { return "Sent"; }, async record() {} },
+    async submit({ text }) { personalLink = text.split("\n")[2]!; return "Sent"; },
+  });
+  const client = await connectServer(t, createInvitationMcpServer(identity, {
+    startSignIn: () => "http://127.0.0.1:4175/connect",
+    principal: () => principal,
+  }));
+  const call = (name: string, args?: Record<string, string>) => client.callTool({ name, arguments: args });
+  assert.ok((await client.listTools()).tools.some(({ name }) => name === "list_invitations"));
+  for (const did of [undefined, "did:plc:fictionalbryan"]) {
+    principal = did ? { did } : undefined;
+    for (const [name, args] of [
+      ["create_invitation", { email }], ["list_invitations", {}], ["get_invitation", { id: randomUUID() }],
+    ] as const) {
+      assert.equal((await call(name, args)).isError, true, name);
+    }
+  }
+  principal = { did: administratorDid };
+  const forged = await call("create_invitation", { email, [administratorDid]: administratorDid });
+  assert.equal(forged.isError, true);
+  assert.ok(!JSON.stringify(forged).includes(administratorDid));
+  const created = await call("create_invitation", { email });
+  assert.equal(created.isError, undefined);
+  const summary = created.structuredContent;
+  assert.ok(summary && typeof summary === "object" && "id" in summary);
+  const { id } = summary;
+  assert.ok(typeof id === "string");
+  const listed = await call("list_invitations");
+  const detail = await call("get_invitation", { id });
+  assert.deepEqual(listed.structuredContent, { invitations: [detail.structuredContent] });
+  assert.deepEqual(detail.structuredContent, {
+    id, email, status: "Pending", expiresAt: "2027-01-05T20:00:00.000Z", emailStatus: "Sent",
+  });
+  const secret = new URL(personalLink).hash.slice(1);
+  const [event] = (await store.read(`Invitation-${id}`)).events;
+  assert.equal(event?.type, "InvitationCreated");
+  assert.ok(secret && !JSON.stringify(event).includes(secret));
+  const reply = JSON.stringify([created, listed, detail]);
+  for (const privateValue of [personalLink, secret, event.data.verifier, administratorDid]) {
+    assert.ok(!reply.includes(privateValue), "An Invitation reply exposed a private value");
+  }
 });
