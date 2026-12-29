@@ -1,10 +1,10 @@
 # Reusable React components for Cells
 
-[React and reusable components are decided](../adrs/0006-use-react.md). The libraries and interactions below are ideas for the [editing journey proposed for the first iteration](../story-map.yaml).
+[React and reusable components are decided](../adrs/0006-use-react.md). The libraries and interactions below are ideas for the [editing journey proposed for the first release](../story-map.yaml).
 
 ## Start with one editor in two Tables
 
-Try one linked-record picker for a Kid’s Seasons and a Room’s Tenants. Pass an accessible label, permitted choices, selected IDs and a selection callback. Names can repeat. Every Linked record Field in this iteration supports multiple selections.
+Try one linked-record picker for a Kid’s Seasons and a Room’s Tenants. Pass an accessible label, permitted choices, selected IDs and a selection callback. Names can repeat. Every Linked record Field in the proposed release supports multiple selections.
 
 Give [each piece of state one owner](https://react.dev/learn/sharing-state-between-components) in the [component hierarchy](https://react.dev/learn/thinking-in-react).
 

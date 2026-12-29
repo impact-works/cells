@@ -60,6 +60,14 @@ The calculator runs in the browser. E0 still measures interest in the invitation
 
 This is a copy choice. We have no new visitor evidence. The extra scrolling may affect how many people reach each story, so keep those results separate from earlier versions. E0 still compares the headlines and its criteria are unchanged.
 
+## Pilot signup · 27 December 2026
+
+**Interface observations.** On [Leaflet](https://leaflet.pub/), the login dialog leads with an Atmosphere handle and offers email as an alternative. The signup tab directs new writers to Bluesky. [Email newsletters](https://lab.leaflet.pub/3mleufqg5gc2x) have a separate subscriber journey. [Tangled signup](https://tangled.org/signup) starts with email, while [sign-in](https://tangled.org/login) asks for a handle. [pckt](https://pckt.blog/login) leads with email and password and offers a handle link. These observations cover public screens only. No accounts were created.
+
+**Documented precedent.** [Terrain Viewer](https://terrain-viewer.iconem.com/docs/features/saved-views/) sends someone straight to Bluesky and accepts a handle for other providers. [AT Protocol OAuth](https://atproto.com/specs/oauth) supports starting with a known server.
+
+**Proposal to test.** Use the [pilot invitation](../story-map.yaml) to skip entering the email again. Keep email and Bluesky visible both when joining and when returning. A handle-first design accommodates more providers equally, but requires everyone to recognise a handle. We have no evidence yet that people will find the alternative provider link or remember which method they chose. Try asking someone to join, then return from a signed-out browser without the invitation. Watch for an accidental second Account or a search for the original email.
+
 ## Adding an entry
 
 - What did we expect?

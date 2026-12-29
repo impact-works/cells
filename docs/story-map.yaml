@@ -2,11 +2,19 @@ title: From source data to shared data
 summary: |-
   **First goal.** Matt can manage all the 606 website’s room and tenant data in Cells.
 
-  **Current demo.** Matt can publish the Rooms View [003](iterations/003-publish-the-rooms-view/design.md) and edit Room Names [005](iterations/005-edit-a-cell/design.md). Name is the only Field. Cells updates the public View automatically. Tenants stay private. An independent reader generates YAML from the public Room records.
+  **Next priority.** Test how Cells Accounts, Organizations and Sharing work with AT Protocol accounts, Groups and Spaces before adding more Fields. An experiment can use a deferred story without committing it to the first release.
+
+  **[007 · Join Cells locally](iterations/007-join-cells-locally/design.md).** Prove that two invited people can join and return to the same Accounts on a laptop. Include the first release’s **Create an Account** story. Use fictional data and a local test inbox. Keep automated scenarios self-contained and offer an opt-in manual check with real Bluesky sign-in. Edge cases can return an error. No automatic recovery.
+
+  **Later · Hosted pilot.** Run the same invite-only journey at `app.cells.social`. Defer hosting, DNS and outbound email delivery. Keep local setup in the public Cells repository. Decide where to maintain deployment infrastructure when planning the hosted pilot.
+
+  **What works today.** In the [private Table demo](demos/private-table.md), Clara can create an Organization, Database and Table, add records and edit their Names. The demos supply the Accounts. Name is the only Field. Adding and renaming Fields are still open stories.
+
+  In the [public View demo](demos/public-view.md), Matt can [publish the Rooms Default View](iterations/003-publish-the-rooms-view/design.md) once. New Rooms and [Name edits](iterations/005-edit-a-cell/design.md) then appear automatically under stable public IDs. Tenants stay private. Matt can run the YAML reader to see the changes. An automatic website rebuild is still open.
 
   On each card, `delivered` lists the iterations that made the capability available. The optional `scope` describes any limits. Cards without `delivered` are open.
 
-  **History.** The original first iteration proposal sketched a wider editing journey. [001](iterations/001-first-private-table/design.md) delivered the first private Table and [002](iterations/002-emmett-atproto/design.md) tested private event storage.
+  **History.** The original proposal covered more than the [first private Table](iterations/001-first-private-table/design.md). The [iteration history](iterations/README.md) also covers private event storage (002), local demo setup (004) and package boundaries (006).
 
 activities:
   - Set up
@@ -16,7 +24,7 @@ activities:
   - Use the changes
 
 slices:
-  - title: Proposed first iteration
+  - title: First release
     stories:
       Set up:
         - story: Create an Account
@@ -38,7 +46,8 @@ slices:
           examples: [Wildflower, '606']
         - story: Add a record to a Table by hand
           examples: [Wildflower, '606']
-          delivered: ['001']
+          delivered: ['001', '005']
+          scope: 001 added named records. Since 005 the grid saves a blank row immediately.
         - story: Change a Field’s type
           examples: [Wildflower, '606']
         - story: Link records across Tables
@@ -48,23 +57,42 @@ slices:
         - story: Edit a record by hand
           examples: [Wildflower, '606']
           delivered: ['005']
-          scope: Name only.
+          scope: Edit or clear Name in the grid or through MCP. The record keeps its ID.
   - title: 003 · Publish the Rooms View
     stories:
       Choose who sees what:
         - story: Publish a View
           examples: ['606']
           delivered: ['003']
-          scope: The Rooms Default View.
+          scope: Preview and approve the Rooms Default View. Tenants stay private.
         - story: Update published records when a View changes
           examples: ['606']
           delivered: ['003', '005']
-          scope: Automatic updates covered new Rooms in 003 and extended to Name edits in 005.
+          scope: New Rooms (003) and Name edits (005) publish automatically, including blank Names.
       Use the changes:
         - story: Use published records in another application
           examples: ['606']
           delivered: ['003']
-          scope: An independent reader generates YAML from public Room records.
+          scope: Run the independent reader to generate YAML with each Room’s public ID and Name.
+  - title: 007 · Join Cells locally (proposed)
+    stories:
+      Set up:
+        - story: Invite someone to try Cells
+          examples: [Wildflower]
+          scope: System administrator via MCP. The invitation grants no Organization access.
+        - story: Accept an Invitation to Cells
+          examples: [Wildflower]
+        - story: Sign in with an existing AT Protocol account
+          examples: [Wildflower]
+        - story: Sign back in without the Invitation
+          examples: [Wildflower]
+          scope: One verified AT Protocol DID per Account.
+        - story: Check Invitation and email status
+          examples: [Wildflower]
+        - story: Reissue an Invitation
+          examples: [Wildflower]
+        - story: Revoke an Invitation
+          examples: [Wildflower]
   - title: Proposed follow-ons
     stories:
       Bring in records:
@@ -78,11 +106,24 @@ slices:
           examples: [Wildflower]
         - story: Refresh an external application when published records change
           examples: ['606']
-  - title: Deferred from the first iteration
+  - title: Deferred
     stories:
       Set up:
+        - story: Sign in with an emailed magic link
+          examples: [Wildflower]
+          scope: Return to a Cells-hosted Account without a password.
+        - story: Recover access to a Cells-hosted Account
+          examples: [Wildflower]
+        - story: Link another AT Protocol identity to an existing Account
+          examples: [Wildflower]
+        - story: Join the hosted pilot from an email Invitation
+          examples: [Wildflower]
+          scope: Use app.cells.social and a real inbox.
         - story: Invite an Organization administrator
           examples: [Wildflower]
+        - story: Join an Organization and work in its private Tables
+          examples: [Wildflower]
+          scope: Verify Group membership and keep private history in the Organization’s Space.
         - story: Hand over administration of an Organization
           examples: [Wildflower, '606']
       Bring in records:
@@ -127,7 +168,29 @@ examples: |-
 
   **Deferred data portability.** If NCLT chooses another provider, an administrator can take its data there and verify that the records and Links still work. Clara can set up Wildflower and invite people by email without choosing a host or learning AT Protocol.
 
-  **Wildflower · Proposed first iteration.** Clara signs up by email, creates Wildflower and sets up the **Wildflower Ski Days** Database. She defines **Kids** and **Seasons**, enters `2026–2027` as a Season and links Sam to it. After entering a few names, she adds a Text Field called **DOB** and renames it **Date of Birth**. The new cells start blank.
+  **007 · Invitations · Founder decision.** Matt connects to the Cells administration MCP server as a system administrator and asks Cells to invite Clara and Bryan separately. Cells emails each person a personal invitation. System administration is MCP-only. There is no administration UI or command-line tool. Being an Organization administrator alone does not let someone invite people to the pilot.
+
+  **007 · Following up.** Matt asks which Invitations are still pending. Clara has accepted hers. Bryan’s email shows **Sent**, but he can’t find it. Matt reissues Bryan’s Invitation. Only the new link works. If Matt revokes the Invitation before Bryan accepts, neither link works.
+
+  **007 · Proposed signup.** Each link opens the same choice. Clara chooses **Continue with email**, sets a password for the invited address and sees her proposed public username before creating her Account. Bryan chooses **Continue with Bluesky** and checks the account Bluesky returns before accepting. People using another AT Protocol provider can enter their handle. Cells can offer all three choices without sending the invited address to Bluesky.
+
+  Each link works once, expires after seven days and stays usable if the person cancels sign-in. Both start with an empty home screen. See the [signup precedents](discovery/learning-log.md#pilot-signup--27-december-2026).
+
+  **007 · Returning to Cells.** Clara signs back in with her email and password. Bryan signs back in with Bluesky. Both return to their original Accounts without the Invitation. Bryan’s invitation email alone gives him no way to sign in to the Account he created with Bluesky.
+
+  **Deferred · Passwordless sign-in.** On a new device, Clara requests a fresh magic link, confirms and returns to the same Account with the same DID. Her original Invitation stays spent. Investigate provider-level sign-in, including [Selfsurf’s ePDS](https://self.surf/docs) as an example using email codes. No provider change is planned for 007.
+
+  **Deferred · Account recovery.** Clara has forgotten her password and is signed out everywhere. She wants to regain access without losing her identity or her access to Wildflower.
+
+  **Deferred · Hosted pilot.** Matt invites Clara through MCP. She receives the Invitation in her own inbox and joins at `app.cells.social` without running Cells locally.
+
+  **Deferred · Linking identities.** Bryan wants to sign in with either his Bluesky identity or a second AT Protocol identity and reach the same Account with the same Organization access.
+
+  **007 · Local checks.** In the fully local run, Clara creates an Account on the local PDS and Bryan uses an existing test account. They sign out and return without reusing their Invitations. In a separate manual run, Matt tries Bryan’s journey using his own Bluesky account. Cells requests identity only. Invitations, the test inbox and Cells data stay local. This checks external sign-in. Access to an Organization’s Group and private Space is a separate experiment.
+
+  **Wildflower · Proposed identity experiment.** Joining the pilot gives Bryan no access to Wildflower. After he accepts Clara’s separate invitation to administer Wildflower, he adds a fictional Kid. Clara sees the record. The [private history](adrs/0007-organization-event-storage.md) identifies Bryan as the person who added it and stays in Wildflower’s repository in its private Space. An unrelated Account still cannot open Kids.
+
+  **Wildflower · First release.** Clara signs up by email, creates Wildflower and sets up the **Wildflower Ski Days** Database. She defines **Kids** and **Seasons**, enters `2026–2027` as a Season and links Sam to it. After entering a few names, she adds a Text Field called **DOB** and renames it **Date of Birth**. The new cells start blank.
 
   Clara enters `2017-04-09` for Jo, types `Ask parent` for Lee and leaves Sam’s cell blank. When she changes the Field to Date, Cells warns that one value would be cleared. If she cancels, the Field stays Text and all values stay as entered. If she confirms, Jo’s value becomes a date, Lee’s cell clears and Sam’s stays blank. Later, Clara fills in Sam’s birth date. When she reopens **Kids**, Sam has a birth date and the same Season.
 
@@ -137,7 +200,7 @@ examples: |-
 
   **Wildflower · Proposed Pass Orders.** When a relationship needs Fields of its own, Clara gives it a Table. Each **Pass Orders** record links a parent to a week and records how many passes they ordered for that week.
 
-  **606 · Proposed first iteration.** Matt creates NCLT and starts with an empty **606 Arts Space** Database. He defines the **Rooms** and **Tenants** Tables himself. He renames their **Name** Fields to **Room name** and **Tenant name**, then adds Fields for square footage, rental rate and rental term to **Rooms**. He enters a sample Room and Tenant by hand. He changes **Square footage** from Text to Number. The text `450` becomes the number `450` without a warning. He links the Room and Tenant, then corrects the Tenant’s name in **Tenants**. When he reopens **Rooms**, the Link shows the corrected name.
+  **606 · First release.** Matt creates NCLT and starts with an empty **606 Arts Space** Database. He defines the **Rooms** and **Tenants** Tables himself. He renames their **Name** Fields to **Room name** and **Tenant name**, then adds Fields for square footage, rental rate and rental term to **Rooms**. He enters a sample Room and Tenant by hand. He changes **Square footage** from Text to Number. The text `450` becomes the number `450` without a warning. He links the Room and Tenant, then corrects the Tenant’s name in **Tenants**. When he reopens **Rooms**, the Link shows the corrected name.
 
   **Deferred examples.** Clara invites Bryan as an Organization administrator, imports the ski hill’s Excel workbook and invites parents to **Ski Days Parents 2026–2027**. A parent corrects a record in the shared View, and both coordinators see the update. For 606, Matt brings in the existing room and tenant records from the website, configures what the public Views show and shares a **Tenants** View so each tenant can edit their own profile.
 
@@ -160,14 +223,25 @@ examples: |-
   **Proposed schema versioning.** Cells keeps versions of each schema. Reusable Table and Field definitions, relationships and publication mappings stay private by default. Publishing that structure would be a separate choice in a later iteration.
 
 rules: |-
-  Here, “first iteration” means the original proposal. See the [executable examples](../features) for what works today.
+  The first release spans several iterations. These rules describe the proposal. See the [executable examples](../features) for what works today.
 
-  - The first iteration supports four Field types — **Text**, **Number**, **Date** and **Linked record**. Checkbox, Single select, Multiple select and Currency are out of scope.
-  - Every Linked record Field allows multiple Links in both directions. Adding a Link preserves existing Links. The first iteration has no setting to limit a Field to one Link.
+  **Pilot · [Identity and Access](lexicon.md#identity-and-access)**
+
+  - In 007 each Account has exactly one verified AT Protocol DID. Cells uses that DID to recognise a returning person, even when their handle changes. Matching email addresses never link identities automatically.
+  - Deployment configuration identifies the first system administrator by [AT Protocol DID](https://atproto.com/guides/identity). The local demo defaults to a test identity. Matt can configure his existing DID for the optional Bluesky check or the later hosted pilot. Matt can sign in to the administration MCP server before anyone has an Invitation. Cells grants system administration only when the [verified identity](https://atproto.com/specs/oauth#identity-authentication) matches the configured DID. This role grants no access to Organization data.
+  - Cells keeps a private event stream per Invitation in its own application storage. The Invitation can predate both the Account and the Organization. [Sharing](lexicon.md#sharing) handles Organization membership and View permissions separately.
+  - A system administrator issues an Invitation through MCP (`InviteToCells` → `InvitationCreated`). It starts **Pending**. Only the current, unexpired link can be accepted (`AcceptInvitation` → `InvitationAccepted`). Opening the link alone changes nothing.
+  - After seven days a pending Invitation reads as **Expired** without a scheduled event. A system administrator can reissue a pending or expired Invitation (`ReissueInvitation` → `InvitationReissued`), invalidating the previous link and starting a fresh seven days, or revoke a pending Invitation (`RevokeInvitation` → `InvitationRevoked`). **Accepted** and **Revoked** are final.
+  - A system administrator can list Invitations or inspect one through MCP. Show the current email submission separately. **Sent** means the email provider accepted it. **Failed** means submission failed. Neither confirms inbox delivery. Defer delivery and bounce notifications, automatic reminders and bulk invitations. Avoid tracking opens and clicks.
+
+  **First release · Data and Sharing**
+
+  - The first release supports four Field types — **Text**, **Number**, **Date** and **Linked record**. Checkbox, Single select, Multiple select and Currency are out of scope.
+  - Every Linked record Field allows multiple Links in both directions. Adding a Link preserves existing Links. The first release has no setting to limit a Field to one Link.
   - A person can create a record in the linked Table directly from a Linked record Field. Searching alone leaves both Tables unchanged. Choosing **Create** uses the text they typed as the new record’s Primary field value and links the new record to the one they are editing.
   - At Wildflower, Clara types `2027–2028` in Sam’s **Seasons** Field. That Season is missing, so she chooses **Create “2027–2028”**. Sam now has both Seasons. The new Season lists Sam in **Kids**. When Clara links Jo to the same Season, she can pick the existing record.
   - At 606, Matt can use Number for **Rental rate** and Text for **Rental term**. From a shared studio’s **Tenants** Field he creates a second Tenant by name. The studio now shows both Tenants. Each Tenant’s **Rooms** Field includes the studio alongside any other Rooms they rent.
-  - Each Table starts with a [Primary field](lexicon.md#data) called **Name**. Administrators can rename it. Its type stays Text throughout the first iteration.
+  - Each Table starts with a [Primary field](lexicon.md#data) called **Name**. Administrators can rename it. Its type stays Text throughout the first release.
   - Administrators can add and rename Fields after entering records and change the type of any other Field. Adding a Field leaves existing rows intact with a blank cell in the new Field. Renaming keeps the Field’s identity and values.
   - Follow [Airtable’s field conversion model](https://support.airtable.com/articles/2361876459-field-type-overview) for incompatible values. Change the existing Field in place, convert compatible values and leave blanks blank. If any nonblank values cannot convert, warn before applying the change. Confirming clears only those incompatible cells. Cancelling leaves the type and all values unchanged. Apply the same rule through the [UI and MCP](adrs/0001-share-one-application-package.md). The affected-cell count in the Wildflower example is a proposed detail for Cells.
   - Everyone works through **Views**. Administrators also manage Tables, Fields and Links and configure Views and access. In the deferred invitation story, Bryan gets access to Wildflower’s Databases when he becomes an Organization administrator, including any Databases created later.
@@ -177,6 +251,8 @@ rules: |-
   - The design assumes Cells runs its own PDS and Group Host. Cells handles hosting and private Spaces behind the scenes. People can sign up and accept invitations by email. Use fictional data until the [independent checks in E6](discovery/experiments.md#e6--can-other-tools-and-hosts-honour-the-rules-h11-h12-h17) pass. Only then can a trial with real private records begin.
 
 openQuestions: |-
+  - **Hosted pilot · Infrastructure.** Should deployment configuration for `app.cells.social` live in a separate private repository?
+  - **Wildflower · Sharing.** Which Permissions come from the Organization’s AT Protocol Group, and which does Cells decide for a shared View? What happens to an open session when a role changes?
   - **Wildflower · Record history.** Should the current records for a shared View live in a separate AT Protocol Space from the private event history? Who needs access to that history?
   - **Wildflower.** How can Clara spot and resolve a child who appears twice, especially when the initial workbook and the live form overlap? Which fields should parents be able to edit beyond name and date of birth?
   - **606.** Who marks a Room as rented and links its current tenant? Lease records and date-based publication are outside this example for now. How should Matt bring in the room and tenant information already on the website?

@@ -20,11 +20,18 @@ Within a Database, [Table, Field and record IDs must be distinct](../packages/ap
 - **Link** (planned) — A relationship between records, editable and navigable from either end through a linked record Field.
 - **Unlink** (planned) — Remove a Link and keep both records.
 
+# Identity and Access
+
+Identity and Access covers joining Cells and signing in. The demos supply the Account. [Sharing](#sharing) determines what that Account can do in each Organization.
+
+- **Account** — The identity Cells checks for access to Organizations, tied to one verified AT Protocol DID in [007](story-map.yaml).
+- **System administrator** (planned) — Someone authorised to administer Cells itself, including inviting people to the pilot through MCP.
+- **Invitation** (planned) — A personal offer to join Cells that grants no access to any Organization.
+
 # Sharing
 
 The [private Table demo](iterations/001-first-private-table/design.md) makes the creator administrator. The [Rooms demo](iterations/003-publish-the-rooms-view/design.md) supplies both Organization and administrator.
 
-- **Account** — The identity Cells checks for access to Organizations.
 - **Organization** — Owns Databases independently of who administers it.
 - **Permission** — What someone may see or change.
 - **Share** (planned) — Let a person, Organization or group read or edit selected data, down to one cell.
