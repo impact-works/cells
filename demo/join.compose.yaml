@@ -6,6 +6,8 @@ services:
       context: ..
       dockerfile: demo/Dockerfile
     command: ["node", "join-identity.mjs"]
+    tmpfs:
+      - /tmp
     ports:
       - "127.0.0.1:2583:2583"
     environment:
