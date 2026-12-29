@@ -13,7 +13,7 @@ const types: Record<string, string> = {
   ".woff": "font/woff",
 };
 
-class StartupError extends Error {}
+export class StartupError extends Error {}
 
 export async function runHttp(file: string, portValue: string, open: (location: string) => ReturnType<typeof openLocalCells>, path = "") {
   const port = Number(portValue);

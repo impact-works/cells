@@ -7,13 +7,13 @@ import { createJoinHttpServer, loopback, type Frontend } from "@cells/http";
 import { createInvitationMcpServer } from "@cells/mcp";
 import { openSQLiteJoinStore } from "@cells/storage/sqlite";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { frontendDirectory, loadFrontend, privateStoreLocation } from "./http.js";
+import { frontendDirectory, loadFrontend, privateStoreLocation, StartupError } from "./http.js";
 import { submitToLocalInbox, verifyLocalCredentials } from "./identity.js";
 import { createJoinSessions } from "./join-sessions.js";
 import { reportFailure } from "./diagnostics.js";
 
 export async function listenJoinWeb(sessions: ReturnType<typeof createJoinSessions>, port: number, frontend?: Frontend) {
-  const server = createJoinHttpServer(sessions, frontend ?? await loadFrontend(await frontendDirectory()));
+  const server = createJoinHttpServer(sessions, frontend ?? await loadFrontend(await frontendDirectory()), reportFailure);
   server.listen(port, loopback);
   await once(server, "listening");
   const address = server.address();
@@ -31,7 +31,7 @@ export async function listenJoinWeb(sessions: ReturnType<typeof createJoinSessio
 
 export function openJoinConnection(identity: Identity, sessions: ReturnType<typeof createJoinSessions>, origin: () => string) {
   const connection = sessions.connection(origin);
-  const server = createInvitationMcpServer(identity, connection);
+  const server = createInvitationMcpServer(identity, connection, reportFailure);
   server.server.onclose = connection.close;
   server.server.onerror = (error) => reportFailure("MCP", "transport", error);
   return server;
@@ -43,7 +43,7 @@ async function privateJoinFile(file: string) {
   try {
     const info = await handle.stat();
     if ((info.mode & 0o077) !== 0 || !info.isFile()) {
-      throw new Error("CELLS_JOIN_DB must be a private SQLite file");
+      throw new StartupError("CELLS_JOIN_DB must be a private SQLite file");
     }
   } finally {
     await handle.close();
@@ -93,7 +93,8 @@ if (import.meta.main ?? import.meta.filename === resolve(process.argv[1] ?? ""))
     try {
       await runJoin(file, did);
     } catch (error) {
-      reportFailure("MCP", "startup", error);
+      if (error instanceof StartupError) console.error(error.message);
+      else reportFailure("MCP", "startup", error);
       process.exitCode = 1;
     }
   }

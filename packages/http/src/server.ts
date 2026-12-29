@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 
 export const loopback = "127.0.0.1";
+export type ReportFailure = (transport: "HTTP", operation: string, error: unknown) => void;
 export type Frontend = { index: Buffer; assets: ReadonlyMap<string, { type: string; bytes: Buffer }> };
 
 export class InvalidRequest extends Error {}

@@ -87,10 +87,19 @@ test("Invitation management requires the connection's confirmed administrator DI
   const administratorDid = "did:plc:fictionalmatt";
   const email = "clara@example.test";
   const store = openMemoryStore();
+  const diagnostic: unknown[][] = [];
+  const outage = Object.assign(new Error("fictional private SQLite location"), { code: "SQLITE_BUSY" });
+  let storeUnavailable = false;
   let principal: VerifiedPrincipal | undefined;
   let personalLink = "";
   const identity = createIdentity({
-    store, administratorDid,
+    store: {
+      ...store,
+      async listStreams(prefix) {
+        if (storeUnavailable) throw outage;
+        return store.listStreams(prefix);
+      },
+    }, administratorDid,
     now: () => new Date("2026-12-29T20:00:00Z"), origin: () => "http://127.0.0.1:4175",
     emails: { async read() { return "Sent"; }, async record() {} },
     async submit({ text }) { personalLink = text.split("\n")[2]!; return "Sent"; },
@@ -98,7 +107,7 @@ test("Invitation management requires the connection's confirmed administrator DI
   const client = await connectServer(t, createInvitationMcpServer(identity, {
     startSignIn: () => "http://127.0.0.1:4175/connect",
     principal: () => principal,
-  }));
+  }, (...args) => diagnostic.push(args)));
   const call = (name: string, args?: Record<string, string>) => client.callTool({ name, arguments: args });
   assert.ok((await client.listTools()).tools.some(({ name }) => name === "list_invitations"));
   for (const did of [undefined, "did:plc:fictionalbryan"]) {
@@ -133,4 +142,10 @@ test("Invitation management requires the connection's confirmed administrator DI
   for (const privateValue of [personalLink, secret, event.data.verifier, administratorDid]) {
     assert.ok(!reply.includes(privateValue), "An Invitation reply exposed a private value");
   }
+  assert.deepEqual(diagnostic, []);
+  storeUnavailable = true;
+  assert.deepEqual(await call("list_invitations"), {
+    isError: true, content: [{ type: "text", text: "Cells request failed" }],
+  });
+  assert.deepEqual(diagnostic, [["MCP", "list_invitations", outage]]);
 });

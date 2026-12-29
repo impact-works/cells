@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
+import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { testDirectory } from "../../../scripts/test-resources.js";
 import { createHttpServer } from "@cells/http";
 import { createMcpServer } from "@cells/mcp";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -91,4 +96,33 @@ test("MCP reports unexpected tool failures without disclosing private values", a
     await client.close();
     await server.close();
   }
+});
+
+test("Join startup tells the operator how to fix known configuration errors", async (t) => {
+  const directory = await testDirectory(t, "cells-join-diagnostics-");
+  const dist = join(directory, "dist");
+  const index = pathToFileURL(join(dist, "index.html")).href;
+  const launcher = fileURLToPath(new URL("../src/join.ts", import.meta.url));
+  // Give the launcher a disposable UI location without depending on a workspace build.
+  const hook = `import { registerHooks } from "node:module";
+    registerHooks({ resolve(specifier, context, nextResolve) {
+      if (specifier === "@cells/ui/index.html") return { shortCircuit: true, url: ${JSON.stringify(index)} };
+      return nextResolve(specifier, context);
+    } });`;
+  const file = join(directory, "fictional-private-location.sqlite");
+  function check(expected: string) {
+    const result = spawnSync(process.execPath, ["--import", "tsx", "--import", `data:text/javascript,${encodeURIComponent(hook)}`, launcher], {
+      env: { ...process.env, CELLS_JOIN_DB: file, CELLS_SYSTEM_ADMIN_DID: "did:plc:fictionalmatt" },
+      encoding: "utf8", timeout: 10_000,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr.trim(), expected);
+  }
+  check("Build the UI with npm run build before starting Cells.");
+  await mkdir(dist);
+  await writeFile(file, "");
+  await chmod(file, 0o644);
+  check("CELLS_JOIN_DB must be a private SQLite file");
 });

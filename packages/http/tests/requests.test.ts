@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { test } from "node:test";
+import { Unavailable } from "@cells/application";
 import { createTestCells } from "@cells/application/testing";
 import { createHttpServer, createJoinHttpServer, loopback } from "@cells/http";
 
@@ -30,13 +31,17 @@ test("HTTP only accepts same-origin validated commands for the host Account", as
 
 test("Join HTTP only accepts same-origin session writes and exposes no Invitation administration", async (t) => {
   const verified: string[] = [];
+  const diagnostic: unknown[][] = [];
+  const outage = new TypeError("fictional private provider error");
   const server = createJoinHttpServer({
     async verify(challenge, identifier) {
+      if (identifier === "denied.example.test") throw new Unavailable();
+      if (identifier === "unreachable.example.test") throw outage;
       verified.push(challenge);
       return { handle: identifier, did: "did:plc:fictionalmatt", review: "fictional-review" };
     },
     confirm() { assert.fail("A foreign origin cannot confirm a connection"); },
-  }, { index: Buffer.from("<head></head>"), assets: new Map() });
+  }, { index: Buffer.from("<head></head>"), assets: new Map() }, (...args) => diagnostic.push(args));
   server.listen(0, loopback);
   await once(server, "listening");
   t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
@@ -54,6 +59,13 @@ test("Join HTTP only accepts same-origin session writes and exposes no Invitatio
   assert.equal((await post("/api/session/confirm", { challenge, review: "fictional-review" }, "https://example.test")).status, 403);
   assert.equal((await post("/api/session/verify", credentials, origin)).status, 200);
   assert.deepEqual(verified, [challenge]);
+  const denied = await post("/api/session/verify", { ...credentials, identifier: "denied.example.test" }, origin);
+  assert.equal(denied.status, 403);
+  assert.deepEqual(diagnostic, []);
+  const failed = await post("/api/session/verify", { ...credentials, identifier: "unreachable.example.test" }, origin);
+  assert.equal(failed.status, 500);
+  assert.deepEqual(await failed.json(), { error: "Could not sign in to this connection" });
+  assert.deepEqual(diagnostic, [["HTTP", "session verify", outage]]);
   for (const path of ["/api/invitations", "/api/execute", "/api/query"]) {
     assert.equal((await post(path, { type: "CreateInvitation", email: "clara@example.test" }, origin)).status, 404);
   }

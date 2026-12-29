@@ -1,10 +1,8 @@
 import { commandSchema, ConflictingId, publishViewSchema, querySchema, Unavailable, type Cells } from "@cells/application";
-import { createLoopbackServer, InvalidRequest, json, postJson, type Frontend } from "./server.js";
+import { createLoopbackServer, InvalidRequest, json, postJson, type Frontend, type ReportFailure } from "./server.js";
 
 export { loopback, type Frontend } from "./server.js";
 export { createJoinHttpServer, type ConnectionSessions } from "./join.js";
-
-type ReportFailure = (transport: "HTTP", operation: string, error: unknown) => void;
 
 async function handleRequest(cells: Cells, path: "/api/query" | "/api/execute", body: unknown) {
   if (path === "/api/query") {
