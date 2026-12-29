@@ -15,9 +15,9 @@ Stop there. This covers **Create an Account** and the **007** cards. Organizatio
 
 [Identity and Access](../../lexicon.md#identity-and-access) recognises an Account by one verified DID. A handle can change. An invitation email cannot sign Bryan in or link identities. [Sharing](../../lexicon.md#sharing) controls Organization access separately.
 
-Only the identity matching `CELLS_SYSTEM_ADMIN_DID` can manage Invitations. Use a seeded test identity locally. Matt can configure his DID when trying Bluesky. A missing match grants no authority. System administration is MCP-only. No admin screen or CLI.
+Matt can send the first Invitation before anyone has joined. He proves control of the identity matching `CELLS_SYSTEM_ADMIN_DID` and confirms the assistant connection in his browser. Use a seeded test identity locally. Matt can configure his DID when trying Bluesky. A missing match grants no authority. System administration is MCP-only. No admin screen or CLI.
 
-Each Invitation has its own private Emmett stream in Cells’ local SQLite file.
+**Invitation** is the only new aggregate. Each Invitation has its own private Emmett stream in Cells’ local SQLite file. `InvitationAccepted` records the stable Cells Account ID and verified DID. Cells derives the **Account** lookup from those events. Signing back in finds that same ID and starts a new session. Sessions live in memory and end when the process closes. The reference PDS handles passwords for Cells-hosted identities.
 
 | Command | Event | Outcome |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ Each Invitation has its own private Emmett stream in Cells’ local SQLite file.
 | `RevokeInvitation` | `InvitationRevoked` | End a pending Invitation immediately. |
 | `AcceptInvitation` | `InvitationAccepted` | Bind the confirmed DID to the Account. Only the current unexpired link works once. |
 
-Opening the link or cancelling sign-in leaves it usable. Recheck the issue and expiry on confirmation, including after a trip to Bluesky. Use the stream version to settle competing changes. Accepted and revoked are final. Calculate expiry at read and decision time.
+Opening the link or cancelling sign-in leaves it usable. Recheck the issue and expiry on confirmation, including after a trip to Bluesky. Use the stream version to settle competing changes to one Invitation. In the single local process, check and record one acceptance at a time so two Invitations cannot create Accounts for the same DID. Accepted and revoked are final. Calculate expiry at read and decision time.
 
 Matt can list Invitations and inspect one. Show the current email attempt separately. **Sent** means the inbox accepted it. **Failed** means it refused. Report an error if the outcome is unknown. Matt can reissue. No automatic reminders, open tracking or click tracking.
 
