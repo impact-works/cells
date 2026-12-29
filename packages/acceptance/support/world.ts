@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import * as cucumber from "@cucumber/cucumber";
 import type {
   DatabasePath, NamedEntity, OrganizationPath, PublicationPreview, PublicationStatus,
   PublishView, PublishViewResult, TablePath, TableView,
 } from "@cells/application";
-import { publicRepoFixture, type PublicRepoFixture } from "@cells/publishing/testing";
+import { openCells } from "@cells/host";
+import { organization, publicRepoFixture, roomsPath, type PublicRepoFixture } from "@cells/publishing/testing";
+import { directDriver } from "./direct.js";
 
 export type TestAccount = "clara" | "matt";
 type Denied = { type: "Unavailable" };
@@ -31,8 +34,8 @@ export interface Driver {
   close(): Promise<void>;
 }
 
-export class CellsWorld extends cucumber.World<{ driver?: "mcp" | "browser"; storage?: "file" | "atproto" }> {
-  driver!: Driver;
+export class SetupWorld extends cucumber.World<{ driver?: "mcp" | "browser"; storage?: "file" | "atproto" }> {
+  setup!: Awaited<ReturnType<typeof directDriver>>;
   publicRepo?: PublicRepoFixture;
   preview!: PublicationPreview;
   publicationStatus!: PublicationStatus;
@@ -55,12 +58,6 @@ export class CellsWorld extends cucumber.World<{ driver?: "mcp" | "browser"; sto
     return this.publicRepo;
   }
 
-  async openTable() {
-    const table = await this.driver.openTable(this.tablePath);
-    assert.equal(table.type, "OpenTable");
-    return table;
-  }
-
   get databasePath(): DatabasePath {
     return { organizationId: this.organizationId, databaseId: this.databaseId };
   }
@@ -70,31 +67,75 @@ export class CellsWorld extends cucumber.World<{ driver?: "mcp" | "browser"; sto
   }
 }
 
-export const Given = cucumber.Given<CellsWorld>;
+class Scenario extends SetupWorld {
+  driver!: Driver;
+
+  async addRoomDuringReview(name: string) {
+    if (this.driver === this.setup) {
+      await this.setup.addRecord(roomsPath, name);
+      return;
+    }
+    // Keep the real prompt pending. This concurrent writer needs no publication consumer.
+    const cells = await openCells({
+      file: this.setup.file, accountId: organization.accountId, preconfiguredOrganization: organization,
+    });
+    try {
+      await cells.execute({ type: "AddRecord", id: randomUUID(), ...roomsPath, name });
+    } finally {
+      await cells.close();
+    }
+  }
+
+  async openTable() {
+    const table = await this.driver.openTable(this.tablePath);
+    assert.equal(table.type, "OpenTable");
+    return table;
+  }
+}
+
+export type CellsWorld = Omit<Scenario, "setup">;
+export const Given = cucumber.Given<SetupWorld>;
 export const When = cucumber.When<CellsWorld>;
 export const Then = cucumber.Then<CellsWorld>;
 
-cucumber.setWorldConstructor(CellsWorld);
+cucumber.setWorldConstructor(Scenario);
 cucumber.setDefaultTimeout(60_000);
 
-cucumber.Before<CellsWorld>({ timeout: 75_000 }, async function ({ pickle }) {
+cucumber.Before<Scenario>({ timeout: 75_000 }, async function ({ pickle }) {
   if (pickle.uri.endsWith("publish-view.feature")) this.publicRepo = await publicRepoFixture();
+  this.setup = await directDriver(this.parameters.driver ? "file" : this.parameters.storage, this.publicRepo);
+});
+
+// Cucumber resolves And/But to the preceding step type, including in a Background.
+cucumber.BeforeStep<Scenario>(async function ({ pickleStep }) {
+  if (pickleStep.type === "Context" || this.driver) return;
+  if (!this.parameters.driver) {
+    this.driver = this.setup;
+    return;
+  }
+
+  // Hand the same store to the interface without running two publication consumers.
+  await this.setup.stop();
+  const { file } = this.setup;
+  assert.ok(file);
   if (this.parameters.driver === "browser") {
     const { openBrowser } = await import("./browser.js");
-    this.driver = (await openBrowser(undefined, this.publicRepo)).driver;
-  } else if (this.parameters.driver === "mcp") {
-    const { mcpDriver } = await import("./mcp.js");
-    this.driver = await mcpDriver(this.publicRepo);
+    this.driver = (await openBrowser(undefined, this.publicRepo, file)).driver;
   } else {
-    const { directDriver } = await import("./direct.js");
-    this.driver = await directDriver(this.parameters.storage, this.publicRepo);
+    const { mcpDriver } = await import("./mcp.js");
+    this.driver = await mcpDriver(file, this.publicRepo);
   }
 });
 
-cucumber.After<CellsWorld>(async function () {
-  try {
-    await this.driver?.close();
-  } finally {
-    await this.publicRepo?.close();
-  }
+// Cucumber runs After hooks in reverse order, even when a previous hook fails.
+cucumber.After<Scenario>(async function () {
+  await this.publicRepo?.close();
+});
+
+cucumber.After<Scenario>(async function () {
+  await this.setup?.close();
+});
+
+cucumber.After<Scenario>(async function () {
+  if (this.driver !== this.setup) await this.driver?.close();
 });

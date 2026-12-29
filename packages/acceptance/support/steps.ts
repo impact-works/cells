@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { Given, Then, When, type CellsWorld } from "./world.js";
+import { Given, Then, When, type CellsWorld, type SetupWorld } from "./world.js";
 
-async function createDatabase(world: CellsWorld, name: string) {
-  world.organizationId = await world.driver.createOrganization("Wildflower");
-  world.databaseId = await world.driver.createDatabase({ organizationId: world.organizationId }, name);
+async function createDatabase(world: SetupWorld, name: string) {
+  world.organizationId = await world.setup.createOrganization("Wildflower");
+  world.databaseId = await world.setup.createDatabase({ organizationId: world.organizationId }, name);
 }
 
-async function createTable(world: CellsWorld, databaseName: string, tableName: string) {
+async function createTable(world: SetupWorld, databaseName: string, tableName: string) {
   await createDatabase(world, databaseName);
-  world.tableId = await world.driver.createTable(world.databasePath, tableName);
+  world.tableId = await world.setup.createTable(world.databasePath, tableName);
 }
 
 async function findDatabase(world: CellsWorld, organizationName: string, databaseName: string) {
@@ -21,7 +21,7 @@ async function findDatabase(world: CellsWorld, organizationName: string, databas
 }
 
 Given("Clara has an Account with no Organizations", async function () {
-  assert.deepEqual(await this.driver.listOrganizations(), []);
+  assert.deepEqual(await this.setup.listOrganizations(), []);
 });
 
 When("Clara creates the Organization {string}", async function (name: string) {
@@ -83,7 +83,7 @@ Then("she sees exactly one record with the Name {string}", function (name: strin
 
 Given("Clara has added {string} to Wildflower’s {string} Table", async function (name: string, table: string) {
   await createTable(this, "Wildflower Ski Days", table);
-  await this.driver.addRecord(this.tablePath, name);
+  await this.setup.addRecord(this.tablePath, name);
 });
 
 When("Matt tries to open {string} from an unrelated Account", async function (table: string) {
@@ -102,9 +102,11 @@ Then("he cannot see the Table or its records", async function () {
 
 Given("Clara administers a private Kids Table with two records named {string}", async function (name: string) {
   await createTable(this, "Wildflower Ski Days", "Kids");
-  await this.driver.addRecord(this.tablePath, name);
-  await this.driver.addRecord(this.tablePath, name);
-  this.saved = await this.openTable();
+  await this.setup.addRecord(this.tablePath, name);
+  await this.setup.addRecord(this.tablePath, name);
+  const table = await this.setup.openTable(this.tablePath);
+  assert.equal(table.type, "OpenTable");
+  this.saved = table;
 });
 
 When("Clara edits the second child's Name Cell to {string}", async function (value: string) {

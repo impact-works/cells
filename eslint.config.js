@@ -14,6 +14,16 @@ export default defineConfig(
     },
   },
   {
+    files: ["packages/acceptance/support/**/*.ts"],
+    ignores: ["packages/acceptance/support/world.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        name: "@cucumber/cucumber",
+        message: "Import steps from ./world.js so Given uses application setup and When/Then use the selected driver.",
+      }],
+    },
+  },
+  {
     // The launcher deliberately replaces low-level errors. Docker output can contain credentials.
     files: ["scripts/demo-network.ts", "scripts/demo-state.ts"],
     rules: { "preserve-caught-error": "off" },

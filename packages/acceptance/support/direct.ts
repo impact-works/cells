@@ -45,7 +45,7 @@ function startChild(storage: "file" | "atproto", accountId: string, file: string
   };
 }
 
-export async function directDriver(storage?: "file" | "atproto", publicRepo?: PublicRepoFixture): Promise<Driver> {
+export async function directDriver(storage?: "file" | "atproto", publicRepo?: PublicRepoFixture): Promise<Driver & { file?: string }> {
   const directory = storage === "file" ? await mkdtemp(join(tmpdir(), "cells-direct-")) : undefined;
   const file = directory && join(directory, "cells.sqlite");
   let accountId: TestAccount = publicRepo ? "matt" : "clara";
@@ -75,6 +75,7 @@ export async function directDriver(storage?: "file" | "atproto", publicRepo?: Pu
   }
 
   return {
+    file,
     ...requests((command) => writer().execute(command), (query) => host!.query(query), publicRepo),
     publishView: (command) => writer().publishView(command).catch(unavailable),
     async cancelPublication() {

@@ -22,6 +22,8 @@ Keep each product or technical iteration’s design, plan and any retrospective 
 
 Use [BDD automation](.agents/skills/bdd-automation/SKILL.md) to turn agreed examples into executable checks and drive one scenario at a time during implementation.
 
+In [Cucumber scenarios](packages/acceptance/README.md), use `this.setup` for Givens and Background steps. It calls the application directly even in browser and MCP runs. Use `this.driver` to exercise and observe the behaviour under test.
+
 ## Landing page
 
 Follow the [local instructions](landing-page/README.md). Edit source files in `landing-page/worker/`. Run `npm test` from `landing-page/` to check the site and regenerate its offline preview. Check the preview into Git with the source changes.

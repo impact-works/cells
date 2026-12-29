@@ -1,7 +1,4 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Unavailable, type Command, type PublishViewResult, type Query, type TablePath } from "@cells/application";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -47,11 +44,8 @@ export async function openMcpClient(file: string, accountId: TestAccount, {
   }
 }
 
-export async function mcpDriver(repo?: PublicRepoFixture): Promise<Driver> {
-  const directory = await mkdtemp(join(tmpdir(), "cells-mcp-"));
-  const file = join(directory, "cells.sqlite");
+export async function mcpDriver(file: string, repo?: PublicRepoFixture): Promise<Driver> {
   let accountId: TestAccount = repo ? "matt" : "clara";
-  let client: Client;
   let review: { answer: (value: ElicitResult) => void; result: Promise<Record<string, unknown>> } | undefined;
   let onPrompt: Elicit | undefined;
   let promptCount = 0;
@@ -65,12 +59,7 @@ export async function mcpDriver(repo?: PublicRepoFixture): Promise<Driver> {
       return prompt(params);
     },
   });
-  try {
-    client = await connect(accountId);
-  } catch (error) {
-    await rm(directory, { recursive: true, force: true });
-    throw error;
-  }
+  let client = await connect(accountId);
 
   async function call(name: string, args?: Record<string, unknown>) {
     const result = await client.callTool({ name, arguments: args });
@@ -156,12 +145,6 @@ export async function mcpDriver(repo?: PublicRepoFixture): Promise<Driver> {
     useAccount: reopen,
     stop,
     restart: () => reopen(accountId),
-    async close() {
-      try {
-        await stop();
-      } finally {
-        await rm(directory, { recursive: true, force: true });
-      }
-    },
+    close: stop,
   };
 }

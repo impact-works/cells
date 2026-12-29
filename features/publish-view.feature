@@ -29,9 +29,10 @@ Feature: Publishing a Default View
 
   Rule: You must preview the current View before publishing it
     Scenario: Someone is about to publish a View when a new record is created
-      Given Matt previewed the Rooms Default View when it contained only "Gallery"
-      And a record for "Pottery studio" has since been created in Rooms
-      When Matt tries to publish the Rooms Default View using the original summary
+      Given the Rooms Table contains "Gallery"
+      When Matt previews publication of the Rooms Default View
+      And a record for "Pottery studio" is created in Rooms before he confirms
+      And Matt tries to publish the Rooms Default View using the original summary
       Then the Rooms Default View stays private
       And Matt gets a new summary covering 2 Rooms before he can publish
 
@@ -89,6 +90,7 @@ Feature: Publishing a Default View
 
     Scenario: Someone creates a record in a private Table in the same Database
       Given "Gallery" is the only published Room
+      And the Tenants Table is empty
       When Matt adds the record "Example Arts Society" to Tenants
       Then Rooms remains Published with the same public records
       And no further Publication has completed for Rooms

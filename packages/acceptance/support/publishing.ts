@@ -3,27 +3,28 @@ import assert from "node:assert/strict";
 import { setTimeout } from "node:timers/promises";
 import type { PublicationStatus } from "@cells/application";
 import { roomCollection, roomsPath, roomSchema, schemaCollection } from "@cells/publishing/testing";
-import { Given, Then, When, type CellsWorld } from "./world.js";
+import { Given, Then, When, type CellsWorld, type Driver, type SetupWorld } from "./world.js";
 
 const firstThree = ["Metal studio", "Wood studio", "Gallery"];
 const allFour = [...firstThree, "Pottery studio"];
 
-async function summary(world: CellsWorld) {
-  const result = await world.driver.previewPublication(roomsPath);
+async function summary(driver: Driver) {
+  const result = await driver.previewPublication(roomsPath);
   assert.equal(result.type, "PreviewPublication", "Matt can review the Rooms Default View");
   return result;
 }
 
-async function publish(world: CellsWorld) {
-  world.preview = await summary(world);
-  assert.equal((await world.driver.publishView(approval(world.preview))).type, "ViewMadePublic");
+async function publish(driver: Driver) {
+  const preview = await summary(driver);
+  assert.equal((await driver.publishView(approval(preview))).type, "ViewMadePublic");
+  return preview;
 }
 
-async function waitForStatus(world: CellsWorld, phase: PublicationStatus["phase"], retrying?: boolean) {
+async function waitForStatus(driver: Driver, phase: PublicationStatus["phase"], retrying?: boolean) {
   for (let count = 0; count < 100; ++count) {
-    const status = await world.driver.publicationStatus(roomsPath);
+    const status = await driver.publicationStatus(roomsPath);
     if (status.phase === phase && (retrying === undefined || status.retrying === retrying)) {
-      await world.driver.observePublicationStatus?.(status);
+      await driver.observePublicationStatus?.(status);
       return status;
     }
     await setTimeout(60);
@@ -65,47 +66,48 @@ async function checkLexicon(world: CellsWorld) {
   assert.deepEqual((await response.json()).value, roomSchema);
 }
 
-async function tenants(world: CellsWorld, name: string) {
-  const tableId = world.tenantsId ??= await world.driver.createTable(world.databasePath, "Tenants");
-  await world.driver.addRecord({ ...world.databasePath, tableId }, name);
-}
-
-async function published(world: CellsWorld, names: string[]) {
-  for (const name of names) await world.driver.addRecord(roomsPath, name);
-  await publish(world);
-  await waitForStatus(world, "Published");
+async function published(world: SetupWorld, names: string[]) {
+  for (const name of names) await world.setup.addRecord(roomsPath, name);
+  await publish(world.setup);
+  world.publicationStatus = await waitForStatus(world.setup, "Published");
   return checkRooms(await world.repo.yaml(), names);
 }
 
 Given("Matt administers NCLT’s {string} Database", async function (database: string) {
   this.organizationId = roomsPath.organizationId;
-  this.databaseId = await this.driver.createDatabase({ organizationId: this.organizationId }, database);
+  this.databaseId = await this.setup.createDatabase({ organizationId: this.organizationId }, database);
   assert.equal(this.databaseId, roomsPath.databaseId);
 });
 
 Given("it has an empty {string} Table with the Text Field {string}", async function (table: string, field: string) {
-  this.tableId = await this.driver.createTable(this.databasePath, table);
+  this.tableId = await this.setup.createTable(this.databasePath, table);
   assert.equal(this.tableId, roomsPath.tableId);
-  const opened = await this.openTable();
+  const opened = await this.setup.openTable(roomsPath);
+  assert.equal(opened.type, "OpenTable");
   assert.equal(opened.table.name, table);
   assert.deepEqual(opened.fields.map(({ name, type }) => ({ name, type })), [{ name: field, type: "Text" }]);
   assert.deepEqual(opened.records, []);
 });
 
 Given("the Rooms are {string}, {string} and {string}", async function (first: string, second: string, third: string) {
-  for (const name of [first, second, third]) await this.driver.addRecord(roomsPath, name);
+  for (const name of [first, second, third]) await this.setup.addRecord(roomsPath, name);
 });
 
 Given("the Rooms Table contains {string}", async function (name: string) {
-  await this.driver.addRecord(roomsPath, name);
+  await this.setup.addRecord(roomsPath, name);
+});
+
+Given("the Tenants Table is empty", async function () {
+  this.tenantsId = await this.setup.createTable(this.databasePath, "Tenants");
 });
 
 Given("the Tenants Table contains {string}", async function (name: string) {
-  await tenants(this, name);
+  const tableId = await this.setup.createTable(this.databasePath, "Tenants");
+  await this.setup.addRecord({ ...this.databasePath, tableId }, name);
 });
 
 When("Matt previews publication of the Rooms Default View", async function () {
-  this.preview = await summary(this);
+  this.preview = await summary(this.driver);
 });
 
 Then("the summary shows {int} records in Rooms and the Name Field", function (count: number) {
@@ -124,21 +126,16 @@ When("Matt decides not to publish it", async function () {
 });
 
 Then("the Rooms Default View stays private and no Rooms or Rooms Lexicon are public", async function () {
-  await waitForStatus(this, "Private");
+  await waitForStatus(this.driver, "Private");
   const rooms = await this.repo.readEndpoint("com.atproto.repo.listRecords", { collection: roomCollection });
   const lexicon = await this.repo.readEndpoint("com.atproto.repo.getRecord", { collection: schemaCollection, rkey: roomCollection });
   assert.deepEqual((await rooms.json()).records, []);
   assert.equal(lexicon.ok, false);
 });
 
-Given("Matt previewed the Rooms Default View when it contained only {string}", async function (name: string) {
-  await this.driver.addRecord(roomsPath, name);
-  this.preview = await summary(this);
+When("a record for {string} is created in Rooms before he confirms", async function (name: string) {
   assert.equal(this.preview.recordCount, 1);
-});
-
-Given("a record for {string} has since been created in Rooms", async function (name: string) {
-  await this.driver.addRecord(roomsPath, name);
+  await this.addRoomDuringReview(name);
 });
 
 When("Matt tries to publish the Rooms Default View using the original summary", async function () {
@@ -146,7 +143,7 @@ When("Matt tries to publish the Rooms Default View using the original summary", 
 });
 
 Then("the Rooms Default View stays private", async function () {
-  await waitForStatus(this, "Private");
+  await waitForStatus(this.driver, "Private");
 });
 
 Then("Matt gets a new summary covering {int} Rooms before he can publish", function (count: number) {
@@ -156,13 +153,14 @@ Then("Matt gets a new summary covering {int} Rooms before he can publish", funct
 });
 
 Given("Clara administers only Wildflower", async function () {
-  this.preview = await summary(this);
-  await this.driver.useAccount("clara");
-  const id = await this.driver.createOrganization("Wildflower");
-  assert.deepEqual(await this.driver.listOrganizations(), [{ id, name: "Wildflower" }]);
+  this.preview = await summary(this.setup);
+  await this.setup.useAccount("clara");
+  const id = await this.setup.createOrganization("Wildflower");
+  assert.deepEqual(await this.setup.listOrganizations(), [{ id, name: "Wildflower" }]);
 });
 
 When("Clara tries to publish NCLT’s Rooms Default View", async function () {
+  await this.driver.useAccount("clara");
   this.deniedPreview = await this.driver.previewPublication(roomsPath);
   this.reviewResult = await this.driver.publishView(approval(this.preview));
 });
@@ -174,7 +172,7 @@ Then("she cannot preview or publish the View", async function () {
 });
 
 When(/^Matt reviews the summary and publishes the (?:empty )?Rooms Default View$/, async function () {
-  await publish(this);
+  this.preview = await publish(this.driver);
 });
 
 Given("public writes are temporarily unavailable", function () {
@@ -190,7 +188,7 @@ Then("the Rooms Default View is made public", async function () {
 });
 
 Then("Matt sees Rooms as Public and Publishing", async function () {
-  await waitForStatus(this, "Publishing", true);
+  await waitForStatus(this.driver, "Publishing", true);
 });
 
 Then("no Publication has completed", async function () {
@@ -198,11 +196,11 @@ Then("no Publication has completed", async function () {
 });
 
 Then("Matt sees Rooms as Public and Published", async function () {
-  await waitForStatus(this, "Published");
+  await waitForStatus(this.driver, "Published");
 });
 
 Then(/^Cells eventually records a completed Publication for (the three Rooms|all four Rooms|"Gallery")$/, async function (label: string) {
-  const status = await waitForStatus(this, "Published");
+  const status = await waitForStatus(this.driver, "Published");
   assert.equal(status.completedRevision, status.revision);
   const names = label === '"Gallery"' ? ["Gallery"] : label === "all four Rooms" ? allFour : firstThree;
   this.publicationYaml = await this.repo.yaml();
@@ -224,7 +222,7 @@ Then("the Tenants and private history remain inaccessible to the public", async 
 });
 
 Then("anyone can eventually read the Rooms Lexicon with no Rooms", async function () {
-  await waitForStatus(this, "Published");
+  await waitForStatus(this.driver, "Published");
   await checkLexicon(this);
   this.publicationYaml = await this.repo.yaml();
   checkRooms(this.publicationYaml, []);
@@ -239,23 +237,23 @@ When("he repeats the same request after losing the reply", async function () {
 });
 
 Then("the Rooms Default View has been made public only once", async function () {
-  const status = await waitForStatus(this, "Published");
+  const status = await waitForStatus(this.driver, "Published");
   assert.equal(status.initialRevision, this.preview.revision);
   // The focused Publishing history test checks the actual event count.
 });
 
 Then("the public list eventually contains {string} exactly once", async function (name: string) {
-  await waitForStatus(this, "Published");
+  await waitForStatus(this.driver, "Published");
   checkRooms(await this.repo.yaml(), [name]);
 });
 
 Given("the Rooms Default View is public", async function () {
-  for (const name of firstThree) await this.driver.addRecord(roomsPath, name);
-  await publish(this);
+  for (const name of firstThree) await this.setup.addRecord(roomsPath, name);
+  this.preview = await publish(this.setup);
 });
 
 Given("the first Publication has completed for {string}, {string} and {string}", async function (first: string, second: string, third: string) {
-  await waitForStatus(this, "Published");
+  await waitForStatus(this.setup, "Published");
   this.publicRooms = checkRooms(await this.repo.yaml(), [first, second, third]);
 });
 
@@ -274,15 +272,19 @@ Then("the original three Rooms retain their IDs", function () {
 
 Given("{string} is the only published Room", async function (name: string) {
   this.publicRooms = await published(this, [name]);
-  this.publicationStatus = await this.driver.publicationStatus(roomsPath);
+  const table = await this.setup.openTable(roomsPath);
+  assert.equal(table.type, "OpenTable");
+  assert.equal(table.records.length, 1);
+  this.saved = table;
 });
 
 When("Matt adds the record {string} to Tenants", async function (name: string) {
-  await tenants(this, name);
+  assert.ok(this.tenantsId);
+  await this.driver.addRecord({ ...this.databasePath, tableId: this.tenantsId }, name);
 });
 
 Then("Rooms remains Published with the same public records", async function () {
-  await waitForStatus(this, "Published");
+  await waitForStatus(this.driver, "Published");
   assert.deepEqual(await yamlRooms(this), this.publicRooms);
 });
 
@@ -298,7 +300,7 @@ Then("Matt sees the saved Room and the View marked Public with Update pending", 
   const table = await this.openTable();
   const record = table.records.find(({ id }) => id === this.recordId);
   assert.deepEqual(Object.values(record?.values ?? {}), ["Pottery studio"]);
-  await waitForStatus(this, "Update pending", true);
+  await waitForStatus(this.driver, "Update pending", true);
 });
 
 When("Cells restarts and public writes recover", async function () {
@@ -307,7 +309,7 @@ When("Cells restarts and public writes recover", async function () {
 });
 
 Then("the public list eventually contains {string} and {string} once each", async function (first: string, second: string) {
-  await waitForStatus(this, "Published");
+  await waitForStatus(this.driver, "Published");
   checkRooms(await this.repo.yaml(), [first, second]);
 });
 
@@ -340,8 +342,7 @@ async function soleRoom(world: CellsWorld) {
 }
 
 async function editName(world: CellsWorld, value: string) {
-  const { record, fieldId } = await soleRoom(world);
-  await world.driver.editCell(roomsPath, record.id, fieldId, value);
+  await world.driver.editCell(roomsPath, world.saved.records[0]!.id, world.saved.fields[0]!.id, value);
 }
 
 When("Matt clears its Name Cell", async function () {
@@ -354,7 +355,7 @@ Then("Rooms still contains one record with a blank Name", async function () {
 });
 
 async function checkCorrectedRoom(world: CellsWorld, name: string) {
-  await waitForStatus(world, "Published");
+  await waitForStatus(world.driver, "Published");
   assert.deepEqual(await yamlRooms(world), [{ id: world.publicRooms[0]!.id, name }]);
 }
 
@@ -370,7 +371,7 @@ When("Matt edits its Name Cell to {string} and then to {string}", async function
 Then("Matt sees {string} and Public with Update pending", async function (name: string) {
   const { record, fieldId } = await soleRoom(this);
   assert.equal(record.values[fieldId], name);
-  const status = await waitForStatus(this, "Update pending", true);
+  const status = await waitForStatus(this.driver, "Update pending", true);
   assert.equal(status.completedRevision, this.publicationStatus.completedRevision);
   assert.deepEqual(await yamlRooms(this), this.publicRooms);
 });

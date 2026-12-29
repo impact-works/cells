@@ -148,9 +148,9 @@ async function stopBrowser(server?: BrowserServer) {
   }
 }
 
-export async function openBrowser(viewport: ViewportSize = { width: 1440, height: 900 }, repo?: PublicRepoFixture) {
-  const directory = await mkdtemp(join(tmpdir(), "cells-browser-"));
-  const file = join(directory, "cells.sqlite");
+export async function openBrowser(viewport: ViewportSize = { width: 1440, height: 900 }, repo?: PublicRepoFixture, setupFile?: string) {
+  const directory = setupFile === undefined ? await mkdtemp(join(tmpdir(), "cells-browser-")) : undefined;
+  const file = directory ? join(directory, "cells.sqlite") : setupFile!;
   let browser: Browser | undefined;
   let browserServer: BrowserServer | undefined;
   let context: BrowserContext | undefined;
@@ -223,25 +223,25 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
     await dialog.waitFor({ state: "hidden" });
   }
 
-  async function openTable(target: Page, path: TablePath) {
-    const url = target.url();
+  async function openTable(path: TablePath) {
+    const url = page.url();
     const table = tablePath(path);
     if (!url.endsWith(table)) {
       const database = databasePath(path);
       const inDatabase = url.endsWith(database) || url.includes(database + "/tables/");
-      const link = tables(target).locator(`a[href="${table}"]`);
+      const link = tables(page).locator(`a[href="${table}"]`);
       if (inDatabase && await link.count() === 1) await link.click();
-      else await go(table, target);
+      else await go(table);
     }
-    return observeTable(target, path);
+    return observeTable(page, path);
   }
 
-  async function addRecord(target: Page, path: TablePath, name: string) {
-    await openTable(target, path);
-    const draft = await beginDraft(target, name);
+  async function addRecord(path: TablePath, name: string) {
+    await openTable(path);
+    const draft = await beginDraft(page, name);
     await draft.press("Enter");
     await draft.waitFor({ state: "hidden" });
-    const saved = await observeTable(target, path);
+    const saved = await observeTable(page, path);
     assert.equal(saved.type, "OpenTable");
     const last = saved.records.at(-1);
     const field = saved.fields[0];
@@ -359,19 +359,9 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
       assert.equal(table.name, name);
       return table.id;
     },
-    async addRecord(path, name) {
-      if (!(await review().isVisible())) return addRecord(page, path, name);
-      // Add the intervening Room in a second tab while the review stays open.
-      assert.ok(context);
-      const tab = await context.newPage();
-      try {
-        return await addRecord(tab, path, name);
-      } finally {
-        await tab.close();
-      }
-    },
+    addRecord,
     async editCell(path, recordId, fieldId, value) {
-      assert.equal((await openTable(page, path)).type, "OpenTable");
+      assert.equal((await openTable(path)).type, "OpenTable");
       const cell = nameCellsFor(page).and(page.locator(`tr[data-record-id="${recordId}"] td[data-field-id="${fieldId}"]`));
       await cell.dblclick();
       const draft = editorFor(page);
@@ -392,7 +382,7 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
       await findDatabase(path);
       return visibleEntities(tables(page).getByRole("link"));
     },
-    openTable: (path) => openTable(page, path),
+    openTable,
     restart: () => reopen(),
     async close() {
       try {
@@ -401,7 +391,7 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
         try {
           await stopBrowser(browserServer);
         } finally {
-          await rm(directory, { recursive: true, force: true });
+          if (directory) await rm(directory, { recursive: true, force: true });
         }
       }
     },
