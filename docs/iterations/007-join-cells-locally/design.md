@@ -21,7 +21,7 @@ Matt can send the first Invitation before anyone has joined. He proves control o
 
 | Command | Event | Outcome |
 | --- | --- | --- |
-| `InviteToCells` | `InvitationCreated` | Pending for seven days. Submit one personal link to the test inbox. |
+| `CreateInvitation` | `InvitationCreated` | Pending for seven days. Submit one personal link to the test inbox. |
 | `ReissueInvitation` | `InvitationReissued` | Replace a pending or expired link and start a fresh seven days. |
 | `RevokeInvitation` | `InvitationRevoked` | End a pending Invitation immediately. |
 | `AcceptInvitation` | `InvitationAccepted` | Bind the confirmed DID to the Account. Only the current unexpired link works once. |
