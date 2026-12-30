@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { claraEmail } from "./join.js";
 import { JoinGiven as Given, JoinThen as Then, JoinWhen as When } from "./world.js";
 
-Given("Matt is the configured System administrator", function () {
-  this.setup.configureAdministrator();
+Given("Matt is the configured System administrator", async function () {
+  await this.setup.configureAdministrator();
 });
 
 Given("nobody has joined Cells", async function () {
@@ -27,4 +27,42 @@ Then("Matt sees a pending Invitation with email status {string}", async function
   assert.deepEqual(invitations.map(({ email, status, emailStatus }) => ({ email, status, emailStatus })), [
     { email: claraEmail, status: "Pending", emailStatus },
   ]);
+});
+
+Given("Clara has a pending Invitation from Matt", async function () {
+  await this.setup.inviteClara();
+});
+
+When("Clara chooses a password and accepts after seeing her public username", async function () {
+  await this.driver.acceptClaraInvitation();
+});
+
+Then("Clara sees her Account with no Organizations", async function () {
+  const account = await this.driver.claraAccount();
+  assert.ok(account, "Clara should have an Account after confirming");
+  assert.ok(account.id);
+  assert.deepEqual(account.organizations, []);
+});
+
+Then("Matt sees that Clara accepted the Invitation", async function () {
+  assert.equal(await this.driver.claraInvitationStatus(), "Accepted");
+});
+
+Then("the same link cannot be used again", async function () {
+  assert.equal(await this.driver.claraLinkIsUsable(), false);
+});
+
+Given("Clara joined with email and signed out", async function () {
+  this.originalAccount = await this.setup.claraJoined();
+});
+
+When("Clara signs in with her email and password", async function () {
+  await this.driver.claraSignIn();
+});
+
+Then("she returns to her original Account without an Invitation", async function () {
+  const returned = await this.driver.claraAccount();
+  assert.ok(returned, "Clara should have an Account after signing in");
+  const original = { id: this.originalAccount };
+  assert.equal(returned.id, original.id);
 });

@@ -3,17 +3,17 @@ import { open } from "node:fs/promises";
 import { constants } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 import { createIdentity, type Identity } from "@cells/application";
-import { createJoinHttpServer, loopback, type Frontend } from "@cells/http";
+import { createJoinHttpServer, loopback, type Frontend, type JoinAccounts } from "@cells/http";
 import { createInvitationMcpServer } from "@cells/mcp";
 import { openSQLiteJoinStore } from "@cells/storage/sqlite";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { frontendDirectory, loadFrontend, privateStoreLocation, StartupError } from "./http.js";
-import { submitToLocalInbox, verifyLocalCredentials } from "./identity.js";
+import { createJoinAccounts, submitToLocalInbox } from "./identity.js";
 import { createJoinSessions } from "./join-sessions.js";
 import { reportFailure } from "./diagnostics.js";
 
-export async function listenJoinWeb(sessions: ReturnType<typeof createJoinSessions>, port: number, frontend?: Frontend) {
-  const server = createJoinHttpServer(sessions, frontend ?? await loadFrontend(await frontendDirectory()), reportFailure);
+export async function listenJoinWeb(sessions: ReturnType<typeof createJoinSessions>, accounts: JoinAccounts, port: number, frontend?: Frontend) {
+  const server = createJoinHttpServer(sessions, accounts, frontend ?? await loadFrontend(await frontendDirectory()), reportFailure);
   server.listen(port, loopback);
   await once(server, "listening");
   const address = server.address();
@@ -55,11 +55,12 @@ async function runJoin(file: string, administratorDid: string) {
   const store = await openSQLiteJoinStore(await privateJoinFile(file));
   try {
     const now = () => new Date();
-    const sessions = createJoinSessions(verifyLocalCredentials, now);
-    const web = await listenJoinWeb(sessions, 4175);
+    const origin = () => `http://${loopback}:4175`;
+    const identity = createIdentity({ store, administratorDid, now, origin, emails: store.emails, submit: submitToLocalInbox });
+    const accounts = createJoinAccounts(identity);
+    const sessions = createJoinSessions(accounts.verifyConnection, now);
+    const web = await listenJoinWeb(sessions, accounts, 4175);
     try {
-      const origin = () => web.origin;
-      const identity = createIdentity({ store, administratorDid, now, origin, emails: store.emails, submit: submitToLocalInbox });
       const server = openJoinConnection(identity, sessions, origin);
       const closed = Promise.withResolvers<void>();
       const onClose = server.server.onclose;

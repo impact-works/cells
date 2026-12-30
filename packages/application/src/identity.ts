@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { decideInvitation, invitationStream, invitationStreamPrefix, readInvitation } from "./invitation.js";
+import { decideInvitation, invitationStream, invitationStreamPrefix, readInvitation, requirePendingInvitation } from "./invitation.js";
 import { Unavailable } from "./organization.js";
 import type { StreamStore } from "./store.js";
 
@@ -14,7 +14,7 @@ export type InvitationMessage = { email: string; subject: string; text: string }
 export interface InvitationSummary {
   id: string;
   email: string;
-  status: "Pending" | "Expired";
+  status: "Pending" | "Expired" | "Accepted";
   expiresAt: string;
   emailStatus: InvitationEmailStatus;
 }
@@ -29,33 +29,80 @@ export type IdentityOptions = {
 };
 
 export type VerifiedPrincipal = { did: string };
+export type Account = { id: string; did: string };
 export type Identity = ReturnType<typeof createIdentity>;
+
+const acceptances = new WeakMap<StreamStore, Promise<Account>>();
+const verifierFor = (secret: string) => createHash("sha256").update(secret).digest("hex");
 
 export class InvitationDeliveryUnknown extends Error {
   constructor() { super("Invitation email outcome is unknown"); }
 }
 
 export function createIdentity({ store, emails, administratorDid, now, origin, submit }: IdentityOptions) {
+  const isAdministrator = (did?: string) => Boolean(administratorDid && did === administratorDid);
+
   async function summarize(stream: string): Promise<InvitationSummary> {
     const { events } = await store.read(stream);
     const invitation = readInvitation(events);
     if (!invitation) throw new Unavailable();
-    const { id, email, issuedAt, issue } = invitation;
-    const expiresAt = new Date(Date.parse(issuedAt) + 7 * 24 * 60 * 60 * 1000);
+    const { id, email, issue, expiresAt, account } = invitation;
     return {
       id,
       email,
-      status: now() >= expiresAt ? "Expired" : "Pending",
+      status: account ? "Accepted" : now() >= expiresAt ? "Expired" : "Pending",
       expiresAt: expiresAt.toISOString(),
       emailStatus: await emails.read(id, issue) ?? "Unknown",
     };
   }
 
+  function linkIssue(link: string) {
+    const url = URL.parse(link);
+    const id = url?.pathname.match(/^\/join\/([^/]+)$/)?.[1];
+    if (!url || url.origin !== origin() || url.username || url.password || url.search ||
+        !id || !z.uuid().safeParse(id).success || !/^#[A-Za-z0-9_-]{43}$/.test(url.hash)) throw new Unavailable();
+    return { stream: invitationStream(id), verifier: verifierFor(url.hash.slice(1)) };
+  }
+
+  async function findAccount(verifiedDid: string): Promise<Account | undefined> {
+    for (const stream of await store.listStreams(invitationStreamPrefix)) {
+      const account = readInvitation((await store.read(stream)).events)?.account;
+      if (account?.did === verifiedDid) return account;
+    }
+  }
+
   return {
+    isAdministrator,
+    findAccount,
+    async inspectInvitation(link: string) {
+      const { stream, verifier } = linkIssue(link);
+      const { events } = await store.read(stream);
+      const { id, email } = requirePendingInvitation(events, verifier, now());
+      return { id, email };
+    },
+    async acceptInvitation(link: string, verifiedDid: string): Promise<Account> {
+      const { stream, verifier } = linkIssue(link);
+      const accept = async () => {
+        const { events, version } = await store.read(stream);
+        if (await findAccount(verifiedDid)) throw new Unavailable();
+        const account = { id: randomUUID(), did: verifiedDid };
+        const event = decideInvitation(events, { type: "AcceptInvitation", verifier, acceptedAt: now(), account });
+        await store.append(stream, version, event);
+        return account;
+      };
+      const previous = acceptances.get(store);
+      const current = previous ? previous.then(accept, accept) : accept();
+      acceptances.set(store, current);
+      try {
+        return await current;
+      } finally {
+        if (acceptances.get(store) === current) acceptances.delete(store);
+      }
+    },
     forPrincipal(principal?: VerifiedPrincipal) {
       const did = principal?.did;
       function requireAdministrator() {
-        if (!administratorDid || did !== administratorDid) throw new Unavailable();
+        if (!isAdministrator(did)) throw new Unavailable();
       }
 
       return {
@@ -65,7 +112,7 @@ export function createIdentity({ store, emails, administratorDid, now, origin, s
           const id = randomUUID();
           const issue = 1;
           const secret = randomBytes(32).toString("base64url");
-          const verifier = createHash("sha256").update(secret).digest("hex");
+          const verifier = verifierFor(secret);
           const stream = invitationStream(id);
           const { events, version } = await store.read(stream);
           const event = decideInvitation(events, { type: "CreateInvitation", id, email, issue, issuedAt: now().toISOString(), verifier });

@@ -106,5 +106,5 @@ export function createCells(options: PublishingOptions & { newId: () => string }
   };
 }
 
-export { createIdentity, InvitationDeliveryUnknown, type Identity, type IdentityOptions, type VerifiedPrincipal, type InvitationEmails, type InvitationEmailStatus,
+export { createIdentity, InvitationDeliveryUnknown, type Account, type Identity, type IdentityOptions, type VerifiedPrincipal, type InvitationEmails, type InvitationEmailStatus,
   type InvitationMessage, type InvitationSummary } from "./identity.js";

@@ -107,6 +107,7 @@ test("Invitation management requires the connection's confirmed administrator DI
   const client = await connectServer(t, createInvitationMcpServer(identity, {
     startSignIn: () => "http://127.0.0.1:4175/connect",
     principal: () => principal,
+    signOut() { principal = undefined; },
   }, (...args) => diagnostic.push(args)));
   const call = (name: string, args?: Record<string, string>) => client.callTool({ name, arguments: args });
   assert.ok((await client.listTools()).tools.some(({ name }) => name === "list_invitations"));
@@ -148,4 +149,10 @@ test("Invitation management requires the connection's confirmed administrator DI
     isError: true, content: [{ type: "text", text: "Cells request failed" }],
   });
   assert.deepEqual(diagnostic, [["MCP", "list_invitations", outage]]);
+  storeUnavailable = false;
+  principal = { did: "did:plc:fictionalclara" };
+  const account = await identity.acceptInvitation(personalLink, principal.did);
+  assert.deepEqual((await call("get_account")).structuredContent, { ...account, organizations: [] });
+  assert.deepEqual((await call("sign_out")).structuredContent, { signedOut: true });
+  assert.equal((await call("get_account")).isError, true);
 });

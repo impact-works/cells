@@ -29,6 +29,9 @@ test("Only the current review can bind its identity to a connection, once", asyn
   confirm(pending, second.review);
   assert.deepEqual(connection.principal(), bryan);
   assert.throws(() => confirm(pending, second.review), Unavailable);
+  connection.signOut();
+  assert.equal(connection.principal(), undefined);
+  assert.notEqual(challenge(), pending);
 });
 
 test("Starting over rejects a superseded challenge", async () => {

@@ -2,11 +2,11 @@ import { session } from "../../../scripts/test-resources.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  databaseStream, databaseStreamPrefix, VersionConflict,
+  createIdentity, databaseStream, databaseStreamPrefix, VersionConflict,
 } from "@cells/application";
 import { openAtprotoStreamStore } from "../src/atproto.js";
 import { openMemoryStore } from "../src/memory.js";
-import { openSQLiteStore } from "../src/sqlite.js";
+import { openSQLiteJoinStore, openSQLiteStore } from "../src/sqlite.js";
 import { atprotoTestConfig, created, database, orgStream, sqliteFile, wildflowerId } from "./testing.js";
 
 const table = {
@@ -32,6 +32,27 @@ test("reopens and discovers an Organization and its separate Database in SQLite"
   assert.deepEqual(await reader.read(dbStream), { version: 1n, events: [database] });
   assert.deepEqual(await reader.listStreams("Organization-"), [orgStream]);
   assert.deepEqual(await reader.listStreams(databaseStreamPrefix(wildflowerId)), [dbStream]);
+});
+
+test("Reopening SQLite restores the Account from its accepted Invitation", async (t) => {
+  const file = await sqliteFile(t);
+  const matt = { did: "did:plc:fictionalmatt" };
+  const clara = "did:plc:fictionalclara";
+  let link = "";
+  const options = {
+    administratorDid: matt.did, origin: () => "http://127.0.0.1:4175", now: () => new Date("2026-12-29T20:00:00Z"),
+    async submit({ text }: { text: string }) { link = text.split("\n")[2]!; return "Sent" as const; },
+  };
+  let original;
+  {
+    await using store = await session(openSQLiteJoinStore(file));
+    const identity = createIdentity({ ...options, store, emails: store.emails });
+    await identity.forPrincipal(matt).createInvitation("clara@example.test");
+    original = await identity.acceptInvitation(link, clara);
+  }
+  await using reopened = await session(openSQLiteJoinStore(file));
+  const returned = await createIdentity({ ...options, store: reopened, emails: reopened.emails }).findAccount(clara);
+  assert.deepEqual(returned, original);
 });
 
 const backends = process.env.CELLS_ATPROTO_TEST === "1" ? ["memory", "SQLite", "AT Protocol"] : ["memory", "SQLite"];

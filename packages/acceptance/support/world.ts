@@ -106,10 +106,11 @@ type JoinScenario = {
   setup: JoinFixture["setup"];
   driver?: JoinDriver;
   inbox: JoinFixture["inbox"];
+  originalAccount: string;
 };
-export const JoinGiven = cucumber.Given<Pick<JoinScenario, "setup">>;
+export const JoinGiven = cucumber.Given<Pick<JoinScenario, "setup" | "originalAccount">>;
 export const JoinWhen = cucumber.When<{ driver: JoinDriver }>;
-export const JoinThen = cucumber.Then<{ driver: JoinDriver; inbox: JoinScenario["inbox"] }>;
+export const JoinThen = cucumber.Then<Pick<JoinScenario, "inbox" | "originalAccount"> & { driver: JoinDriver }>;
 
 cucumber.setWorldConstructor(Scenario);
 cucumber.setDefaultTimeout(60_000);
@@ -117,7 +118,7 @@ cucumber.setDefaultTimeout(60_000);
 cucumber.Before<Scenario | JoinScenario>({ timeout: 75_000 }, async function ({ pickle }) {
   if (pickle.uri.endsWith("join-cells.feature")) {
     const world = this as JoinScenario;
-    world.join = await joinFixture(Boolean(world.parameters.driver) || world.parameters.storage === "file");
+    world.join = await joinFixture(Boolean(world.parameters.driver) || world.parameters.storage === "file", world.parameters.driver);
     world.setup = world.join.setup;
     world.inbox = world.join.inbox;
     return;
@@ -131,7 +132,7 @@ cucumber.Before<Scenario | JoinScenario>({ timeout: 75_000 }, async function ({ 
 cucumber.BeforeStep<Scenario | JoinScenario>(async function ({ pickleStep }) {
   if (pickleStep.type === "Context" || this.driver) return;
   if ("join" in this) {
-    this.driver = await this.join.start(this.parameters.driver);
+    this.driver = await this.join.start();
     return;
   }
   if (!this.parameters.driver) {

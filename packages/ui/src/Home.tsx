@@ -6,6 +6,19 @@ import { Notice } from "./Notice.js";
 
 type Props = { organizationId?: string; navigate(path: string): void };
 
+export function EmptyOrganizations({ create }: { create?: () => void }) {
+  return <div className="home-empty">
+    <span className="organization-icon empty-icon" aria-hidden="true" />
+    <h1>No Organizations yet</h1>
+    {create && <>
+      <p>Organizations own the Databases you create.</p>
+      <button className="primary-button" onClick={create}>
+        <span aria-hidden="true">+</span> Create Organization
+      </button>
+    </>}
+  </div>;
+}
+
 export function Home({ organizationId, navigate }: Props) {
   const [creation, setCreation] = useState<"Organization" | "Database">();
   const [unavailable, setUnavailable] = useState(false);
@@ -75,14 +88,7 @@ export function Home({ organizationId, navigate }: Props) {
               </div>
             </>
           ) : (
-            <div className="home-empty">
-              <span className="organization-icon empty-icon" aria-hidden="true" />
-              <h1>No Organizations yet</h1>
-              <p>Organizations own the Databases you create.</p>
-              <button className="primary-button" onClick={() => setCreation("Organization")}>
-                <span aria-hidden="true">+</span> Create Organization
-              </button>
-            </div>
+            <EmptyOrganizations create={() => setCreation("Organization")} />
           )}
         </main>
       </div>

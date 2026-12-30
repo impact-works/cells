@@ -40,7 +40,12 @@ test("Join HTTP only accepts same-origin session writes and exposes no Invitatio
       verified.push(challenge);
       return { handle: identifier, did: "did:plc:fictionalmatt", review: "fictional-review" };
     },
+    review() { assert.fail("This test has no browser Account"); },
     confirm() { assert.fail("A foreign origin cannot confirm a connection"); },
+  }, {
+    async inspectInvitation() { assert.fail("This test has no participant Invitation"); },
+    async acceptInvitation() { assert.fail("This test has no participant Invitation"); },
+    async signIn() { assert.fail("This test has no participant Account"); },
   }, { index: Buffer.from("<head></head>"), assets: new Map() }, (...args) => diagnostic.push(args));
   server.listen(0, loopback);
   await once(server, "listening");

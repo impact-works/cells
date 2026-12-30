@@ -24,6 +24,13 @@ export function createJoinSessions(verifyCredentials: VerifyCredentials, now: ()
     return connection;
   }
 
+  function review(challenge: string, { did, handle }: LocalIdentity) {
+    const pending = waiting(challenge);
+    const review = token();
+    pending.review = { token: review, identity: { did, handle } };
+    return { did, handle, review };
+  }
+
   return {
     connection(origin: () => string) {
       let challenge: string | undefined;
@@ -34,7 +41,7 @@ export function createJoinSessions(verifyCredentials: VerifyCredentials, now: ()
         challenge = undefined;
       }
       return {
-        startSignIn() {
+        startSignIn(path: "/connect" | "/connect/join" = "/connect") {
           if (closed || principal) throw new Unavailable();
           clear();
           challenge = token();
@@ -42,20 +49,18 @@ export function createJoinSessions(verifyCredentials: VerifyCredentials, now: ()
             expiresAt: now().getTime() + 10 * 60 * 1000,
             bind(identity) { principal = identity; clear(); },
           });
-          return `${origin()}/connect#${challenge}`;
+          return `${origin()}${path}#${challenge}`;
         },
         principal: () => principal,
+        signOut() { clear(); principal = undefined; },
         close() { closed = true; clear(); principal = undefined; },
       };
     },
     async verify(challenge: string, identifier: string, password: string) {
-      const connection = waiting(challenge);
-      const { did, handle } = await verifyCredentials(identifier, password);
       waiting(challenge);
-      const review = token();
-      connection.review = { token: review, identity: { did, handle } };
-      return { did, handle, review };
+      return review(challenge, await verifyCredentials(identifier, password));
     },
+    review,
     confirm(challenge: string, review: string) {
       const connection = waiting(challenge);
       if (connection.review?.token !== review) throw new Unavailable();

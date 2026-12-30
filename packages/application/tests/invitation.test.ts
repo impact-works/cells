@@ -6,7 +6,7 @@ import { openMemoryStore } from "./memory.js";
 const matt = { did: "did:plc:fictionalmatt" };
 const email = "clara@example.test";
 
-function administrator(options: Partial<IdentityOptions> = {}) {
+function identity(options: Partial<IdentityOptions> = {}) {
   const attempts = new Map<string, InvitationEmailStatus>();
   return createIdentity({
     administratorDid: matt.did,
@@ -19,8 +19,10 @@ function administrator(options: Partial<IdentityOptions> = {}) {
     },
     async submit() { return "Sent"; },
     ...options,
-  }).forPrincipal(matt);
+  });
 }
+
+const administrator = (options?: Partial<IdentityOptions>) => identity(options).forPrincipal(matt);
 
 test("A refused submission leaves the Invitation pending with failed email", async () => {
   const matt = administrator({ async submit() { return "Failed"; } });
@@ -47,4 +49,18 @@ test("An append failure prevents any submission", async () => {
   });
   await assert.rejects(matt.createInvitation(email), VersionConflict);
   assert.deepEqual(await matt.listInvitations(), []);
+});
+
+test("Competing Invitations cannot create two Accounts for the same DID", async () => {
+  const links: string[] = [];
+  const service = identity({ async submit({ text }) { links.push(text.split("\n")[2]!); return "Sent"; } });
+  const admin = service.forPrincipal(matt);
+  await admin.createInvitation(email);
+  await admin.createInvitation("second@example.test");
+  const did = "did:plc:fictionalclara";
+  const results = await Promise.allSettled(links.map((link) => service.acceptInvitation(link, did)));
+  const accepted = results.filter((result) => result.status === "fulfilled");
+  assert.equal(accepted.length, 1);
+  assert.deepEqual(await service.findAccount(did), accepted[0]?.value);
+  assert.equal((await admin.listInvitations()).filter(({ status }) => status === "Accepted").length, 1);
 });

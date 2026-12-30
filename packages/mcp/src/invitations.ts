@@ -5,8 +5,9 @@ import { z } from "zod";
 import type { ReportFailure } from "./index.js";
 
 export interface InvitationConnection {
-  startSignIn(): string;
+  startSignIn(path?: "/connect" | "/connect/join"): string;
   principal(): VerifiedPrincipal | undefined;
+  signOut(): void;
 }
 
 const input = { error: "Invalid tool arguments" };
@@ -31,6 +32,26 @@ export function createInvitationMcpServer(identity: Identity, connection: Invita
     description: "Open a browser to sign in and approve this assistant connection.",
     inputSchema: z.strictObject({}, input),
   }, () => reply("sign_in", async () => ({ url: connection.startSignIn() })));
+  server.registerTool("join", {
+    description: "Open a browser to join Cells and approve this assistant connection. Keep the personal Invitation link in the browser.",
+    inputSchema: z.strictObject({}, input),
+  }, () => reply("join", async () => ({ url: connection.startSignIn("/connect/join") })));
+  server.registerTool("get_account", {
+    description: "Show the Account and Organizations for this confirmed connection.",
+    inputSchema: z.strictObject({}, input),
+  }, () => reply("get_account", async () => {
+    const principal = connection.principal();
+    const account = principal && await identity.findAccount(principal.did);
+    if (!account) throw new Unavailable();
+    return { ...account, organizations: [] };
+  }));
+  server.registerTool("sign_out", {
+    description: "Sign out of this assistant connection.",
+    inputSchema: z.strictObject({}, input),
+  }, () => reply("sign_out", async () => {
+    connection.signOut();
+    return { signedOut: true };
+  }));
   server.registerTool("create_invitation", {
     description: "Send a personal Invitation to the recipient’s email address.",
     inputSchema: z.strictObject({ email: z.string() }, input),

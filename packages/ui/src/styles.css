@@ -305,3 +305,10 @@ h1, h2, a { overflow-wrap: anywhere; }
   background: var(--canvas);
 }
 .join-identity span { color: var(--muted); }
+.join-home { min-height: calc(100dvh - 58px); }
+.join-account { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.join-account dl { display: grid; gap: 4px; margin: 0; min-width: 0; }
+.join-account dt { color: var(--muted); }
+.join-account dt:not(:first-child) { margin-top: 6px; }
+.join-account dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.join-account button { flex: none; }
