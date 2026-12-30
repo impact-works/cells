@@ -1,8 +1,74 @@
 import assert from "node:assert/strict";
+import dns from "node:dns/promises";
 import { test } from "node:test";
 import { createIdentity } from "@cells/application";
-import { createJoinAccounts, createJoinSessions, listenJoinWeb } from "@cells/host";
+import { createExistingOAuth, createJoinAccounts, createJoinSessions, listenJoinWeb } from "@cells/host";
 import { openMemoryInvitationEmails, openMemoryStore } from "@cells/storage/memory";
+
+test("The OAuth client uses the loopback redirect and verifies a subject with only the atproto scope", async (t) => {
+  const handle = "bryan.example.test";
+  const did = `did:web:${handle}`;
+  const issuer = "https://auth.example.test";
+  const pds = "https://pds.example.test";
+  const redirect = "http://127.0.0.1:4175/api/identity/callback";
+  const authorizations: URLSearchParams[] = [];
+  t.mock.method(dns, "resolveTxt", async () => []);
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    assert.ok(init && "dispatcher" in init, "HTTP discovery and OAuth use the guarded fetch");
+    const request = new Request(input, init);
+    const target = new URL(request.url);
+    switch (request.url) {
+      case `https://${handle}/.well-known/atproto-did`: return new Response(did);
+      case `https://${handle}/.well-known/did.json`:
+        return Response.json({
+          id: did, alsoKnownAs: [`at://${handle}`],
+          service: [{ id: "#atproto_pds", type: "AtprotoPersonalDataServer", serviceEndpoint: pds }],
+        });
+      case "https://bsky.social/.well-known/oauth-protected-resource":
+      case `${pds}/.well-known/oauth-protected-resource`:
+        return Response.json({ resource: target.origin, authorization_servers: [issuer] });
+      case `${issuer}/.well-known/oauth-authorization-server`:
+        return Response.json({
+          issuer, authorization_endpoint: `${issuer}/authorize`, token_endpoint: `${issuer}/token`,
+          pushed_authorization_request_endpoint: `${issuer}/par`, client_id_metadata_document_supported: true,
+          token_endpoint_auth_methods_supported: ["none"], dpop_signing_alg_values_supported: ["ES256"],
+          authorization_response_iss_parameter_supported: true,
+        });
+      case `${issuer}/par`:
+        assert.equal(request.method, "POST");
+        assert.ok(request.headers.has("dpop"));
+        authorizations.push(new URLSearchParams(await request.text()));
+        return Response.json({ request_uri: "urn:ietf:params:oauth:request_uri:fictional", expires_in: 60 }, { status: 201 });
+      case `${issuer}/token`: {
+        const fields = new URLSearchParams(await request.text());
+        assert.equal(fields.get("code"), "fictional-code");
+        assert.equal(fields.get("redirect_uri"), redirect);
+        assert.ok(fields.get("code_verifier"));
+        return Response.json({ access_token: "fictional-token", token_type: "DPoP", sub: did, scope: "atproto" });
+      }
+      default: assert.fail("Unexpected OAuth request");
+    }
+  });
+  await using provider = createExistingOAuth(redirect);
+  const bluesky = await provider.oauth.start();
+  assert.equal(bluesky.did, undefined);
+  const attempt = await provider.oauth.start(handle);
+  assert.equal(attempt.issuer, issuer);
+  assert.equal(attempt.did, did);
+  assert.equal(attempt.url.origin + attempt.url.pathname, issuer + "/authorize");
+  assert.equal(authorizations.length, 2);
+  assert.equal(authorizations[0]!.get("login_hint"), null);
+  const authorization = authorizations[1]!;
+  assert.equal(authorization.get("login_hint"), handle);
+  for (const [request, { state }] of [[authorizations[0]!, bluesky], [authorization, attempt]] as const) {
+    assert.equal(request.get("scope"), "atproto");
+    assert.equal(request.get("redirect_uri"), redirect);
+    assert.equal(request.get("state"), state);
+  }
+  assert.deepEqual(await provider.oauth.complete(new URLSearchParams({
+    state: attempt.state, iss: issuer, code: "fictional-code",
+  })), { did, handle });
+});
 
 test("The default existing-account provider sends only the demo credentials to the loopback PDS", async (t) => {
   const identity = createIdentity({

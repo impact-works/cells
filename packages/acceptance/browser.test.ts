@@ -865,3 +865,16 @@ test("Bryan signs out without ending Clara’s browser session or Matt’s MCP a
   assert.equal((await driver.claraAccount())?.id, clara.id);
   assert.deepEqual((await driver.invitations()).map(({ status }) => status), ["Accepted", "Accepted"]);
 });
+
+test("Clara can sign in to her assistant with email in OAuth mode", async (t) => {
+  const fixture = await joinFixture(false, "browser", {
+    async start() { assert.fail("Clara uses her local credentials"); },
+    async complete() { assert.fail("Clara uses her local credentials"); },
+  });
+  t.after(fixture.close);
+  const original = await fixture.setup.claraJoined();
+  const driver = await fixture.start();
+
+  await driver.claraSignIn();
+  assert.equal((await driver.claraAccount())?.id, original);
+});

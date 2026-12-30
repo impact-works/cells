@@ -88,6 +88,7 @@ function Connection({ route, challenge, joining, approved }: {
   const [review, setReview] = useState<Review>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [existing, setExisting] = useState(false);
 
   async function prepare(getReview: () => Promise<Review>) {
     if (currentRoute() !== route) return;
@@ -123,11 +124,17 @@ function Connection({ route, challenge, joining, approved }: {
     </> : review ? <ConnectionApproval review={review} busy={busy} approve={() => void approve(review)} />
       : joining ? <InvitationJoin challenge={challenge}
       joined={() => prepare(() => request("session/review-account", { challenge }))}
-    /> : oauth() ? <ExistingSignIn purpose={{ kind: "connection", challenge }} />
-      : <Credentials label="Handle or email" busy={busy} submit={(identifier, password) =>
-      prepare(() => request("session/verify", { challenge, identifier, password }))}>
-      <p>Sign in to review the identity your assistant will use.</p>
-    </Credentials>}
+    /> : existing ? <ExistingSignIn purpose={{ kind: "connection", challenge }} back={() => setExisting(false)} />
+      : <>
+        <Credentials label="Handle or email" busy={busy} submit={(identifier, password) =>
+          prepare(() => request("session/verify", { challenge, identifier, password }))}>
+          <p>Sign in to review the identity your assistant will use.</p>
+        </Credentials>
+        {oauth() && <button className="secondary-button" disabled={busy} onClick={() => {
+          setError("");
+          setExisting(true);
+        }}>Continue with an existing AT Protocol account</button>}
+      </>}
     {error && <p role="alert">{error}</p>}
   </Panel>;
 }

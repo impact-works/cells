@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createIdentity, Unavailable, type Account, type InvitationMessage, type InvitationSummary } from "@cells/application";
-import { createJoinAccounts, createJoinSessions, listenJoinWeb, openJoinConnection } from "@cells/host";
+import { createJoinAccounts, createJoinSessions, listenJoinWeb, openJoinConnection, type ExistingOAuth } from "@cells/host";
 import { openMemoryInvitationEmails, openMemoryStore } from "@cells/storage/memory";
 import { openSQLiteJoinStore } from "@cells/storage/sqlite";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -53,7 +53,7 @@ async function openPersonalInvitation(page: Page, link: string) {
   }
 }
 
-export async function joinFixture(file: boolean, profile?: "mcp" | "browser") {
+export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oauth?: ExistingOAuth) {
   const resources = new AsyncDisposableStack();
   const directory = file ? await mkdtemp(join(tmpdir(), "cells-join-")) : undefined;
   if (directory) resources.defer(() => rm(directory, { recursive: true, force: true }));
@@ -100,7 +100,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser") {
           async submit(message) { inbox.messages.push(message); return "Sent"; },
         });
         accounts = createJoinAccounts(identity, {
-          verify,
+          verify, oauth,
           async provision({ email, password: supplied, handle }) {
             assert.equal(email, claraEmail);
             assert.equal(supplied, password);
@@ -415,6 +415,20 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser") {
               return;
             }
             const page = claraPage = await newPage();
+            if (oauth) {
+              claraMcp = await connect();
+              const connection = await claraMcp.handoff("sign_in");
+              await page.goto(connection.href);
+              await page.getByLabel("Handle or email").fill(claraEmail);
+              await page.getByRole("button", { name: "Continue with an existing AT Protocol account" }).waitFor();
+              await page.getByLabel("Password").fill(password);
+              await page.getByRole("button", { name: "Sign in" }).click();
+              await page.getByRole("heading", { name: "Approve assistant connection?" }).waitFor();
+              assert.equal((await claraMcp.tool("get_account")).isError, true);
+              await page.getByRole("button", { name: "Approve connection" }).click();
+              await page.getByRole("heading", { name: "Connection approved" }).waitFor();
+              return;
+            }
             await page.goto(origin());
             await page.getByRole("heading", { name: "Sign in to Cells" }).waitFor();
             await capture(page, "join-sign-in");
@@ -450,7 +464,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser") {
             await claraPage.getByRole("button", { name: "Join Cells" }).click();
           },
           async claraAccount() {
-            if (profile === "mcp") return await claraMcp!.call("get_account") as { id: string; organizations: unknown[] };
+            if (claraMcp) return await claraMcp.call("get_account") as { id: string; organizations: unknown[] };
             const page = claraPage!;
             await page.getByRole("heading", { name: "No Organizations yet" }).waitFor();
             await page.getByText(/^clara-[a-f0-9]{8}\.test$/).waitFor();

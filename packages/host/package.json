@@ -9,7 +9,11 @@
     "./stdio": "./src/stdio.ts"
   },
   "dependencies": {
-    "@atproto/oauth-client-node": "0.7.0",
+    "@atcute/identity-resolver": "3.0.2",
+    "@atcute/identity-resolver-node": "3.0.1",
+    "@atcute/lexicons": "3.0.2",
+    "@atcute/oauth-node-client": "3.2.1",
+    "@atproto-labs/fetch-node": "0.7.0",
     "@cells/application": "0.0.0",
     "@cells/http": "0.0.0",
     "@cells/mcp": "0.0.0",
