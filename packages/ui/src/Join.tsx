@@ -272,51 +272,53 @@ function ExistingSignIn({ purpose, back }: { purpose: IdentityRequest; back?(): 
   </>;
 }
 
+type ReviewStep =
+  | IdentityReviewResult
+  | (Review & { kind: "join-approval"; challenge: string })
+  | { kind: "approved"; offerHome: boolean };
+
 function IdentityReview() {
   const failed = new URLSearchParams(location.search).has("failed");
-  const [review, setReview] = useState<IdentityReviewResult>();
-  const [connection, setConnection] = useState<Review & { challenge: string }>();
-  const [approved, setApproved] = useState(false);
+  const [step, setStep] = useState<ReviewStep>();
   const { busy, error, run, setError } = useJoinAction(failed ? "Couldn’t verify this sign-in." : "");
   useEffect(() => {
     if (failed) return;
     const load = new AbortController();
-    void request<IdentityReviewResult>("identity/review", {}, load.signal).then(setReview)
+    void request<IdentityReviewResult>("identity/review", {}, load.signal).then(setStep)
       .catch(() => { if (!load.signal.aborted) setError("Couldn’t open this sign-in review."); });
     return () => load.abort();
   }, [failed]);
 
-  async function finish(action: "confirm" | "cancel") {
-    if (!review) return;
-    return run("Couldn’t complete this sign-in. Open your Invitation or start sign-in again.", async () => {
-      if (connection) {
-        await request("session/confirm", { challenge: connection.challenge, review: connection.review });
-        setApproved(true);
-      } else {
-        const result = await request<{ challenge?: string; connected?: boolean }>(
-          `identity/${action}`, { review: review.review });
-        if (action === "cancel") location.replace("/");
-        else if (result.challenge) {
-          const { challenge } = result;
-          setConnection({ challenge, ...await request<Review>("session/review-account", { challenge }) });
-        }
-        else if (result.connected) setApproved(true);
-        else location.replace("/");
-      }
-    });
-  }
-
-  if (approved) return <Approved offerHome={Boolean(connection)} />;
-  if (!review) return error ? <><Heading>Sign-in unavailable</Heading><p role="alert">{error}</p><a href="/">Open Cells</a></>
+  if (!step) return error ? <><Heading>Sign-in unavailable</Heading><p role="alert">{error}</p><a href="/">Open Cells</a></>
     : <Heading>Checking sign-in…</Heading>;
+  if (step.kind === "approved") return <Approved offerHome={step.offerHome} />;
+
+  const finish = (action: "confirm" | "cancel") =>
+    run("Couldn’t complete this sign-in. Open your Invitation or start sign-in again.", async () => {
+      if (step.kind === "join-approval") {
+        await request("session/confirm", { challenge: step.challenge, review: step.review });
+        setStep({ kind: "approved", offerHome: true });
+        return;
+      }
+
+      const { challenge, connected } = await request<{ challenge?: string; connected?: boolean }>(
+        `identity/${action}`, { review: step.review });
+      if (action === "cancel") location.replace("/");
+      else if (challenge) {
+        const review = await request<Review>("session/review-account", { challenge });
+        setStep({ ...review, kind: "join-approval", challenge });
+      } else if (connected) setStep({ kind: "approved", offerHome: false });
+      else location.replace("/");
+    });
+
   return <>
-    {connection || review.kind === "connection" ?
-      <ConnectionApproval review={connection ?? review} busy={busy} approve={() => void finish("confirm")} />
+    {step.kind === "join-approval" || step.kind === "connection" ?
+      <ConnectionApproval review={step} busy={busy} approve={() => void finish("confirm")} />
       : <>
-        <Heading>{review.kind === "join" ? "Join with this account?" : "Sign in with this account?"}</Heading>
-        <IdentityDetails {...review} />
+        <Heading>{step.kind === "join" ? "Join with this account?" : "Sign in with this account?"}</Heading>
+        <IdentityDetails {...step} />
         <div className="join-actions">
-          <button className="primary-button" disabled={busy} onClick={() => void finish("confirm")}>{review.kind === "join" ? "Join Cells" : "Sign in"}</button>
+          <button className="primary-button" disabled={busy} onClick={() => void finish("confirm")}>{step.kind === "join" ? "Join Cells" : "Sign in"}</button>
           <button className="secondary-button" disabled={busy} onClick={() => void finish("cancel")}>Cancel</button>
         </div>
       </>}

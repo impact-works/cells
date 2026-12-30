@@ -396,18 +396,30 @@ test("access denial clears an already open private Table", async (t) => {
   await assertAbsent(page, "Wildflower Ski Days", "Kids", "Sam", "Taylor");
 });
 
-test("dismissing a failed Name Cell edit shows a write that already committed", async (t) => {
+test("dismissing a failed Name edit recovers the committed value even if the first refresh fails", async (t) => {
   const app = await session(t);
   const path = await createRoster(app);
   await app.driver.addRecord(path, "Sam");
   const { page } = app;
-  await page.route("**/api/execute", (route) => loseCommittedReply(route, app.origin), { times: 1 });
+  let writes = 0;
+  await page.route("**/api/execute", (route) => {
+    writes++;
+    return loseCommittedReply(route, app.origin);
+  });
 
   const draft = await editName(page, "Sam", "Sammy");
   await draft.press("Enter");
   await button(page, "Retry save").waitFor();
+  await page.route("**/api/query", failRequest, { times: 1 });
   await draft.press("Escape");
+  const message = "Couldn’t refresh the Table before closing the draft.";
+  await page.getByRole("alert").filter({ hasText: message }).waitFor();
+  assert.equal(await draft.getAttribute("aria-describedby"), "save-status");
+  assert.equal(await draft.inputValue(), "Sammy");
+  assert.ok(await button(page, "Retry save").isVisible());
+  await button(page, "Cancel").click();
   await draft.waitFor({ state: "hidden" });
+  assert.equal(writes, 1);
   assert.deepEqual(await nameCellsFor(page).allInnerTexts(), ["Sammy"]);
   assert.ok(await page.getByText("1 record", { exact: true }).isVisible());
 });

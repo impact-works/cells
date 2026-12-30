@@ -1,4 +1,4 @@
-import { useCallback, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useCallback, useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from "react";
 import type { TablePath, TableView } from "@cells/application";
 import { PublicationControl } from "./PublicationControl.js";
 import { execute, isUnavailable, query } from "./client.js";
@@ -21,6 +21,22 @@ type Props = {
 
 function editDraft(cell: Cell, original: string, value = original): Draft {
   return { kind: "edit", ...cell, id: crypto.randomUUID(), original, value, state: "ready" };
+}
+
+function recoveryFor(draft: Draft) {
+  const adding = draft.kind === "add";
+  const retryWrite = adding ? "Retry add" : "Retry save";
+  switch (draft.state) {
+    case "failed":
+      return { message: adding ? "Couldn’t add the record." : "Couldn’t save the Name.", retryLabel: retryWrite };
+    case "refresh-failed":
+      return {
+        message: adding ? "Record added. Couldn’t refresh the Table." : "Name saved. Couldn’t refresh the Table.",
+        retryLabel: "Retry refresh",
+      };
+    case "dismiss-failed":
+      return { message: "Couldn’t refresh the Table before closing the draft.", retryLabel: retryWrite };
+  }
 }
 
 export function Grid({ ref, path, initialTable, onUnavailable }: Props) {
@@ -91,12 +107,8 @@ export function Grid({ ref, path, initialTable, onUnavailable }: Props) {
     }
   }
 
-  const retryRefresh = draft?.state === "refresh-failed";
+  const recovery = draft && recoveryFor(draft);
   const unchanged = draft?.kind === "edit" && draft.state === "ready" && draft.value === draft.original;
-  const message = draft?.state === "failed" ? (draft.kind === "add" ? "Couldn’t add the record." : "Couldn’t save the Name.")
-    : retryRefresh ? (draft?.kind === "add" ? "Record added. Couldn’t refresh the Table." : "Name saved. Couldn’t refresh the Table.")
-    : draft?.state === "dismiss-failed" ? "Couldn’t refresh the Table before closing the draft."
-    : undefined;
 
   function save(focus?: Cell | "add") {
     if (inFlight.current || !draft || composing.current) return inFlight.current;
@@ -126,6 +138,30 @@ export function Grid({ ref, path, initialTable, onUnavailable }: Props) {
   function beginEdit(cell: Cell, original: string, value = original) {
     if (draft || inFlight.current) return;
     setDraft(editDraft(cell, original, value));
+  }
+
+  function handleCellKey(event: KeyboardEvent<HTMLTableCellElement>, cell: Cell, value: string) {
+    if (draft || inFlight.current || event.nativeEvent.isComposing) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "Delete" && value !== "") {
+      event.preventDefault();
+      inFlight.current = finish(editDraft(cell, value, ""), "save", cell);
+    } else if (event.key === "Enter" || [...event.key].length === 1) {
+      event.preventDefault();
+      beginEdit(cell, value, event.key === "Enter" ? value : event.key);
+    }
+  }
+
+  function handleEditorKey(event: KeyboardEvent<HTMLTextAreaElement>, cell: Cell, index: number) {
+    if (event.nativeEvent.isComposing || composing.current) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const recordId = table.records[index + 1]?.id ?? cell.recordId;
+      void save({ recordId, fieldId: cell.fieldId });
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      dismiss();
+    }
   }
 
   const count = table.records.length;
@@ -164,19 +200,9 @@ export function Grid({ ref, path, initialTable, onUnavailable }: Props) {
                     return <td key={fieldId} data-field-id={fieldId} tabIndex={editing ? -1 : 0}
                       className={editing ? "draft-cell" : undefined}
                       onDoubleClick={() => { if (editable) beginEdit(cell, value); }}
-                      onKeyDown={(event) => {
-                        if (!editable || draft || inFlight.current || event.nativeEvent.isComposing) return;
-                        if (event.ctrlKey || event.metaKey || event.altKey) return;
-                        if (event.key === "Delete" && value !== "") {
-                          event.preventDefault();
-                          inFlight.current = finish(editDraft(cell, value, ""), "save", cell);
-                        } else if (event.key === "Enter" || [...event.key].length === 1) {
-                          event.preventDefault();
-                          beginEdit(cell, value, event.key === "Enter" ? value : event.key);
-                        }
-                      }}>
+                      onKeyDown={editable ? (event) => handleCellKey(event, cell, value) : undefined}>
                       {editing ? <textarea ref={activateEditor} rows={1} wrap="off" aria-label="Record name"
-                        aria-describedby={message ? "save-status" : undefined}
+                        aria-describedby={recovery ? "save-status" : undefined}
                         placeholder="Enter a name" value={draft.value} readOnly={draft.state !== "ready"}
                         onChange={(event) => {
                           const value = event.target.value;
@@ -185,17 +211,7 @@ export function Grid({ ref, path, initialTable, onUnavailable }: Props) {
                         onCompositionStart={() => { composing.current = true; }}
                         onCompositionEnd={() => { composing.current = false; }}
                         onBlur={() => { if (draft.state === "ready" && document.hasFocus()) void save(); }}
-                        onKeyDown={(event) => {
-                          if (event.nativeEvent.isComposing || composing.current) return;
-                          if (event.key === "Enter") {
-                            event.preventDefault();
-                            const next = table.records[index + 1]?.id ?? recordId;
-                            void save({ recordId: next, fieldId });
-                          } else if (event.key === "Escape") {
-                            event.preventDefault();
-                            dismiss();
-                          }
-                        }} /> : value}
+                        onKeyDown={(event) => handleEditorKey(event, cell, index)} /> : value}
                     </td>;
                   })}
                 </tr>
@@ -214,13 +230,13 @@ export function Grid({ ref, path, initialTable, onUnavailable }: Props) {
           </table>
           {draft?.state === "saving" && <div className="save-message" role="status">Saving…</div>}
           {draft?.state === "refreshing" && <div className="save-message" role="status">Refreshing Table…</div>}
-          {draft && message && <div className="save-message failed">
-            <span role="alert" id="save-status">{message}</span>
+          {draft && recovery && <div className="save-message failed">
+            <span role="alert" id="save-status">{recovery.message}</span>
             <div className="save-actions">
               <button className="secondary-button" onClick={dismiss}>Cancel</button>
               <button className="primary-button" autoFocus={draft.kind === "add"}
                 onClick={() => void save(draft.kind === "edit" ? draft : "add")}>
-                {retryRefresh ? "Retry refresh" : draft.kind === "add" ? "Retry add" : "Retry save"}
+                {recovery.retryLabel}
               </button>
             </div>
           </div>}
