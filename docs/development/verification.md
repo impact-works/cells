@@ -74,3 +74,4 @@ Keep the results in `verification.md` beside the iteration’s design and plan. 
 - [004 · Rooms on a laptop](../iterations/004-local-atproto/verification.md)
 - [005 · Edit a Cell](../iterations/005-edit-a-cell/verification.md)
 - [006 · Package boundaries](../iterations/006-package-boundaries/verification.md)
+- [007 · Join Cells locally](../iterations/007-join-cells-locally/verification.md)

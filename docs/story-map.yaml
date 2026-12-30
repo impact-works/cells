@@ -4,11 +4,11 @@ summary: |-
 
   **Next priority.** Test how Cells Accounts, Organizations and Sharing work with AT Protocol accounts, Groups and Spaces before adding more Fields. An experiment can use a deferred story without committing it to the first release.
 
-  **[007 · Join Cells locally](iterations/007-join-cells-locally/design.md).** Prove that two invited people can join and return to the same Accounts on a laptop. Include the first release’s **Create an Account** story. Use fictional data and a local test inbox. Keep automated scenarios self-contained and offer an opt-in manual check with real Bluesky sign-in. Edge cases can return an error. No automatic recovery.
+  **[007 · Join Cells locally](iterations/007-join-cells-locally/verification.md).** In the [Invitation demo](demos/join-cells.md), Matt invites Clara and Bryan through MCP. Clara creates a local identity. Bryan uses his existing test identity. Both can sign out and return to their own Accounts. The optional Bluesky sign-in still needs a manual check.
 
   **Later · Hosted pilot.** Run the same invite-only journey at `app.cells.social`. Defer hosting, DNS and outbound email delivery. Keep local setup in the public Cells repository. Decide where to maintain deployment infrastructure when planning the hosted pilot.
 
-  **What works today.** In the [private Table demo](demos/private-table.md), Clara can create an Organization, Database and Table, add records and edit their Names. The demos supply the Accounts. Name is the only Field. Adding and renaming Fields are still open stories.
+  **What works today.** In the [private Table demo](demos/private-table.md), Clara can create an Organization, Database and Table, add records and edit their Names. The Table and View demos supply their own Accounts. Name is the only Field. Adding and renaming Fields are still open stories.
 
   In the [public View demo](demos/public-view.md), Matt can [publish the Rooms Default View](iterations/003-publish-the-rooms-view/design.md) once. New Rooms and [Name edits](iterations/005-edit-a-cell/design.md) then appear automatically under stable public IDs. Tenants stay private. Matt can run the YAML reader to see the changes. An automatic website rebuild is still open.
 
@@ -29,6 +29,8 @@ slices:
       Set up:
         - story: Create an Account
           examples: [Wildflower]
+          delivered: ['007']
+          scope: Join by Invitation in the local demo. The Account starts with no Organizations.
         - story: Create an Organization
           examples: [Wildflower, '606']
           delivered: ['001']
@@ -74,25 +76,33 @@ slices:
           examples: ['606']
           delivered: ['003']
           scope: Run the independent reader to generate YAML with each Room’s public ID and Name.
-  - title: 007 · Join Cells locally (proposed)
+  - title: 007 · Join Cells locally
     stories:
       Set up:
         - story: Invite someone to try Cells
           examples: [Wildflower]
+          delivered: ['007']
           scope: System administrator via MCP. The invitation grants no Organization access.
         - story: Accept an Invitation to Cells
           examples: [Wildflower]
+          delivered: ['007']
         - story: Sign in with an existing AT Protocol account
           examples: [Wildflower]
+          delivered: ['007']
+          scope: Verified with Bryan’s seeded identity on the local PDS.
         - story: Sign back in without the Invitation
           examples: [Wildflower]
+          delivered: ['007']
           scope: One verified AT Protocol DID per Account.
         - story: Check Invitation and email status
           examples: [Wildflower]
+          delivered: ['007']
         - story: Reissue an Invitation
           examples: [Wildflower]
+          delivered: ['007']
         - story: Revoke an Invitation
           examples: [Wildflower]
+          delivered: ['007']
   - title: Proposed follow-ons
     stories:
       Bring in records:

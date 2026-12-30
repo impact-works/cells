@@ -1,6 +1,6 @@
 # Iteration 007 · Join Cells locally
 
-**For review** · [Story map](../../story-map.yaml) · [Examples](../../../features/join-cells.feature) · [Build plan](plan.md)
+**[Try the local demo](../../demos/join-cells.md)** · [Story map](../../story-map.yaml) · [Examples](../../../features/join-cells.feature) · [Build plan](plan.md) · [Verification](verification.md)
 
 ## What Matt can try on his Mac
 
@@ -30,7 +30,7 @@ Opening the link or cancelling sign-in leaves it usable. Recheck the issue and e
 
 Matt can list Invitations and inspect one. Show the current email attempt separately. **Sent** means the inbox accepted it. **Failed** means it refused. Report an error if the outcome is unknown. Matt can reissue. No automatic reminders, open tracking or click tracking.
 
-## Proposed implementation
+## Implementation
 
 **One local process.** The [current launchers](../../../packages/host/src/) pick one Account at startup. Leave those demos alone. In 007 the assistant launches a stdio MCP server that also starts the loopback web app. One process owns the store. Closing the client ends that run. Give each browser session and the MCP connection its own identity. Require explicit browser confirmation to sign in the assistant. Signing in in another tab cannot change its permissions.
 

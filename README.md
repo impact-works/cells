@@ -13,8 +13,9 @@ We’re building Cells so you can
 
 ## Try it
 
-Cells is in early development. Two local demos show what’s working today. **Use fictional data only.**
+Cells is in early development. Three independent local demos show what’s working today. **Use fictional data only.**
 
+- **[Join Cells](docs/demos/join-cells.md)** — Invite people through MCP. Join by email or with an existing AT Protocol identity and return to the same Account.
 - **[A private table](docs/demos/private-table.md)** — Create a database and edit cells through a browser or MCP.
 - **[A public view](docs/demos/public-view.md)** — Publish records on AT Protocol and read them independently of Cells. Edit a cell and see the change in another tool.
 
