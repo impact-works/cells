@@ -72,5 +72,6 @@ Changing the signed-in person, losing a creation reply, revoking a permission or
 **Interfaces:** Read-only permission from task 1, inspection from task 2 and task 3’s signed-in server. Launch with `npm run organizations` and exercise with `npm run test:organizations`.
 
 - [x] Check `assert.deepEqual(discovered, expected)` outside a child given only the Group location and separate read-only connection. Test write refusal and missing attribution. Verify a browser and connected assistant on local services.
-- [ ] Document launch, stop, restart and explicit reset. Exercise persistent services with Compose on CI. Leave real Bluesky and Mac observations separate.
-- [ ] Run `npm run verify` and the live check. Record revision, results and limits, update the map and ledger with verified outcomes only and commit.
+- [x] Document launch, stop, restart and explicit reset. Leave real Bluesky and Mac observations separate.
+- [ ] Exercise persistent services with Compose on CI after approval to publish the branch.
+- [x] Run `npm run verify` and the live check. Record revision, results and limits, update the map and ledger with verified outcomes only and commit.

@@ -6,7 +6,9 @@ Try the [008 example](../iterations/008-create-an-organization-locally/design.md
 
 Use Node.js 24, npm and Docker Desktop with Compose v2 or later. Start Docker Desktop. The pinned Group Host runs as Linux AMD64, so Apple silicon needs x86 emulation. Stop any overlapping demo first. Cells uses local ports 4175, 8025, 2583 and 42600. This demo keeps its own state, separate from 007.
 
-Use fictional data and a throwaway password. Anyone who can reach the local test inbox can open outstanding Invitations. From the project root run
+**Use only fictional data and a throwaway password.** The demo identity service has [known dependency warnings](../iterations/008-create-an-organization-locally/verification.md#dependency-checks). Keep the demo on your machine. Anyone who can reach the test inbox can open outstanding Invitations.
+
+From the project root run
 
 ```sh
 npm ci

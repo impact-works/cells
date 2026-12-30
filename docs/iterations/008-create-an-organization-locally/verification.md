@@ -1,6 +1,6 @@
 # 008 · Create an Organization locally
 
-Clara created an Organization and reopened its empty Database on Linux. With Cells stopped, a second process read both from the same Group Host and identified the creator. Try the [Mac walkthrough](../../demos/organizations.md) or see the [approved design](design.md), [plan](plan.md) and [examples](../../../features/create-organization.feature).
+In the Clara example on Linux, a fictional founder created an Organization and reopened its empty Database. With Cells stopped, a second process read both from the same Group Host and identified the creator. Try the [Mac walkthrough](../../demos/organizations.md) or see the [approved design](design.md), [plan](plan.md) and [examples](../../../features/create-organization.feature).
 
 ## What ran on 29 December 2026, Vancouver time
 
@@ -11,9 +11,26 @@ The branch started from 007 at `9b5b671`. The launcher and live checks first ran
 - In a separate native run, the test paused after closing Cells. We restarted the identity service, including the PDS and local directory, and the Group Host using the same data directories. Fresh sign-in, independent reading and reopening the same Database address passed. Mailpit stayed up. This run substituted the native restart for the container commands.
 - The interrupted-setup tests keep incomplete work hidden and prevent duplicate Groups on retry. The live test also revokes the actual grant. Initially this made the whole list fail. Cells now treats the rejected grant as unavailable and omits that Organization. A repeated assistant creation returned the same ID.
 
-## Could an old tab create something for the wrong Account?
+## What changed after review?
 
-An HTTP test first reproduced a stale form submitting successfully after a change of Account. Each tab now sends the ID it showed and the server checks it against the active session. The live test left Clara’s form open, switched to Bryan in another tab, submitted the old form and checked Bryan’s home after a reload. The submission failed and Bryan still had no Organizations. Clara’s Database address was unavailable to him. He could create his own Organization with the same name.
+At `297f830`, all nine focused tests passed, including both live tests. A separate rerun with the native restart passed both live tests again. The test harness changed only the Docker stop and start commands to wait for the native processes to stop and restart.
+
+- A stale tab could submit Clara’s form after the browser switched to Bryan. Each tab now sends the Account ID it showed and the server checks it against the session. The live test also verified that Clara’s unfinished form and open Database disappeared from the old tabs. Bryan could not open Clara’s saved address. While both identically named Organizations were active, Clara’s assistant could open her Database and could not list Bryan’s Databases.
+- The provider scope parser initially rejected the requested service permissions. It now recognises both operations on the advertised Group Host. A completed request can be retried without asking for consent again. Denial and identity changes still block creation.
+- When one Group was unreachable, the list looked complete. Cells now flags partial results and keeps healthy Organizations available. A browser check also verified that sign-out remains available when the home query fails.
+- In a separate manual check, we used `bryan.test` to provision a fresh Group and called `org.atgrp.internal.getGroup`. The founder saw one member, the admin and member roles and an invite-only policy. A second identity could not see the name or membership. An anonymous caller saw the Group DID and opaque handle. The exact member count and role check remains manual.
+
+## Checking the source download
+
+A fresh extraction of `83e27d5` passed the native restart check with a clean install of the demo identity service. In the regular suite, five MCP scenarios failed before the UI build. An existing build had hidden an unnecessary dependency in the [fixture](../../../packages/acceptance/support/organization-fixture.ts). The assistant needs the HTTP approval endpoints alone, so its fixture now supplies empty frontend assets. The browser still loads the real build. All six Organization scenarios then passed through MCP without any built UI.
+
+We compared every source file to the Git archive of `250cb64` and ran `npm run verify -- --archive 250cb64456c999e18df79020d62f00ad3d8ec2e4` without a previous UI build. All checks passed, including 111 unit tests, 32 scenarios in each of the four profiles, 32 browser interaction tests, the landing page and the root audit. Only the MCP fixture changed between the last native restart and this run.
+
+## Dependency checks
+
+Adding the demo PDS permission parser to the Cells test dependencies brought in an older Zod. The [permission check](../../../demo/check-organization-scope.mjs) now runs with the parser that the demo PDS already installs. We ran it directly in a clean install of the identity image’s Node dependencies. It rejected the incorrectly escaped service address and accepted the actual scope. The Cells unit test checks the exact request independently.
+
+We audited the operator app and the separate demo service with `npm audit --json`. The root install reported zero findings. The demo lockfiles at `9b5b671` and `83e27d5` both reported 49 affected packages, with the same paths, severities and advisory IDs. npm classified one as critical, 46 high and two moderate. These counts include dependent packages. We have not established exploitability. Keep the demo local and use fictional data.
 
 ## Still to check
 
