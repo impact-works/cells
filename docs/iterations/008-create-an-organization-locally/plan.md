@@ -10,7 +10,7 @@
 
 **Spec:** [Iteration design](design.md)
 
-**Delivery.** [Verified locally](verification.md). Docker, Mac and real Bluesky checks remain open.
+**Delivery.** [Verified locally and with Docker Compose on Ubuntu](verification.md). The Mac walkthrough and real Bluesky consent remain open.
 
 **Iteration:** [Two stories](../../story-map.yaml) with [008 examples](../../../features/create-organization.feature) and the [first Database](../../../features/private-table.feature). Stop at an empty Database. Matt retains decisions about joining, recovery, migration and any alternative if external consent fails.
 
@@ -73,5 +73,5 @@ Changing the signed-in person, losing a creation reply, revoking a permission or
 
 - [x] Check `assert.deepEqual(discovered, expected)` outside a child given only the Group location and separate read-only connection. Test write refusal and missing attribution. Verify a browser and connected assistant on local services.
 - [x] Document launch, stop, restart and explicit reset. Leave real Bluesky and Mac observations separate.
-- [ ] Exercise persistent services with Compose on CI after approval to publish the branch.
+- [x] Exercise persistent services with Compose on CI after approval to publish the branch.
 - [x] Run `npm run verify` and the live check. Record revision, results and limits, update the map and ledger with verified outcomes only and commit.

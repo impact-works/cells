@@ -32,8 +32,12 @@ Adding the demo PDS permission parser to the Cells test dependencies brought in 
 
 We audited the operator app and the separate demo service with `npm audit --json`. The root install reported zero findings. The demo lockfiles at `9b5b671` and `83e27d5` both reported 49 affected packages, with the same paths, severities and advisory IDs. npm classified one as critical, 46 high and two moderate. These counts include dependent packages. We have not established exploitability. Keep the demo local and use fictional data.
 
+## Docker Compose on 30 December 2026
+
+Both jobs in the [GitHub Actions run for `42f6ccc`](https://github.com/impact-works/cells/actions/runs/52767393932) passed on Ubuntu 24.04. The [Organizations job](https://github.com/impact-works/cells/actions/runs/52767393932/job/163323166911) ran `npm run test:organizations`. After Clara created the Database, the test stopped Cells and recreated the containers with their existing volumes. A fresh reader identified the Database and its creator with a separate read-only grant. The Group Host refused a write. Clara signed back in and opened the original Database address.
+
 ## Still to check
 
-- Docker Compose 5.8.1 validated `demo/organizations.compose.yaml` with `config --quiet`. This host has no Docker engine. The [CI job](../../../.github/workflows/rooms.yml) runs `npm run test:organizations` with container recreation. The branch has not been published or run in CI. A Mac run is also outstanding.
+- Try the [Mac walkthrough](../../demos/organizations.md) with Docker Desktop.
 - The existing-identity test uses `bryan.test`. The consent tests use a substitute provider and cover denial, identity changes, session loss and replay. A real Bluesky sign-in and approval for a local Group Host require an authorised trial. No public write is part of the Organization grant.
 - This verifies reading the same Group on its existing host. It leaves moving the Group, recovering access and inviting Bryan into Clara’s Organization for later.

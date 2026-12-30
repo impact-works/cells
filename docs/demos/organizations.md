@@ -17,6 +17,12 @@ npm run organizations
 
 The first run builds the app and downloads the service images. Leave the terminal running. The launcher sends two Invitations to [Mailpit on your Mac](http://127.0.0.1:8025). For a returning Account, go straight to [Cells on your Mac](http://127.0.0.1:4175).
 
+## What does the first run create?
+
+The [local identity service](../../demo/organization-identity.mjs) creates `matt.test` for the System administrator and `bryan.test` for someone who already has an identity. The [launcher](../../scripts/organizations.mjs) uses the administrator’s authority to invite Clara and Bryan through Cells. Each gets an Invitation in the test inbox.
+
+Clara creates her identity when she joins by email. She starts with an empty home so you can create Wildflower and its Database yourself. Restarting preserves them. The [Rooms example](public-view.md) has its own sample records and runs separately.
+
 ## Create Wildflower as Clara
 
 1. Open the newest Invitation to `clara@example.test`. Follow its link, choose **Continue with email**, choose a fictional password and select **Join Cells**.
