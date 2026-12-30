@@ -12,6 +12,21 @@ const claraDid = "did:plc:fictionalclara";
 const email = "clara@example.test";
 const password = "fictional-password";
 
+test("A long email name suggests a handle within the local PDS limit", async () => {
+  let link = "";
+  const identity = createIdentity({
+    administratorDid: matt.did,
+    origin: () => "http://127.0.0.1:4175",
+    now: () => new Date("2026-12-29T20:00:00Z"),
+    store: openMemoryStore(),
+    emails: openMemoryInvitationEmails(),
+    async submit({ text }) { link = text.split("\n")[2]!; return "Sent"; },
+  });
+  await identity.forPrincipal(matt).createInvitation("christopher@example.test");
+  const { handle } = await createJoinAccounts(identity).inspectInvitation(link);
+  assert.match(handle, /^[a-z0-9-]{1,18}\.test$/);
+});
+
 async function fixture(t: TestContext, failure?: "provider" | "commit" | "expiry") {
   let origin = "";
   let link = "";

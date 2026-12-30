@@ -34,7 +34,7 @@ export function createJoinAccounts(identity: Identity, {
 }: { provision?: ProvisionIdentity; verify?: VerifyCredentials } = {}) {
   async function inspectInvitation(link: string) {
     const { email, id } = await identity.inspectInvitation(link);
-    const local = email.split(/[+@]/, 1)[0]!.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 24).replace(/^-+|-+$/g, "");
+    const local = email.split(/[+@]/, 1)[0]!.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 9).replace(/^-+|-+$/g, "");
     return { email, handle: `${local || "member"}-${id.slice(0, 8)}.test` };
   }
 
