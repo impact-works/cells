@@ -33,6 +33,7 @@ Identity and Access covers joining Cells and signing in. In the [Join demo](demo
 The [private Table demo](iterations/001-first-private-table/design.md) makes the creator administrator. The [Rooms demo](iterations/003-publish-the-rooms-view/design.md) supplies both Organization and administrator.
 
 - **Organization** — Owns Databases independently of who administers it.
+- **Organization administrator** — Someone authorised to manage all of an Organization’s Databases and decide who can access them.
 - **Permission** — What someone may see or change.
 - **Share** (planned) — Let a person, Organization or group read or edit selected data, down to one cell.
 

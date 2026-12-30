@@ -6,6 +6,8 @@ summary: |-
 
   **[007 · Join Cells locally](iterations/007-join-cells-locally/verification.md).** In the [Invitation demo](demos/join-cells.md), Matt invites Clara and Bryan through MCP. Clara creates a local identity. Bryan uses his existing test identity. Both can sign out and return to their own Accounts. The optional Bluesky sign-in still needs a manual check.
 
+  **[008 · Create an Organization locally](iterations/008-create-an-organization-locally/design.md).** From her empty home after 007, Clara creates Wildflower and its first Database. A fresh installation of Cells must be able to open the same Database and identify which Account created it from Wildflower’s own records. Bryan can create his own Organization with his Bluesky identity. Leave Bryan joining Clara’s Wildflower for later. The [008 examples](iterations/008-create-an-organization-locally/create-organization.feature) build on [creating the first Organization and Database](../features/private-table.feature) with a real local Group Host.
+
   **Later · Hosted pilot.** Run the same invite-only journey at `app.cells.social`. Defer hosting, DNS and outbound email delivery. Keep local setup in the public Cells repository. Decide where to maintain deployment infrastructure when planning the hosted pilot.
 
   **What works today.** In the [private Table demo](demos/private-table.md), Clara can create an Organization, Database and Table, add records and edit their Names. The Table and View demos supply their own Accounts. Name is the only Field. Adding and renaming Fields are still open stories.
@@ -34,6 +36,7 @@ slices:
         - story: Create an Organization
           examples: [Wildflower, '606']
           delivered: ['001']
+          scope: The private Table demo supplies the creator’s Account and stores the Organization locally.
         - story: Create a Database
           examples: [Wildflower, '606']
           delivered: ['001']
@@ -103,6 +106,16 @@ slices:
         - story: Revoke an Invitation
           examples: [Wildflower]
           delivered: ['007']
+  - title: 008 · Create an Organization locally (approved)
+    stories:
+      Set up:
+        - story: Create an Organization with a private Space
+          examples: [Wildflower]
+          scope: The first administrator creates a Database and reopens it after signing back in.
+      Use the changes:
+        - story: Open a Database in a fresh installation of Cells
+          examples: [Wildflower]
+          scope: Check the original IDs and which Account created the Database. The Group stays on the same host.
   - title: Proposed follow-ons
     stories:
       Bring in records:
@@ -176,7 +189,9 @@ examples: |-
 
   **Deferred private Table projection.** Revisit storing current Table records in a Space when an authorised app needs to read them directly without replaying Cells events.
 
-  **Deferred data portability.** If NCLT chooses another provider, an administrator can take its data there and verify that the records and Links still work. Clara can set up Wildflower and invite people by email without choosing a host or learning AT Protocol.
+  **Data portability · Founder decision.** People can use Cells and take their data to another provider without having to learn AT Protocol. Make the technical details available to people who want them. Clara can set up Wildflower and invite people by email without choosing a host.
+
+  **Data portability · Proposed example.** NCLT chooses a different provider running Cells. After the move, an administrator can open the same Database, follow a Link, inspect an earlier edit and check that the same rules and Permissions still apply. The new provider can do this without reading the old provider’s local files. See the [portability goal](../landing-page/worker/home.html#ownership) and [independent checks in E6](discovery/experiments.md#e6--can-other-tools-and-hosts-honour-the-rules-h11-h12-h17).
 
   **007 · Invitations · Founder decision.** Matt connects to the Cells administration MCP server as a system administrator and asks Cells to invite Clara and Bryan separately. Cells emails each person a personal invitation. System administration is MCP-only. There is no administration UI or command-line tool. Being an Organization administrator alone does not let someone invite people to the pilot.
 
@@ -200,7 +215,19 @@ examples: |-
 
   **007 · Local checks.** In the fully local run, Clara creates an Account on the local PDS and Bryan uses an existing test account. They sign out and return without reusing their Invitations. In a separate manual run, Matt tries Bryan’s journey using his own Bluesky account. Cells requests identity only. Invitations, the test inbox and Cells data stay local. This checks external sign-in. Access to an Organization’s Group and private Space is a separate experiment.
 
-  **Wildflower · Proposed identity experiment.** Joining the pilot gives Bryan no access to Wildflower. After he accepts Clara’s separate invitation to administer Wildflower, he adds a fictional Kid. Clara sees the record. The [private history](adrs/0007-organization-event-storage.md) identifies Bryan as the person who added it and stays in Wildflower’s repository in its private Space. An unrelated Account still cannot open Kids.
+  **008 · Wildflower · Example.** Clara signs in with the Account she created by email. From **No Organizations yet** she chooses **Create Organization** and enters just **Wildflower**. Cells assigns the Group’s handle and sets up its private Space on the local Group Host. Clara sees Wildflower with no Databases. She is its first Organization administrator.
+
+  **008 · Agreed example with the same name.** Bryan signs in with Bluesky. He can create his own Organization called Wildflower even though Clara has already used that name. Cells assigns a different handle. Each sees only their own Wildflower.
+
+  **008 · First Database.** Clara creates **Wildflower Ski Days**. After restarting Cells and signing back in, she can open the same Database from Wildflower. Check that [Database history](adrs/0007-organization-event-storage.md) lives in Wildflower’s private Space and identifies Clara’s Account. Matt’s System administrator role alone gives him no access, even with a direct link.
+
+  **008 · Independent check.** Stop the first installation. Give a fresh installation authorised read access to the same Group and private Space. It starts without the first installation’s files, Invitations, Account lookup or example data. It must discover Wildflower and open Wildflower Ski Days with their original Cells IDs. It must also identify Clara’s original Account as the one that created the Database. Compare the results with the originals outside the fresh installation. Never supply the expected names or Cells IDs as inputs. The Group Host and Clara’s identity provider stay available.
+
+  **008 · Agreed counterexample.** If the evidence linking the creator’s Account to a person is missing, Cells can report the recorded Account ID but cannot name the person. Neither the current administrator nor the person who granted access is necessarily the creator.
+
+  **008 · Agreed interruption.** The Group Host creates the Group but cannot set up the private Space. Clara sees that setup could not finish. Wildflower stays off her home screen. Repeating the same request must never create a second Group. Leave repairing incomplete setup for later.
+
+  **Wildflower · Deferred second administrator.** Joining the pilot gives Bryan no access to Wildflower. After he accepts Clara’s separate invitation to administer Wildflower, he adds a fictional Kid. Clara sees the record. The [private history](adrs/0007-organization-event-storage.md) identifies Bryan as the person who added it and stays in Wildflower’s repository in its private Space. An unrelated Account still cannot open Kids.
 
   **Wildflower · First release.** Clara signs up by email, creates Wildflower and sets up the **Wildflower Ski Days** Database. She defines **Kids** and **Seasons**, enters `2026–2027` as a Season and links Sam to it. After entering a few names, she adds a Text Field called **DOB** and renames it **Date of Birth**. The new cells start blank.
 
@@ -246,7 +273,24 @@ rules: |-
   - After seven days a pending Invitation reads as **Expired** without a scheduled event. A system administrator can reissue a pending or expired Invitation (`ReissueInvitation` → `InvitationReissued`), invalidating the previous link and starting a fresh seven days, or revoke a pending Invitation (`RevokeInvitation` → `InvitationRevoked`). **Accepted** and **Revoked** are final.
   - A system administrator can list Invitations or inspect one through MCP. Show the current email submission separately. **Sent** means the email provider accepted it. **Failed** means submission failed. Neither confirms inbox delivery. Defer delivery and bounce notifications, automatic reminders and bulk invitations. Avoid tracking opens and clicks.
 
+  **008 · Organization creation · Founder decisions**
+
+  - A person can create and return to their own Organization whether their identity comes from Bluesky or the Cells PDS.
+  - The person creating an Organization supplies only its name. Cells assigns the Group’s handle automatically. Neither the browser nor MCP asks the person to choose or confirm a handle.
+  - Include creating and reopening the first Database and the independent check in 008. Moving the Group to a different host and recovering after a host disappears are separate experiments.
+  - Keep the operator’s Invitations, Account registrations and email submission status in SQLite for 008. Wildflower must travel without those records. Cells can use local read models that it can rebuild.
+  - Run the regular Cells application in local development. Supply fictional people and example records as development seed data. Keep scenario-specific behaviour out of the application.
+
+  **008 · Agreed rules**
+
+  - Use `provisionGroup` on the local Group Host. Keep Cells IDs independent of DIDs and handles. Record the first administrator’s Account ID and verified DID together in Wildflower’s private history so a fresh installation can attribute earlier work. Check current Group permissions separately.
+  - Verify on Matt’s Mac that Docker Compose starts the local PDS, identity directory, Group Host and Mailpit. Seed the identities needed to get started. Clara creates Wildflower through Cells. Starting development again should preserve what she created. Keep reset explicit.
+  - Use an opaque Group handle independent of the Organization name and creator. Keep the Group profile and membership private. An anonymous reader may discover the Group’s handle and DID. Check that the reader cannot discover Clara, the name Wildflower or any Database details from the Group’s public data.
+  - Show the Organization to its first Organization administrator once Cells can use the private Space. The same rules apply in the browser and through MCP. Signing back in restores access to the same Organization and Databases.
+
   **First release · Data and Sharing**
+
+  - **Founder decision.** Publish as the Organization. Keep membership and individual attribution private by default. Require an explicit choice before associating a person’s identity with public content.
 
   - The first release supports four Field types — **Text**, **Number**, **Date** and **Linked record**. Checkbox, Single select, Multiple select and Currency are out of scope.
   - Every Linked record Field allows multiple Links in both directions. Adding a Link preserves existing Links. The first release has no setting to limit a Field to one Link.
@@ -263,6 +307,7 @@ rules: |-
   - The design assumes Cells runs its own PDS and Group Host. Cells handles hosting and private Spaces behind the scenes. People can sign up and accept invitations by email. Use fictional data until the [independent checks in E6](discovery/experiments.md#e6--can-other-tools-and-hosts-honour-the-rules-h11-h12-h17) pass. Only then can a trial with real private records begin.
 
 openQuestions: |-
+  - **Data portability (Matt).** If Cells disappears, should Wildflower be able to recover its identity and private data without our help? What would Clara need to have arranged in advance for Wildflower and for her own sign-in?
   - **Hosted pilot · Infrastructure.** Should deployment configuration for `app.cells.social` live in a separate private repository?
   - **Wildflower · Sharing.** Which Permissions come from the Organization’s AT Protocol Group, and which does Cells decide for a shared View? What happens to an open session when a role changes?
   - **Wildflower · Record history.** Should the current records for a shared View live in a separate AT Protocol Space from the private event history? Who needs access to that history?
