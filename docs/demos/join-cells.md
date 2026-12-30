@@ -32,7 +32,7 @@ Ask the assistant to invite `clara@example.test`. Check the Invitation is **Pend
 
 ## Join by email as Clara
 
-Open the link in Clara’s message, choose **Continue with email** and check the proposed public username. Enter a fictional password and choose **Join Cells**. Note the Account ID next to **No Organizations yet**. Sign out, then sign in with `clara@example.test` and that password. Check that the ID matches. The original Invitation now shows **Invitation unavailable**.
+Open the link in Clara’s message and choose **Continue with email**. Check the invited address, enter a fictional password and choose **Join Cells**. Clara doesn’t need to choose a username. Check that **Signed in as** shows `clara@example.test` and note the Account ID on the empty home screen. Sign out and sign back in with that email address and password. Check that the email and Account ID match. The original Invitation now shows **Invitation unavailable**.
 
 ## Join with Bryan’s seeded account
 
@@ -46,7 +46,7 @@ Invite `alex@example.test`. Ask the assistant to reissue that Invitation. The fi
 
 ## Try the participant MCP tools
 
-The demo supports one assistant connection at a time. Ask the assistant to sign out with `sign_out` before switching people. Start `sign_in` and sign in as Clara in her browser. Approve the connection and ask for your Account ID. It should match Clara’s. The assistant can no longer list Invitations.
+The demo supports one assistant connection at a time. Ask the assistant to sign out with `sign_out` before switching people. Start `sign_in` and sign in as Clara in her browser. Check that the approval shows Clara’s email. Approve the connection and ask for your Account ID. It should match Clara’s. The assistant can no longer list Invitations.
 
 To join through the assistant instead, start `join` while signed out and use a fresh Invitation. Paste the personal link in the browser, then approve the connection after joining.
 

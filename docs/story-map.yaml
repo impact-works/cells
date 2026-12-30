@@ -182,11 +182,13 @@ examples: |-
 
   **007 · Following up.** Matt asks which Invitations are still pending. Clara has accepted hers. Bryan’s email shows **Sent**, but he can’t find it. Matt reissues Bryan’s Invitation. Only the new link works. If Matt revokes the Invitation before Bryan accepts, neither link works.
 
-  **007 · Proposed signup.** Each link opens the same choice. Clara chooses **Continue with email**, sets a password for the invited address and sees her proposed public username before creating her Account. Bryan chooses **Continue with Bluesky** and checks the account Bluesky returns before accepting. People using another AT Protocol provider can enter their handle. Cells can offer all three choices without sending the invited address to Bluesky.
+  **007 · Signup.** Clara chooses **Continue with email** and sets a password for the invited address. She sees her email address when signed in and when approving an assistant connection. Bryan chooses an existing AT Protocol account and reviews the returned identity before accepting. The local demo uses a seeded account. In optional OAuth mode Bryan can choose **Continue with Bluesky** or enter a handle. Cells keeps the Invitation details local.
 
   Each link works once, expires after seven days and stays usable if the person cancels sign-in. Both start with an empty home screen. See the [signup precedents](discovery/learning-log.md#pilot-signup--27-december-2026).
 
   **007 · Returning to Cells.** Clara signs back in with her email and password. Bryan signs back in with Bluesky. Both return to their original Accounts without the Invitation. Bryan’s invitation email alone gives him no way to sign in to the Account he created with Bluesky.
+
+  **Personal handles · Founder decision.** Cells generates an opaque handle for Clara from the outset, independently of her name and email address. She neither sees nor chooses it at signup. Cells keeps this handle and her DID out of her ordinary journey. On a public network, [the PLC directory retains past handles](https://web.plc.directory/spec/v0.1/did-plc#privacy-and-security-concerns) even after a rename.
 
   **Deferred · Passwordless sign-in.** On a new device, Clara requests a fresh magic link, confirms and returns to the same Account with the same DID. Her original Invitation stays spent. Investigate provider-level sign-in, including [Selfsurf’s ePDS](https://self.surf/docs) as an example using email codes. No provider change is planned for 007.
 

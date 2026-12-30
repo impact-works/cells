@@ -22,11 +22,11 @@ Within a Database, [Table, Field and record IDs must be distinct](../packages/ap
 
 # Identity and Access
 
-Identity and Access covers joining Cells and signing in. The demos supply the Account. [Sharing](#sharing) determines what that Account can do in each Organization.
+Identity and Access covers joining Cells and signing in. In the [Join demo](demos/join-cells.md), people accept an Invitation to create an Account. The private Table and Rooms demos supply the Account. [Sharing](#sharing) determines what that Account can do in each Organization.
 
 - **Account** — The identity Cells checks for access to Organizations, tied to one verified AT Protocol DID in [007](story-map.yaml).
-- **System administrator** (planned) — Someone authorised to administer Cells itself, including inviting people to the pilot through MCP.
-- **Invitation** (planned) — A personal offer to join Cells that grants no access to any Organization.
+- **System administrator** — Someone authorised to administer Cells itself, including inviting people to the pilot through MCP.
+- **Invitation** — A personal offer to join Cells that grants no access to any Organization.
 
 # Sharing
 
