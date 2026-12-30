@@ -6,7 +6,9 @@ Matt invited Clara and Bryan through MCP. Clara joined by email and Bryan used h
 
 ## Automated checks · 29 December 2026
 
-A clean Git archive of `f181367d6f54b3a84de0d173a0d74a9f7250b24f` passed `npm run verify -- --archive f181367d6f54b3a84de0d173a0d74a9f7250b24f` on Linux with Node 24.21.0 and Chromium 156.0.8078.4. The run included the revised email journey and excluded working-tree changes. The earlier full run at `724e5eb` also passed with the original signup behaviour. The [verification runner](../../development/verification.md) reported exit 0.
+A clean Git archive of `9194fe9291a94a41770d060f036ec8defca51845` passed [full verification](../../development/verification.md) on Linux with Node 24.21.0 and Chromium 156.0.8078.4. We also repeated the local walkthrough below on that revision.
+
+After the refactor at `3eab07e`, all checks except the root audit passed. Updating [tar](https://github.com/advisories/GHSA-q375-c72j-q2hj) and [minimatch](https://github.com/advisories/GHSA-p9q2-3w37-w9wr) cleared the audit. The full rerun exited 0.
 
 - All 26 scenarios passed in each profile, including the six Joining Cells examples. The profiles tested the application in memory and on SQLite, MCP and Chromium. Each Given used the application directly. The examples used a fake clock, identity provider and inbox.
 - All 104 unit tests and 32 browser tests passed. At seven days the original link expired. Reissue set a fresh seven-day deadline. A late result from the original email left the replacement’s status intact in SQLite.
