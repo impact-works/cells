@@ -160,6 +160,7 @@ test("Only the initiating browser can confirm the verified provider identity", a
     assert.equal(await identity.findAccount(bryan.did), undefined);
   };
 
+  assert.deepEqual(await (await send("/api/join/inspect", { link })).json(), { available: true });
   const attempt = await start("join");
   await failed(await callback());
   await failed(await callback(attempt, { state: "another-state", iss: issuer }));

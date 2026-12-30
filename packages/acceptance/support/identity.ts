@@ -33,14 +33,15 @@ Given("Clara has a pending Invitation from Matt", async function () {
   await this.setup.inviteClara();
 });
 
-When("Clara chooses a password and accepts after seeing her public username", async function () {
+When("Clara accepts with her invited email and a password", async function () {
   await this.driver.acceptClaraInvitation();
 });
 
-Then("Clara sees her Account with no Organizations", async function () {
+Then("Clara sees her email on her Account with no Organizations", async function () {
   const account = await this.driver.claraAccount();
   assert.ok(account, "Clara should have an Account after confirming");
   assert.ok(account.id);
+  assert.equal(account.email, claraEmail);
   assert.deepEqual(account.organizations, []);
 });
 
@@ -60,9 +61,10 @@ When("Clara signs in with her email and password", async function () {
   await this.driver.claraSignIn();
 });
 
-Then("she returns to her original Account without an Invitation", async function () {
+Then("she returns to her original Account and sees her email without an Invitation", async function () {
   const returned = await this.driver.claraAccount();
   assert.ok(returned, "Clara should have an Account after signing in");
+  assert.equal(returned.email, claraEmail);
   const original = { id: this.originalAccount };
   assert.equal(returned.id, original.id);
 });

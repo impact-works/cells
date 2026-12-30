@@ -1,18 +1,19 @@
 import { randomBytes } from "node:crypto";
 import { Unavailable } from "@cells/application";
+import type { JoinPrincipal } from "@cells/http";
 
 export type LocalIdentity = { did: string; handle: string };
 export type VerifyCredentials = (identifier: string, password: string) => Promise<LocalIdentity>;
 
 type PendingConnection = {
   expiresAt: number;
-  bind(identity: LocalIdentity): void;
-  review?: { token: string; identity: LocalIdentity };
+  bind(identity: JoinPrincipal): void;
+  review?: { token: string; identity: JoinPrincipal };
 };
 
 const token = () => randomBytes(32).toString("base64url");
 
-export function createJoinSessions(verifyCredentials: VerifyCredentials, now: () => Date) {
+export function createJoinSessions(verifyCredentials: (identifier: string, password: string) => Promise<JoinPrincipal>, now: () => Date) {
   const pending = new Map<string, PendingConnection>();
 
   function waiting(challenge: string) {
@@ -24,9 +25,16 @@ export function createJoinSessions(verifyCredentials: VerifyCredentials, now: ()
     return connection;
   }
 
-  function review(challenge: string, { did, handle }: LocalIdentity) {
+  function review(challenge: string, identity: JoinPrincipal) {
     const pending = waiting(challenge);
     const review = token();
+    const { did } = identity;
+    if ("email" in identity) {
+      const { email } = identity;
+      pending.review = { token: review, identity: { did, email } };
+      return { email, review };
+    }
+    const { handle } = identity;
     pending.review = { token: review, identity: { did, handle } };
     return { did, handle, review };
   }
@@ -34,7 +42,7 @@ export function createJoinSessions(verifyCredentials: VerifyCredentials, now: ()
   return {
     connection(origin: () => string) {
       let challenge: string | undefined;
-      let principal: LocalIdentity | undefined;
+      let principal: JoinPrincipal | undefined;
       let closed = false;
       function clear() {
         if (challenge) pending.delete(challenge);

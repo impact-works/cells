@@ -6,7 +6,7 @@ import type { ReportFailure } from "./index.js";
 
 export interface InvitationConnection {
   startSignIn(path?: "/connect" | "/connect/join"): string;
-  principal(): VerifiedPrincipal | undefined;
+  principal(): (VerifiedPrincipal & { email?: string }) | undefined;
   signOut(): void;
 }
 
@@ -41,9 +41,10 @@ export function createInvitationMcpServer(identity: Identity, connection: Invita
     inputSchema: z.strictObject({}, input),
   }, () => reply("get_account", async () => {
     const principal = connection.principal();
-    const account = principal && await identity.findAccount(principal.did);
+    if (!principal) throw new Unavailable();
+    const account = await identity.findAccount(principal.did);
     if (!account) throw new Unavailable();
-    return { ...account, organizations: [] };
+    return principal.email ? { id: account.id, email: principal.email, organizations: [] } : { ...account, organizations: [] };
   }));
   server.registerTool("sign_out", {
     description: "Sign out of this assistant connection.",

@@ -1,6 +1,6 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { Unavailable, type Identity, type IdentityOptions } from "@cells/application";
-import type { ExistingIdentityAttempts, IdentityPurpose } from "@cells/http";
+import type { ExistingIdentityAttempts, IdentityPurpose, JoinPrincipal } from "@cells/http";
 import { z } from "zod";
 import type { LocalIdentity, VerifyCredentials } from "./join-sessions.js";
 
@@ -8,6 +8,7 @@ const pds = "http://127.0.0.1:2583";
 const inbox = "http://127.0.0.1:8025/api/v1/send";
 const session = z.object({ did: z.string().regex(/^did:[a-z0-9]+:\S+$/), handle: z.string().min(1) });
 const atHandle = z.string().max(253).regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i);
+const emailAddress = z.email().max(254);
 const attemptLifetime = 10 * 60 * 1000;
 
 export interface ExistingOAuth {
@@ -49,18 +50,17 @@ export function createJoinAccounts(identity: Identity, {
   provision = provisionLocalIdentity, verify = verifyLocalCredentials, now = () => new Date(), oauth,
 }: { provision?: ProvisionIdentity; verify?: VerifyCredentials; now?: () => Date; oauth?: ExistingOAuth } = {}) {
   async function inspectInvitation(link: string) {
-    const { email, id } = await identity.inspectInvitation(link);
-    const local = email.split(/[+@]/, 1)[0]!.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 9).replace(/^-+|-+$/g, "");
-    return { email, handle: `${local || "member"}-${id.slice(0, 8)}.test` };
+    const { email } = await identity.inspectInvitation(link);
+    return { email };
   }
 
-  async function returnToAccount({ did, handle }: LocalIdentity) {
-    const account = await identity.findAccount(did);
+  async function returnToAccount<Principal extends JoinPrincipal>(principal: Principal) {
+    const account = await identity.findAccount(principal.did);
     if (!account) throw new Unavailable();
-    return { ...account, handle, organizations: [] as [] };
+    return { ...principal, id: account.id, organizations: [] as [] };
   }
 
-  async function connectionPrincipal(principal: LocalIdentity) {
+  async function connectionPrincipal<Principal extends JoinPrincipal>(principal: Principal) {
     if (!identity.isAdministrator(principal.did) && !await identity.findAccount(principal.did)) throw new Unavailable();
     return principal;
   }
@@ -135,18 +135,22 @@ export function createJoinAccounts(identity: Identity, {
     existing,
     inspectInvitation,
     async acceptInvitation(link: string, password: string) {
-      const invitation = await inspectInvitation(link);
-      const { did, handle } = await provision({ ...invitation, password });
-      if (handle !== invitation.handle) throw new Unavailable();
+      const { email } = await inspectInvitation(link);
+      const handle = `${randomBytes(9).toString("hex")}.test`;
+      const provisioned = await provision({ email, handle, password });
+      if (provisioned.handle !== handle) throw new Unavailable();
+      const { did } = provisioned;
       const account = await identity.acceptInvitation(link, did);
-      return { ...account, handle, organizations: [] as [] };
+      return { ...account, email, organizations: [] as [] };
     },
     async signIn(email: string, password: string) {
-      if (!z.email().max(254).safeParse(email).success) throw new Unavailable();
-      return returnToAccount(await verify(email, password));
+      if (!emailAddress.safeParse(email).success) throw new Unavailable();
+      const { did } = await verify(email, password);
+      return returnToAccount({ did, email });
     },
     async verifyConnection(identifier: string, password: string) {
-      return connectionPrincipal(await verify(identifier, password));
+      const { did, handle } = await verify(identifier, password);
+      return connectionPrincipal(emailAddress.safeParse(identifier).success ? { did, email: identifier } : { did, handle });
     },
   };
 }

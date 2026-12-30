@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test, type TestContext } from "node:test";
-import { createIdentity } from "@cells/application";
+import { createIdentity, Unavailable } from "@cells/application";
 import { createJoinHttpServer, loopback } from "@cells/http";
 import { openMemoryInvitationEmails, openMemoryStore } from "@cells/storage/memory";
 import { createJoinAccounts } from "../src/identity.js";
@@ -12,8 +12,9 @@ const claraDid = "did:plc:fictionalclara";
 const email = "clara@example.test";
 const password = "fictional-password";
 
-test("A long email name suggests a handle within the local PDS limit", async () => {
+test("The PDS receives a fresh opaque handle when provisioning a long invited address", async (t) => {
   let link = "";
+  const email = "christopher.long-plus-address+fictional-invitation@example.test";
   const identity = createIdentity({
     administratorDid: matt.did,
     origin: () => "http://127.0.0.1:4175",
@@ -22,9 +23,26 @@ test("A long email name suggests a handle within the local PDS limit", async () 
     emails: openMemoryInvitationEmails(),
     async submit({ text }) { link = text.split("\n")[2]!; return "Sent"; },
   });
-  await identity.forPrincipal(matt).createInvitation("christopher@example.test");
-  const { handle } = await createJoinAccounts(identity).inspectInvitation(link);
-  assert.match(handle, /^[a-z0-9-]{1,18}\.test$/);
+  await identity.forPrincipal(matt).createInvitation(email);
+  const handles: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
+    assert.equal(url, "http://127.0.0.1:2583/xrpc/com.atproto.server.createAccount");
+    const payload = JSON.parse(String(options.body));
+    assert.equal(payload.email, email);
+    assert.equal(payload.password, password);
+    handles.push(payload.handle);
+    return handles.length === 1 ? new Response(null, { status: 400 })
+      : Response.json({ did: claraDid, handle: payload.handle });
+  });
+  const accounts = createJoinAccounts(identity);
+  await accounts.inspectInvitation(link);
+  assert.deepEqual(handles, []);
+  await assert.rejects(accounts.acceptInvitation(link, password), Unavailable);
+  await accounts.acceptInvitation(link, password);
+  assert.equal(handles.length, 2);
+  for (const handle of handles) assert.match(handle, /^[a-z0-9](?:[a-z0-9-]{0,16}[a-z0-9])?\.test$/);
+  assert.notEqual(handles[0], handles[1]);
+  assert.equal((await identity.findAccount(claraDid))?.did, claraDid);
 });
 
 async function fixture(t: TestContext, failure?: "provider" | "commit" | "expiry") {
@@ -45,6 +63,7 @@ async function fixture(t: TestContext, failure?: "provider" | "commit" | "expiry
     async submit({ text }) { link = text.split("\n")[2]!; return "Sent"; },
   });
   let handle: string | undefined;
+  let signedInDid = claraDid;
   let creates = 0;
   const fetchWeb = globalThis.fetch;
   t.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
@@ -54,6 +73,7 @@ async function fixture(t: TestContext, failure?: "provider" | "commit" | "expiry
     assert.equal(options.redirect, "error");
     if (url === root + "createAccount") {
       creates++;
+      handle = payload.handle;
       assert.deepEqual(payload, { email, handle, password });
       if (failure === "provider") throw new Error("Lost provider reply");
       if (failure === "expiry") time += 7 * 24 * 60 * 60 * 1000;
@@ -61,7 +81,7 @@ async function fixture(t: TestContext, failure?: "provider" | "commit" | "expiry
       assert.equal(url, root + "createSession");
       assert.deepEqual(payload, { identifier: email, password });
     }
-    return Response.json({ did: claraDid, handle: handle ?? "clara.test", accessJwt: "fictional-provider-token" });
+    return Response.json({ did: signedInDid, handle: handle ?? "clara.test", accessJwt: "fictional-provider-token" });
   });
 
   const accounts = createJoinAccounts(identity);
@@ -81,16 +101,10 @@ async function fixture(t: TestContext, failure?: "provider" | "commit" | "expiry
     if (cookie) headers.Cookie = cookie;
     return fetchWeb(origin + path, { headers, ...(body && { method: "POST", body: JSON.stringify(body) }) });
   }
-  async function issue() {
-    const invitation = await identity.forPrincipal(matt).createInvitation(email);
-    const preview = await (await send("/api/join/inspect", { link })).json();
-    handle = preview.handle;
-    assert.match(handle ?? "", /^clara-[a-f0-9]{8}\.test$/);
-    assert.equal(creates, 0);
-    return invitation;
-  }
   return {
-    issue, send, diagnostics, memory, identity,
+    issue: () => identity.forPrincipal(matt).createInvitation(email),
+    send, diagnostics, memory,
+    useUnknownDid: () => { signedInDid = "did:plc:fictionalunknown"; },
     accept: () => send("/api/join/accept", { link, password }),
     creates: () => creates,
   };
@@ -125,7 +139,7 @@ test("Only a known DID starts a browser session and sign-out invalidates its coo
   const account = await accepted.json();
   const joinedCookie = accepted.headers.get("set-cookie")?.split(";")[0];
   assert.ok(joinedCookie);
-  assert.ok(!JSON.stringify(account).includes("fictional-provider-token"));
+  assert.deepEqual(account, { id: account.id, email, organizations: [] });
   assert.deepEqual(await (await web.send("/api/account")).json(), { account: null });
   assert.deepEqual(await (await web.send("/api/account", undefined, joinedCookie)).json(), { account });
   await web.send("/api/session/sign-out", {}, joinedCookie);
@@ -136,6 +150,11 @@ test("Only a known DID starts a browser session and sign-out invalidates its coo
   const returnedCookie = returned.headers.get("set-cookie")?.split(";")[0];
   assert.ok(returnedCookie);
   assert.notEqual(returnedCookie, joinedCookie);
-  assert.equal((await returned.json()).id, account.id);
+  assert.deepEqual(await returned.json(), account);
   assert.equal(web.creates(), 1);
+
+  web.useUnknownDid();
+  const wrongDid = await web.send("/api/session/sign-in", credentials);
+  assert.equal(wrongDid.status, 403);
+  assert.equal(wrongDid.headers.get("set-cookie"), null);
 });

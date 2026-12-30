@@ -1,16 +1,19 @@
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { Unavailable, type Account } from "@cells/application";
+import { Unavailable } from "@cells/application";
 import { createLoopbackServer, InvalidRequest, json, postJson, type Frontend, type ReportFailure } from "./server.js";
 
 export interface ConnectionSessions {
-  verify(challenge: string, identifier: string, password: string): Promise<{ handle: string; did: string; review: string }>;
-  review(challenge: string, identity: { did: string; handle: string }): { handle: string; did: string; review: string };
+  verify(challenge: string, identifier: string, password: string): Promise<ConnectionReview>;
+  review(challenge: string, identity: JoinPrincipal): ConnectionReview;
   confirm(challenge: string, review: string): void;
 }
 
-type BrowserAccount = Account & { handle: string; organizations: [] };
 type ProviderIdentity = { did: string; handle: string };
+export type JoinPrincipal = ProviderIdentity | { did: string; email: string };
+type ConnectionReview = (ProviderIdentity | { email: string }) & { review: string };
+type JoinAccount = JoinPrincipal & { id: string; organizations: [] };
+
 export type IdentityPurpose =
   | { kind: "join"; link: string; challenge?: string }
   | { kind: "return" }
@@ -22,17 +25,23 @@ export interface ExistingIdentityAttempts {
   review(token: string): ProviderIdentity & { kind: IdentityPurpose["kind"]; review: string };
   cancel(token: string, review: string): void;
   confirm(token: string, review: string): Promise<
-    | { kind: "join"; account: BrowserAccount; challenge?: string }
-    | { kind: "return"; account: BrowserAccount }
+    | { kind: "join"; account: JoinAccount; challenge?: string }
+    | { kind: "return"; account: JoinAccount }
     | { kind: "connection"; principal: ProviderIdentity; challenge: string }
   >;
 }
 
 export interface JoinAccounts {
   existing?: ExistingIdentityAttempts;
-  inspectInvitation(link: string): Promise<{ email: string; handle: string }>;
-  acceptInvitation(link: string, password: string): Promise<BrowserAccount>;
-  signIn(email: string, password: string): Promise<BrowserAccount>;
+  inspectInvitation(link: string): Promise<{ email: string }>;
+  acceptInvitation(link: string, password: string): Promise<JoinAccount>;
+  signIn(email: string, password: string): Promise<JoinAccount>;
+}
+
+function browserAccount(account: JoinAccount) {
+  if (!("email" in account)) return account;
+  const { id, email, organizations } = account;
+  return { id, email, organizations };
 }
 
 const cookie = "cells_join_session";
@@ -73,14 +82,14 @@ function identityInput(body: unknown) {
 export function createJoinHttpServer(sessions: ConnectionSessions, accounts: JoinAccounts, frontend: Frontend, reportFailure: ReportFailure) {
   const oauth = accounts.existing?.oauth ? '<meta name="cells-identity" content="oauth">' : "";
   const index = Buffer.from(frontend.index.toString().replace("<head>", `<head><meta name="cells-mode" content="join">${oauth}`));
-  const browsers = new Map<string, BrowserAccount>();
+  const browsers = new Map<string, JoinAccount>();
 
-  function startSession(request: IncomingMessage, response: ServerResponse, account: BrowserAccount) {
+  function startSession(request: IncomingMessage, response: ServerResponse, account: JoinAccount) {
     browsers.delete(browserToken(request));
     const token = randomBytes(32).toString("base64url");
     browsers.set(token, account);
     response.appendHeader("Set-Cookie", `${cookie}=${token}; ${cookieAttributes}`);
-    return account;
+    return browserAccount(account);
   }
 
   return createLoopbackServer({ ...frontend, index }, async (request, response) => {
@@ -101,7 +110,8 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
     }
     const account = () => browsers.get(browserToken(request));
     if (request.url === "/api/account" && request.method === "GET") {
-      json(response, 200, { account: account() ?? null });
+      const signedIn = account();
+      json(response, 200, { account: signedIn ? browserAccount(signedIn) : null });
       return true;
     }
     const operations = {
@@ -130,7 +140,11 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
         response.setHeader("Set-Cookie", `${cookie}=; ${cookieAttributes}; Max-Age=0`);
         return { signedOut: true };
       },
-      "/api/join/inspect": (body: unknown) => accounts.inspectInvitation(fields(body, ["link"]).link),
+      "/api/join/inspect": async (body: unknown) => {
+        await accounts.inspectInvitation(fields(body, ["link"]).link);
+        return { available: true };
+      },
+      "/api/join/email": (body: unknown) => accounts.inspectInvitation(fields(body, ["link"]).link),
       "/api/join/accept": async (body: unknown) => {
         const { link, password } = fields(body, ["link", "password"]);
         return startSession(request, response, await accounts.acceptInvitation(link, password));

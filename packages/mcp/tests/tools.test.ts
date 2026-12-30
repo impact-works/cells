@@ -90,7 +90,7 @@ test("Invitation management requires the connection's confirmed administrator DI
   const diagnostic: unknown[][] = [];
   const outage = Object.assign(new Error("fictional private SQLite location"), { code: "SQLITE_BUSY" });
   let storeUnavailable = false;
-  let principal: VerifiedPrincipal | undefined;
+  let principal: (VerifiedPrincipal & { email?: string }) | undefined;
   let personalLink = "";
   const identity = createIdentity({
     store: {
@@ -157,9 +157,12 @@ test("Invitation management requires the connection's confirmed administrator DI
   });
   assert.deepEqual(diagnostic, [["MCP", "list_invitations", outage]]);
   storeUnavailable = false;
-  principal = { did: "did:plc:fictionalclara" };
+  principal = { did: "did:plc:fictionalclara", email };
   const account = await identity.acceptInvitation(personalLink, principal.did);
-  assert.deepEqual((await call("get_account")).structuredContent, { ...account, organizations: [] });
+  const view = { id: account.id, email, organizations: [] };
+  const shown = await call("get_account");
+  assert.deepEqual(shown.structuredContent, view);
+  assert.deepEqual(shown.content, [{ type: "text", text: JSON.stringify(view) }]);
   assert.deepEqual((await call("sign_out")).structuredContent, { signedOut: true });
   assert.equal((await call("get_account")).isError, true);
 });

@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { EmptyOrganizations } from "./Home.js";
 import mark from "./icon.svg";
 
-type Review = { handle: string; did: string; review: string };
-type IdentityReviewResult = Review & { kind: "join" | "return" | "connection" };
+type ProviderIdentity = { handle: string; did: string };
+type Review = (ProviderIdentity | { email: string }) & { review: string };
+type IdentityReviewResult = ProviderIdentity & { review: string; kind: "join" | "return" | "connection" };
 type IdentityRequest = { kind: "join"; link: string; challenge?: string } | { kind: "return" } | { kind: "connection"; challenge: string };
-type BrowserAccount = { id: string; handle: string };
-type Invitation = { email: string; handle: string };
+type BrowserAccount = { id: string } & ({ email: string } | { handle: string });
 const currentRoute = () => location.pathname + location.hash;
 const oauth = () => Boolean(document.querySelector('meta[name="cells-identity"][content="oauth"]'));
 
@@ -37,7 +37,7 @@ function Approved({ offerHome }: { offerHome?: boolean }) {
   </>;
 }
 
-function IdentityDetails({ handle, did }: Pick<Review, "handle" | "did">) {
+function IdentityDetails({ handle, did }: ProviderIdentity) {
   return <div className="join-identity"><strong>{handle}</strong><span>{did}</span></div>;
 }
 
@@ -77,7 +77,7 @@ function ConnectionApproval({ review, busy, approve }: { review: Review; busy: b
   return <>
     <Heading>Approve assistant connection?</Heading>
     <p>This assistant will use the Cells permissions for this identity.</p>
-    <IdentityDetails {...review} />
+    {"email" in review ? <div className="join-identity"><strong>{review.email}</strong></div> : <IdentityDetails {...review} />}
     <button className="primary-button" type="button" disabled={busy} onClick={approve}>Approve connection</button>
   </>;
 }
@@ -162,9 +162,9 @@ function Credentials({ label, email, busy, submit, children }: {
 }
 
 function InvitationJoin({ link: initialLink, challenge, joined }: { link?: string; challenge?: string; joined(): void | Promise<void> }) {
-  const [link, setLink] = useState(initialLink);
-  const [invitation, setInvitation] = useState<Invitation>();
-  const [method, setMethod] = useState<"email" | "existing">();
+  const [link, setLink] = useState<string>();
+  const [email, setEmail] = useState<string>();
+  const [existing, setExisting] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [unusable, setUnusable] = useState(false);
@@ -174,7 +174,7 @@ function InvitationJoin({ link: initialLink, challenge, joined }: { link?: strin
     setBusy(true);
     setError("");
     try {
-      setInvitation(await request("join/inspect", { link }, signal));
+      await request("join/inspect", { link }, signal);
       setLink(link);
     } catch {
       if (!signal?.aborted) {
@@ -192,6 +192,19 @@ function InvitationJoin({ link: initialLink, challenge, joined }: { link?: strin
     void inspect(initialLink, check.signal);
     return () => check.abort();
   }, [initialLink, inspect]);
+
+  async function chooseEmail(link: string) {
+    setBusy(true);
+    setError("");
+    try {
+      const { email } = await request<{ email: string }>("join/email", { link });
+      setEmail(email);
+    } catch {
+      setError("This Invitation is unavailable.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function accept(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -215,13 +228,13 @@ function InvitationJoin({ link: initialLink, challenge, joined }: { link?: strin
   }
 
   if (accepted) return <><Heading>Your Account is ready</Heading><a href="/">Open Cells</a></>;
-  if (method === "existing" && link) {
-    return <ExistingSignIn purpose={{ kind: "join", link, challenge }} back={() => setMethod(undefined)} />;
+  if (existing && link) {
+    return <ExistingSignIn purpose={{ kind: "join", link, challenge }} back={() => setExisting(false)} />;
   }
 
   return <>
     <Heading>{unusable ? "Invitation unavailable" : "Join Cells"}</Heading>
-    {!initialLink && !invitation && <>
+    {!initialLink && !link && <>
       <p>Paste the personal link from your Invitation email here.</p>
       <form className="join-form" onSubmit={(event) => {
         event.preventDefault();
@@ -234,18 +247,17 @@ function InvitationJoin({ link: initialLink, challenge, joined }: { link?: strin
         <button className="primary-button" disabled={busy}>Open Invitation</button>
       </form>
     </>}
-    {invitation && <>
-      <p>Invited email <strong>{invitation.email}</strong></p>
-      {method === "email" ? <>
-        <div className="join-identity"><span>Public username</span><strong>{invitation.handle}</strong></div>
+    {link && <>
+      {email ? <>
+        <div className="join-identity"><span>Invited email</span><strong>{email}</strong></div>
         <p>Choose a fictional password for this local demo.</p>
         <form className="join-form" onSubmit={accept}>
           <label>Password<input name="password" type="password" autoComplete="new-password" required /></label>
           <button className="primary-button" disabled={busy}>Join Cells</button>
         </form>
       </> : <>
-        <button className="primary-button" onClick={() => setMethod("email")}>Continue with email</button>
-        <button className="secondary-button" onClick={() => setMethod("existing")}>Continue with an existing AT Protocol account</button>
+        <button className="primary-button" disabled={busy} onClick={() => void chooseEmail(link)}>Continue with email</button>
+        <button className="secondary-button" disabled={busy} onClick={() => setExisting(true)}>Continue with an existing AT Protocol account</button>
       </>}
     </>}
     {error && !unusable && <p role="alert">{error}</p>}
@@ -402,7 +414,7 @@ function AccountHome() {
   return <main className="home-content join-home">
     <div className="join-account">
       <dl>
-        <dt>Signed in as</dt><dd>{account.handle}</dd>
+        <dt>Signed in as</dt><dd>{"email" in account ? account.email : account.handle}</dd>
         <dt>Account ID</dt><dd>{account.id}</dd>
       </dl>
       <button className="secondary-button" disabled={busy} onClick={() => void signOut()}>Sign out</button>
