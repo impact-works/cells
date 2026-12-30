@@ -2,8 +2,8 @@ import { listDatabases, requireDatabase, requireTable, tablesIn } from "./databa
 import type { PublicationStatus } from "./publishing.js";
 import type { PublicationPreview } from "./review.js";
 import type { NamedEntity, Query, TablePath, TableView } from "./schema.js";
-import { listOrganizations, requireOrganization, type OrganizationAccess } from "./organization.js";
-import { databaseStream, type CellsEvent, type StreamStore } from "./store.js";
+import { listOrganizations, requireOrganization, Unavailable, type OrganizationAccess } from "./organization.js";
+import { databaseStream, organizationStream, organizationStreamPrefix, type CellsEvent, type StreamStore } from "./store.js";
 
 export type ReadModel =
   | { type: "ListOrganizations"; organizations: NamedEntity[] }
@@ -76,7 +76,29 @@ export async function readModel(
     return { type: query.type, databases: databases.map(named) };
   }
 
+  return listTables(store, query);
+}
+
+async function listTables(store: Pick<StreamStore, "read">, query: { organizationId: string; databaseId: string }): Promise<Extract<ReadModel, { type: "ListTables" }>> {
   const { events } = await store.read(databaseStream(query));
   const { name: databaseName } = requireDatabase(events, query);
-  return { type: query.type, databaseName, tables: tablesIn(events, query.databaseId).map(named) };
+  return { type: "ListTables", databaseName, tables: tablesIn(events, query.databaseId).map(named) };
+}
+
+// The caller has a separate read grant. Do not sign in as the historical author.
+export async function inspectOrganization(store: Pick<StreamStore, "listStreams" | "read">) {
+  const streams = await store.listStreams(organizationStreamPrefix);
+  if (streams.length !== 1) throw new Unavailable();
+  const { events } = await store.read(streams[0]!);
+  const first = events[0];
+  if (first?.type !== "OrganizationCreated" || streams[0] !== organizationStream(first.data.id)) throw new Unavailable();
+  const { id: organizationId, creatorDid, accountId } = first.data;
+  const databases = [];
+  for (const database of await listDatabases(store, organizationId)) {
+    const path = { organizationId, databaseId: database.id };
+    const { tables } = await listTables(store, path);
+    const linked = events.length === 1 && database.accountId === accountId && creatorDid && /^did:[a-z0-9]+:\S+$/.test(creatorDid);
+    databases.push({ ...named(database), accountId: database.accountId, ...(linked && { did: creatorDid }), tables });
+  }
+  return { organization: named(first.data), databases };
 }

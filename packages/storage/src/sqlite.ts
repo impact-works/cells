@@ -81,3 +81,36 @@ export async function openSQLiteJoinStore(file: string): Promise<SQLiteStore & {
     },
   };
 }
+
+// Setup is local to this operator. No Organization or Database event goes here.
+export async function openSetupStore(file: string) {
+  const pool = sqlite3EventStoreDriver.dumboDriver.createPool({ fileName: file });
+  try {
+    await pool.execute.command(SQL`CREATE TABLE IF NOT EXISTS organization_setup (
+      id TEXT PRIMARY KEY, account TEXT NOT NULL, name TEXT NOT NULL, repo TEXT, ready INTEGER NOT NULL DEFAULT 0
+    )`);
+    return {
+      close: () => pool.close(),
+      async get(id: string) {
+        return (await pool.execute.query<{ account: string; name: string; repo: string | null; ready: number }>(
+          SQL`SELECT account, name, repo, ready FROM organization_setup WHERE id = ${id}`)).rows[0];
+      },
+      async list(account: string) {
+        return (await pool.execute.query<{ id: string }>(
+          SQL`SELECT id FROM organization_setup WHERE account = ${account} AND ready = 1 ORDER BY rowid`)).rows;
+      },
+      async reserve(id: string, account: string, name: string) {
+        await pool.execute.command(SQL`INSERT INTO organization_setup (id, account, name) VALUES (${id}, ${account}, ${name})`);
+      },
+      async connected(id: string, repo: string) {
+        await pool.execute.command(SQL`UPDATE organization_setup SET repo = ${repo} WHERE id = ${id}`);
+      },
+      async complete(id: string) {
+        await pool.execute.command(SQL`UPDATE organization_setup SET ready = 1 WHERE id = ${id}`);
+      },
+    };
+  } catch (error) {
+    await pool.close();
+    throw error;
+  }
+}

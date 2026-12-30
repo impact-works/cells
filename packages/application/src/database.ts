@@ -37,7 +37,7 @@ export function requireTable(events: CellsEvent[], path: TablePath) {
   return { database, table };
 }
 
-export async function listDatabases(store: StreamStore, organizationId: string) {
+export async function listDatabases(store: Pick<StreamStore, "listStreams" | "read">, organizationId: string) {
   const prefix = databaseStreamPrefix(organizationId);
   const databases = [];
   for (const stream of await store.listStreams(prefix)) {

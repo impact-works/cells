@@ -2,7 +2,7 @@ import type { NamedEntity } from "./schema.js";
 import { databaseStreamPrefix, organizationStream, organizationStreamPrefix, type CellsEvent, type StreamStore } from "./store.js";
 
 export type OrganizationAccess = NamedEntity & { accountId: string };
-export type OrganizationEvent = { type: "OrganizationCreated"; data: OrganizationAccess };
+export type OrganizationEvent = { type: "OrganizationCreated"; data: OrganizationAccess & { creatorDid?: string } };
 
 export class Unavailable extends Error {
   constructor() {
@@ -47,7 +47,7 @@ async function loadOrganization(
 }
 
 export async function prepareOrganization(
-  store: StreamStore, accountId: string, { id, name }: NamedEntity, configured?: OrganizationAccess,
+  store: StreamStore, accountId: string, { id, name }: NamedEntity, configured?: OrganizationAccess, creatorDid?: string,
 ): Promise<{ version: bigint; event?: OrganizationEvent }> {
   const { version, organization } = await loadOrganization(store, id, accountId, configured);
   if (organization) {
@@ -56,7 +56,7 @@ export async function prepareOrganization(
   }
   // Databases may belong to a host-configured Organization with no local creation event.
   if ((await store.listStreams(databaseStreamPrefix(id))).length) throw new Unavailable();
-  return { version, event: { type: "OrganizationCreated", data: { id, accountId, name } } };
+  return { version, event: { type: "OrganizationCreated", data: { id, accountId, name, ...(creatorDid && { creatorDid }) } } };
 }
 
 export async function requireOrganization(

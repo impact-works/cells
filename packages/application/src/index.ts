@@ -23,7 +23,7 @@ export interface Cells {
 // Keep edits and publication approvals in order across the host's sessions.
 const writes = new WeakMap<StreamStore, Map<string, Promise<unknown>>>();
 
-export function createCells(options: PublishingOptions & { newId: () => string }): Cells {
+export function createCells(options: PublishingOptions & { newId: () => string; creatorDid?: string }): Cells {
   const { accountId, store, newId, preconfiguredOrganization, publishing, retrying } = options;
   const configured = preconfiguredOrganization && {
     ...preconfiguredOrganization,
@@ -70,7 +70,7 @@ export function createCells(options: PublishingOptions & { newId: () => string }
 
   function write(command: Command) {
     if (command.type === "CreateOrganization") {
-      return commit(organizationStream(command.id), () => prepareOrganization(store, accountId, command, configured));
+      return commit(organizationStream(command.id), () => prepareOrganization(store, accountId, command, configured, options.creatorDid));
     }
 
     const { organizationId, id } = command;
@@ -108,3 +108,4 @@ export function createCells(options: PublishingOptions & { newId: () => string }
 
 export { createIdentity, InvitationDeliveryUnknown, type Account, type Identity, type IdentityOptions, type VerifiedPrincipal, type InvitationEmails, type InvitationEmailStatus,
   type InvitationMessage, type InvitationSummary } from "./identity.js";
+export { inspectOrganization } from "./queries.js";
