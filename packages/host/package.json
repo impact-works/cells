@@ -29,7 +29,6 @@
     "test": "node --import tsx --test \"tests/*.test.ts\""
   },
   "devDependencies": {
-    "@atproto/oauth-scopes": "0.6.0",
     "tsx": "^4.20.0"
   }
 }

@@ -9,9 +9,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { signedInCells } from "../src/signed-in-cells.js";
 import { withProof } from "../src/personal-proof.js";
-import { ScopePermissions } from "@atproto/oauth-scopes";
 import { creationScope } from "../src/identity-oauth.js";
-import { approveMethod, provisionMethod } from "../src/provision.js";
 
 test("the signed-in browser creates an Organization and signing out removes access", async t => {
   const now = () => new Date();
@@ -101,12 +99,11 @@ test("additional provider consent belongs to one creation, one session and one i
   assert.equal(setups, 1);
 });
 
-test("the PDS recognises the two requested operations on the advertised Group Host service", () => {
-  const permissions = new ScopePermissions(creationScope);
-  const aud = "did:web:localhost%3A42600#atgrp";
-  for (const lxm of [approveMethod, provisionMethod]) {
-    assert.ok(permissions.allowsRpc({ aud, lxm }));
-    assert.ok(!permissions.allowsRpc({ aud: "did:web:other.test#atgrp", lxm }));
-  }
-  assert.ok(!permissions.allowsRpc({ aud, lxm: "com.atproto.repo.createRecord" }));
+test("only the two Group operations target the exact service, preserving the escaped port", () => {
+  const target = "aud=did%3Aweb%3Alocalhost%253A42600%23atgrp";
+  assert.deepEqual(creationScope.split(" "), [
+    "atproto",
+    "rpc:org.atgrp.internal.provisionGroup?" + target,
+    "rpc:org.atgrp.internal.approveAuthorization?" + target,
+  ]);
 });

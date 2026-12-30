@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createIdentity } from "@cells/application";
 import { openSQLiteJoinStore } from "@cells/storage/sqlite";
+import { creationScope } from "../packages/host/src/identity-oauth.js";
 import { runJoin } from "../packages/host/src/join.js";
 import { submitToLocalInbox } from "../packages/host/src/identity.js";
 
@@ -54,6 +55,7 @@ async function main() {
   if (mode === "test") {
     try {
       start();
+      docker("exec", "-T", "identity", "node", "check-organization-scope.mjs", creationScope);
       execFileSync(process.execPath, ["--import", "tsx", "--test", "packages/acceptance/organization-live.test.ts"], {
         stdio: "inherit", env: { ...process.env, CELLS_TEST_PROJECT: project },
       });
