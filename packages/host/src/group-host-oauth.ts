@@ -27,7 +27,7 @@ export function groupHostProof(key: CryptoKey, jwk: JWK) {
     const { response, next } = await send();
     if (next && (
       (token && response.status === 401 && response.headers.get("WWW-Authenticate")?.includes('error="use_dpop_nonce"'))
-      || (!token && response.status === 400
+      || (!token && (response.status === 400 || response.status === 401)
         && (await response.clone().json().catch(() => undefined))?.error === "use_dpop_nonce")
     )) {
       await response.body?.cancel();

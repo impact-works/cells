@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { AtprotoEventStoreOptions } from "emmett-atproto";
 import { groupHostProof } from "./group-host-oauth.js";
 
-const configSchema = z.object({
+export const configSchema = z.object({
   origin: z.url(), repo: z.string().regex(/^did:plc:[a-z2-7]{24}$/),
   space: z.string(), collection: z.string().min(1), member: z.string().startsWith("did:"),
   clientId: z.string().min(1), scope: z.string().min(1), refreshToken: z.string().min(1),
@@ -14,12 +14,12 @@ const configSchema = z.object({
     x: z.string(), y: z.string(), d: z.string() }),
 });
 
-const tokenSchema = z.object({
+export const tokenSchema = z.object({
   sub: z.string(), member: z.string(), scope: z.string(), token_type: z.literal("DPoP"),
   access_token: z.string().min(1), refresh_token: z.string().min(1), expires_in: z.number().positive(),
 });
 
-async function loadConfig(path: string) {
+export async function loadConfig(path: string) {
   await using file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
   const info = await file.stat();
   if (!info.isFile() || (info.mode & 0o077) !== 0 || info.uid !== process.getuid?.()) {
@@ -33,7 +33,7 @@ async function loadConfig(path: string) {
   }
 }
 
-async function saveConfig(path: string, config: z.infer<typeof configSchema>) {
+export async function saveConfig(path: string, config: z.infer<typeof configSchema>) {
   const replacement = `${path}.${randomUUID()}`;
   const file = await open(replacement, "wx", 0o600);
   try {
