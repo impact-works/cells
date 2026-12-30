@@ -8,6 +8,9 @@ import { openSetupStore } from "@cells/storage/sqlite";
 import { loadConfig, openGroupHost, saveConfig } from "./group-host.js";
 import { historyScope, origin, provision, type ServiceProof } from "./provision.js";
 
+// Only a new, validated request can initiate provider consent.
+export class ProofRequired extends Unavailable {}
+
 export interface Groups {
   setup(file: string, name: string, did: string, proof: ServiceProof): Promise<string>;
   connect(file: string, repo: string, did: string): Promise<StreamStore>;
@@ -52,7 +55,7 @@ export async function organizations(root: string, groups: Groups = localGroups) 
       const previous = await journal.get(id);
       let repo = previous?.repo;
       if (!previous && creation) {
-        if (!proof) throw new Unavailable();
+        if (!proof) throw new ProofRequired();
         await journal.reserve(id, account.id, creation.name);
         check();
         repo = await groups.setup(file, creation.name, account.did, async method => {
@@ -97,16 +100,17 @@ export async function organizations(root: string, groups: Groups = localGroups) 
         check();
         if (query.type === "ListOrganizations") {
           const organizations: NamedEntity[] = [];
+          let incomplete = false;
           for (const { id } of await journal.list(account.id)) {
             try {
               const result = await serial(id, async () => (await access(id)).query(query));
               if (result.type === "ListOrganizations") organizations.push(...result.organizations.filter(org => org.id === id));
             } catch (error) {
-              if (!(error instanceof Unavailable)) throw error;
+              if (!(error instanceof Unavailable)) incomplete = true;
             }
           }
           check();
-          return { type: query.type, organizations };
+          return { type: query.type, organizations, ...(incomplete && { incomplete }) };
         }
         if (query.type !== "ListDatabases" && query.type !== "ListTables") throw new Unavailable();
         const result = await serial(query.organizationId, async () => (await access(query.organizationId)).query(query));

@@ -15,6 +15,8 @@ export function createInvitationMcpServer(identity: Identity, connection: Invita
   const reply = createReply(reportFailure, (error) =>
     error instanceof InvitationDeliveryUnknown ? error.message : undefined);
 
+  const setupReply = createReply(reportFailure, () => "Couldn’t finish setting up the Organization.");
+
   if (cells) {
     async function signedIn() {
       const principal = connection.principal();
@@ -28,10 +30,11 @@ export function createInvitationMcpServer(identity: Identity, connection: Invita
       const kind = type.value;
       if (kind !== "CreateOrganization" && kind !== "CreateDatabase") continue;
       const name = kind === "CreateOrganization" ? "create_organization" : "create_database";
+      const respond = kind === "CreateOrganization" ? setupReply : reply;
       server.registerTool(name, {
         description: "Generate a UUID for this request and reuse it on retry. If authorization is needed, open the returned link in the browser.",
         inputSchema: z.strictObject(fields, toolInputOptions),
-      }, args => reply(name, async () => (await signedIn()).execute(commandSchema.parse({ ...args, type: kind }))));
+      }, args => respond(name, async () => (await signedIn()).execute(commandSchema.parse({ ...args, type: kind }))));
     }
     for (const schema of querySchema.options) {
       const { type, ...fields } = schema.shape;
@@ -61,7 +64,8 @@ export function createInvitationMcpServer(identity: Identity, connection: Invita
     const listed = await cells?.(account, () => principal === connection.principal(), principal)
       .query({ type: "ListOrganizations" });
     const organizations = listed?.type === "ListOrganizations" ? listed.organizations : [];
-    return principal.email ? { id: account.id, email: principal.email, organizations } : { ...account, organizations };
+    const details = principal.email ? { id: account.id, email: principal.email } : account;
+    return { ...details, organizations, ...(listed?.type === "ListOrganizations" && listed.incomplete && { incomplete: true }) };
   }));
   server.registerTool("sign_out", {
     description: "Sign out of this assistant connection.",

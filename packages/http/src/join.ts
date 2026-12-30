@@ -187,6 +187,7 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
       },
       "/api/session/sign-out": (body: unknown) => {
         fields(body, []);
+        if (cells && (!account() || request.headers["x-cells-account"] !== account()?.id)) throw new Unavailable();
         browsers.delete(browserToken(request));
         response.setHeader("Set-Cookie", `${cookie}=; ${cookieAttributes}; Max-Age=0`);
         return { signedOut: true };

@@ -23,19 +23,25 @@ export function Home({ organizationId, navigate, account }: Props) {
   const [creation, setCreation] = useState<"Organization" | "Database">();
   const [unavailable, setUnavailable] = useState(false);
   const read = useCallback(async (signal: AbortSignal) => {
-    const { organizations } = await query({ type: "ListOrganizations" }, signal);
+    const { organizations, incomplete } = await query({ type: "ListOrganizations" }, signal);
     const selected = organizationId ? organizations.find(({ id }) => id === organizationId) : organizations[0];
     const databases = selected
       ? (await query({ type: "ListDatabases", organizationId: selected.id }, signal)).databases
       : [];
-    return { organizations, selected, databases };
+    return { organizations, selected, databases, incomplete };
   }, [organizationId]);
   const { load, reload } = useLoad(read);
-  if (unavailable) return <Notice title="Organization unavailable" />;
+  const header = <header className="home-header">
+    <a className="wordmark" href="/"><img src={mark} alt="" />Cells</a>
+    {account}
+  </header>;
+  const notice = (title: string) => <>{account && header}<Notice title={title} /></>;
+  if (unavailable) return notice("Organization unavailable");
   if (load.state === "loading") return <Notice title="Loading Cells…" loading />;
-  if (load.state === "failed") return <Notice title="Couldn’t open Cells" />;
-  const { organizations, selected, databases } = load.data;
-  if (organizationId && !selected) return <Notice title="Organization unavailable" />;
+  if (load.state === "failed") return notice("Couldn’t open Cells");
+  const { organizations, selected, databases, incomplete } = load.data;
+  if (incomplete && !organizations.length) return notice("Organizations unavailable");
+  if (organizationId && !selected) return notice("Organization unavailable");
 
   function closeCreation(refresh: boolean) {
     setCreation(undefined);
@@ -44,14 +50,12 @@ export function Home({ organizationId, navigate, account }: Props) {
 
   return (
     <>
-      <header className="home-header">
-        <a className="wordmark" href="/"><img src={mark} alt="" />Cells</a>
-        {account}
-      </header>
+      {header}
       <div className="home-layout">
         <aside className="organization-rail">
           <nav aria-label="Organizations" className="organization-list">
             <h2>Organizations</h2>
+            {incomplete && <p role="alert">Some Organizations are unavailable.</p>}
             {organizations.map(({ id, name }) => (
               <a key={id} href={homeHref(id)} aria-current={selected?.id === id ? "page" : undefined}>
                 <span className="organization-icon" aria-hidden="true" />

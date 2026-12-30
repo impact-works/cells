@@ -80,3 +80,25 @@ test("legacy history identifies an Account without guessing a DID", async () => 
   assert.equal(result.databases[0]?.accountId, clara.id);
   assert.equal(result.databases[0]?.did, undefined);
 });
+
+test("one unreachable Group leaves the healthy Organization available and marks the list incomplete", async t => {
+  const root = await directory(t);
+  const stores = new Map<string, ReturnType<typeof openMemoryStore>>();
+  let offline = "";
+  const service = await organizations(root, {
+    async setup(file) { stores.set(file, openMemoryStore()); return file; },
+    async connect(file) {
+      if (offline && file.includes(offline)) throw Error("offline");
+      return stores.get(file)!;
+    },
+  });
+  t.after(service.close);
+  const cells = service.forAccount(clara, async () => "proof");
+  const other = { ...create, id: randomUUID() };
+  await cells.execute(create);
+  await cells.execute(other);
+  offline = create.id;
+  assert.deepEqual(await cells.query({ type: "ListOrganizations" }), {
+    type: "ListOrganizations", organizations: [{ id: other.id, name: other.name }], incomplete: true,
+  });
+});

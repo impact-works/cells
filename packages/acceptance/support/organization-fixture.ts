@@ -78,7 +78,12 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
     let signedIn: Account | undefined;
     async function call(name: string, args: Record<string, string> = {}) {
       const result = await client!.callTool({ name, arguments: args });
-      if (result.isError) throw new Unavailable();
+      if (result.isError) {
+        if (name === "create_organization" && failure) {
+          assert.deepEqual(result.content, [{ type: "text", text: "Couldn’t finish setting up the Organization." }]);
+        }
+        throw new Unavailable();
+      }
       return result.structuredContent as Record<string, unknown>;
     }
     if (!stopped && profile) {

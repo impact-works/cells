@@ -6,7 +6,7 @@ import { listOrganizations, requireOrganization, Unavailable, type OrganizationA
 import { databaseStream, organizationStream, organizationStreamPrefix, type CellsEvent, type StreamStore } from "./store.js";
 
 export type ReadModel =
-  | { type: "ListOrganizations"; organizations: NamedEntity[] }
+  | { type: "ListOrganizations"; organizations: NamedEntity[]; incomplete?: boolean }
   | { type: "ListDatabases"; databases: NamedEntity[] }
   | { type: "ListTables"; databaseName: string; tables: NamedEntity[] }
   | TableView | PublicationPreview | PublicationStatus;

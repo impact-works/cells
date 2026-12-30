@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { displayAccount, request } from "./client.js";
+import { accountChanges, displayAccount, request } from "./client.js";
 import { Database } from "./Database.js";
 import { Home, EmptyOrganizations } from "./Home.js";
 import mark from "./icon.svg";
@@ -360,6 +360,29 @@ function AccountHome({ connected = false }: { connected?: boolean }) {
       .catch(() => { if (!load.signal.aborted) setError("Couldn’t open Cells."); });
     return () => load.abort();
   }, []);
+
+  useEffect(() => {
+    if (!connected) return;
+    const load = new AbortController();
+    function clear() {
+      setAccount(undefined);
+      location.replace("/");
+    }
+    async function check() {
+      if (!account) return;
+      try {
+        const next = await request<{ account: BrowserAccount | null }>("account", undefined, load.signal);
+        if (!load.signal.aborted && account.id !== next.account?.id) clear();
+      } catch { if (!load.signal.aborted) clear(); }
+    }
+    accountChanges?.addEventListener("message", clear);
+    window.addEventListener("focus", check);
+    return () => {
+      load.abort();
+      accountChanges?.removeEventListener("message", clear);
+      window.removeEventListener("focus", check);
+    };
+  }, [connected, account]);
 
   function signIn(email: string, password: string) {
     return run("Couldn’t sign in. Check your email and password.", async () => {

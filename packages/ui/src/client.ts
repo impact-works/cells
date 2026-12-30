@@ -13,6 +13,9 @@ export function isUnavailable(error: unknown) {
 
 // Pin this tab to the Account it displayed even if another tab replaces the cookie.
 let displayedAccount: string | undefined;
+export const accountChanges = document.querySelector('meta[name="cells-organizations"]') && "BroadcastChannel" in window
+  ? new BroadcastChannel("cells-account") : undefined;
+
 export function displayAccount(id?: string) { displayedAccount = id; }
 
 export async function request<Result>(endpoint: string, body?: object, signal?: AbortSignal): Promise<Result> {
@@ -22,7 +25,10 @@ export async function request<Result>(endpoint: string, body?: object, signal?: 
     signal,
   });
   if (!response.ok) throw new RequestError(response.status);
-  return response.json() as Promise<Result>;
+  const result = await response.json();
+  if (endpoint === "join/accept" || endpoint === "session/sign-in" || endpoint === "session/sign-out" ||
+      (endpoint === "identity/confirm" && result.signedIn)) accountChanges?.postMessage("changed");
+  return result as Result;
 }
 
 export const execute = (command: Command) => request<{ id: string }>("execute", command);

@@ -11,6 +11,10 @@ import { withProof } from "./personal-proof.js";
 import { audience, approveMethod, provisionMethod } from "./provision.js";
 import type { ExistingOAuth } from "./identity.js";
 
+// The DID includes an escaped port. Preserve its percent sign when nesting it in a scope.
+const target = new URLSearchParams({ aud: audience });
+export const creationScope = `atproto rpc:${provisionMethod}?${target} rpc:${approveMethod}?${target}`;
+
 export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`, group = false) {
   const safeFetch = createSafeFetch();
   // The OAuth client supplies a Request with no separate redirect option.
@@ -32,7 +36,7 @@ export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`, grou
   };
   const states = new MemoryStore<string, StoredState>({ ttl: 10 * 60 * 1000, ttlAutopurge: true });
   const sessions = new MemoryStore<string, StoredSession>({ ttl: 600_000, ttlAutopurge: true });
-  const scope = group ? `atproto rpc:${provisionMethod}?aud=${audience} rpc:${approveMethod}?aud=${audience}` : "atproto";
+  const scope = group ? creationScope : "atproto";
   const client = new OAuthClient({
     metadata: { redirect_uris: [redirect], scope },
     fetch,

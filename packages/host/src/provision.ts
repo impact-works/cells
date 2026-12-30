@@ -5,7 +5,7 @@ import { groupHostProof, tokenHash } from "./group-host-oauth.js";
 import { configSchema, tokenSchema } from "./group-host.js";
 
 export const origin = "http://127.0.0.1:42600";
-export const audience = "did:web:localhost%3A42600";
+export const audience = "did:web:localhost%3A42600#atgrp";
 export const provisionMethod = "org.atgrp.internal.provisionGroup";
 export const approveMethod = "org.atgrp.internal.approveAuthorization";
 const spaceType = "dev.cells.private";

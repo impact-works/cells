@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Unavailable, type AccountCells } from "@cells/application";
 import { proofOf } from "./personal-proof.js";
-import type { organizations } from "./organizations.js";
+import { ProofRequired, type organizations } from "./organizations.js";
 import type { ExistingOAuth } from "./identity.js";
 
 type Provider = AsyncDisposable & { oauth: ExistingOAuth };
@@ -61,7 +61,10 @@ export function signedInCells(workspace: Awaited<ReturnType<typeof organizations
     return {
       query: app.query,
       async execute(command) {
-        if (command.type !== "CreateOrganization" || proof || !provider) return app.execute(command);
+        try { return await app.execute(command); }
+        catch (error) {
+          if (!(error instanceof ProofRequired) || !provider || proof || command.type !== "CreateOrganization") throw error;
+        }
         if (!current() || !("handle" in principal) || typeof principal.handle !== "string") throw new Unavailable();
         const challenge = randomUUID();
         const expires = Date.now() + lifetime;
