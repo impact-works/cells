@@ -34,7 +34,7 @@ See the [package map](../../packages/README.md) for test ownership. Run a single
 
 ## Rooms in CI
 
-The [Rooms demo workflow](../../.github/workflows/rooms.yml) runs the [live Group Host and Playwright demo checks](../iterations/003-publish-the-rooms-view/reproduce.md) on Ubuntu with Docker Compose. Pull requests run it automatically. To test before opening a pull request, use a branch already pushed to GitHub. Local edits are excluded.
+The [Rooms demo workflow](../../.github/workflows/rooms.yml) runs the [live Group Host and Playwright demo checks](../iterations/003-publish-the-rooms-view/reproduce.md) on Ubuntu with Docker Compose. A separate job runs [the Organization restart and independent reader check](../demos/organizations.md#check-the-records-independently) with its own Compose project. Pull requests run both jobs automatically. To test before opening a pull request, use a branch already pushed to GitHub. Local edits are excluded.
 
 From the Cells checkout, confirm the remote branch points to the commit you want to test. Then dispatch the workflow with the GitHub CLI.
 
@@ -55,7 +55,7 @@ gh run list --workflow rooms.yml --event workflow_dispatch --branch "$branch" --
   --json databaseId,createdAt,headSha,status,conclusion,url
 ```
 
-Use `gh run watch RUN_ID --exit-status` with the returned `databaseId`. Record the run URL and commit with the result. Check that both `npm run test:group-host` and `npm run test:demo` passed. For failures, inspect `gh run view RUN_ID --log-failed`.
+Use `gh run watch RUN_ID --exit-status` with the returned `databaseId`. Record the run URL and commit with the result. Check that `npm run test:group-host`, `npm run test:demo` and `npm run test:organizations` passed. For failures, inspect `gh run view RUN_ID --log-failed`.
 
 ## Read the evidence
 
@@ -75,3 +75,4 @@ Keep the results in `verification.md` beside the iteration’s design and plan. 
 - [005 · Edit a Cell](../iterations/005-edit-a-cell/verification.md)
 - [006 · Package boundaries](../iterations/006-package-boundaries/verification.md)
 - [007 · Join Cells locally](../iterations/007-join-cells-locally/verification.md)
+- [008 · Create an Organization locally](../iterations/008-create-an-organization-locally/verification.md)

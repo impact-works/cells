@@ -30,7 +30,7 @@ Identity and Access covers joining Cells and signing in. In the [Join demo](demo
 
 # Sharing
 
-The [private Table demo](iterations/001-first-private-table/design.md) makes the creator administrator. The [Rooms demo](iterations/003-publish-the-rooms-view/design.md) supplies both Organization and administrator.
+In the [Organization demo](demos/organizations.md), the creator becomes the first administrator of a private Group. The [private Table demo](iterations/001-first-private-table/design.md) makes the creator administrator. The [Rooms demo](iterations/003-publish-the-rooms-view/design.md) supplies both Organization and administrator.
 
 - **Organization** — Owns Databases independently of who administers it.
 - **Organization administrator** — Someone authorised to manage all of an Organization’s Databases and decide who can access them.
@@ -53,3 +53,5 @@ These terms come from [AT Protocol](https://atproto.com/guides/overview) and [At
 - **Lexicon** — The [schema language](https://atproto.com/specs/lexicon) for records and messages.
 - **Space** — Records under [common access rules](https://atproto.com/guides/spaces), potentially spanning several accounts’ repositories.
 - **Group** — A community with its own identity and membership. Roles can grant access to different Spaces.
+- **Group Host** — The service that hosts a Group’s repository, checks membership and enforces the rules for each Space.
+- **Grant** — Permission the Group Host gives an application to act for a Group within specific limits. In [008](iterations/008-create-an-organization-locally/design.md), Cells uses separate grants for setup, everyday access and independent reading.

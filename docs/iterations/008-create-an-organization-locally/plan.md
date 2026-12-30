@@ -10,6 +10,8 @@
 
 **Spec:** [Iteration design](design.md)
 
+**Delivery.** [Verified locally](verification.md). Docker, Mac and real Bluesky checks remain open.
+
 **Iteration:** [Two stories](../../story-map.yaml) with [008 examples](../../../features/create-organization.feature) and the [first Database](../../../features/private-table.feature). Stop at an empty Database. Matt retains decisions about joining, recovery, migration and any alternative if external consent fails.
 
 ## Global Constraints
@@ -32,10 +34,10 @@ Changing the signed-in person, losing a creation reply, revoking a permission or
 
 **Interfaces:** Produce provision(name: string, member: string, proof: ServiceProof) returning a Promise of the protected Group connection. ServiceProof takes a method name and returns Promise<string>. Use openAtprotoStreamStore with the connection.
 
-- [ ] Drive the host test with `node --import tsx --test packages/acceptance/organization-live.test.ts`. Assert `assert.equal(connection.member, did)`, `assert.equal(connection.scope.includes("repo:"), false)` and a successful private round trip. Check anonymous denial.
-- [ ] Make PDS state, keys and PLC operations survive service restarts. Bind ports to loopback, seed outside Cells and allow only the exact provisioning client.
-- [ ] Use provisionGroup and temporary Space creation permission, revoke it and verify a separate grant. Prove the result against the pinned host before building screens.
-- [ ] Rerun the host test and commit the working local connection.
+- [x] Drive the host test with `node --import tsx --test packages/acceptance/organization-live.test.ts`. Assert `assert.equal(connection.member, did)`, `assert.equal(connection.scope.includes("repo:"), false)` and a successful private round trip. Check anonymous denial.
+- [x] Make PDS state, keys and PLC operations survive service restarts. Bind ports to loopback, seed outside Cells and allow only the exact provisioning client.
+- [x] Use provisionGroup and temporary Space creation permission, revoke it and verify a separate grant. Prove the result against the pinned host before building screens.
+- [x] Rerun the host test and commit the working local connection.
 
 ### Task 2: Each Account sees its own durable Organizations and Databases
 
@@ -45,9 +47,9 @@ Changing the signed-in person, losing a creation reply, revoking a permission or
 
 **Interfaces:** Consume provision from task 1. Produce an Account-bound Cells with execute and query, and inspectOrganization(store: StreamStore) for authorised read-only reconstruction.
 
-- [ ] Run `node --import tsx --test packages/host/tests/organizations.test.ts`. Assert `assert.equal(provisions, 1)` across concurrent calls and lost responses. Expect no incomplete entry, rejection on mismatched intent and denial after revocation.
-- [ ] Reserve request IDs durably before setup. Store only protected connection details and progress locally. Use existing command validation, append OrganizationCreated with creator DID, retain DatabaseCreated and recheck the Group on reads and retries.
-- [ ] Test returning to the original IDs and inspecting prior events with and without a creator link. Rerun the focused suite and commit.
+- [x] Run `node --import tsx --test packages/host/tests/organizations.test.ts`. Assert `assert.equal(provisions, 1)` across concurrent calls and lost responses. Expect no incomplete entry, rejection on mismatched intent and denial after revocation.
+- [x] Reserve request IDs durably before setup. Store only protected connection details and progress locally. Use existing command validation, append OrganizationCreated with creator DID, retain DatabaseCreated and recheck the Group on reads and retries.
+- [x] Test returning to the original IDs and inspecting prior events with and without a creator link. Rerun the focused suite and commit.
 
 ### Task 3: Clara and Bryan can create from their signed-in homes
 
@@ -57,9 +59,9 @@ Changing the signed-in person, losing a creation reply, revoking a permission or
 
 **Interfaces:** Bind task 2 to the active session. Reuse CreateOrganization, CreateDatabase, ListOrganizations, ListDatabases and ListTables through HTTP and MCP. Sign-in alone retains 007’s identity-only permission.
 
-- [ ] Move examples into features as they become executable. Run `npm test -- features/create-organization.feature` by individual name or example line. Assert `assert.deepEqual(await this.driver.listTables(path), [])` with the original IDs. Check access denial through the chosen interface.
-- [ ] Replace hard-coded empty lists in connected mode. Keep personal proof server-side and bind any further consent to the request. Check cancellation and identity switches. Keep the same ID on retry. Limit tools and screens to this slice.
-- [ ] Run `npm run verify -- scenarios` and `npm run verify -- browser`. Commit the signed-in journey and regression tests.
+- [x] Move examples into features as they become executable. Run `npm test -- features/create-organization.feature` by individual name or example line. Assert `assert.deepEqual(await this.driver.listTables(path), [])` with the original IDs. Check access denial through the chosen interface.
+- [x] Replace hard-coded empty lists in connected mode. Keep personal proof server-side and bind any further consent to the request. Check cancellation and identity switches. Keep the same ID on retry. Limit tools and screens to this slice.
+- [x] Run `npm run verify -- scenarios` and `npm run verify -- browser`. Commit the signed-in journey and regression tests.
 
 ### Task 4: Try the journey and open it independently with the first installation stopped
 
@@ -69,6 +71,6 @@ Changing the signed-in person, losing a creation reply, revoking a permission or
 
 **Interfaces:** Read-only permission from task 1, inspection from task 2 and task 3’s signed-in server. Launch with `npm run organizations` and exercise with `npm run test:organizations`.
 
-- [ ] Check `assert.deepEqual(discovered, expected)` outside a child given only the Group location and separate read-only connection. Test write refusal and missing attribution. Verify a browser and connected assistant on local services.
+- [x] Check `assert.deepEqual(discovered, expected)` outside a child given only the Group location and separate read-only connection. Test write refusal and missing attribution. Verify a browser and connected assistant on local services.
 - [ ] Document launch, stop, restart and explicit reset. Exercise persistent services with Compose on CI. Leave real Bluesky and Mac observations separate.
 - [ ] Run `npm run verify` and the live check. Record revision, results and limits, update the map and ledger with verified outcomes only and commit.

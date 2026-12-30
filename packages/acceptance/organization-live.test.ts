@@ -5,14 +5,13 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { openAtprotoStreamStore } from "@cells/storage/atproto";
 import { openGroupHost } from "@cells/host";
-import { provision, localProof } from "../host/src/provision.js";
+import { approve, provision, localProof } from "../host/src/provision.js";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { chromium } from "playwright";
 import { loadConfig, saveConfig } from "../host/src/group-host.js";
-import { approve } from "../host/src/provision.js";
 import { importJWK } from "jose";
 import { groupHostProof } from "../host/src/group-host-oauth.js";
 import { databaseStream } from "@cells/application";
@@ -113,7 +112,8 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   let client = await start();
   const browser = await chromium.launch({ executablePath: process.env.CELLS_CHROMIUM_EXECUTABLE });
   t.after(() => browser.close());
-  const page = await browser.newPage();
+  const context = await browser.newContext();
+  const page = await context.newPage();
   page.setDefaultTimeout(10000);
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
   async function create(entity: string, name: string) {
@@ -171,6 +171,11 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   await page.getByRole("link", { name: database }).click();
   await page.getByText("No Tables yet").waitFor();
   assert.equal(page.url(), url);
+  const draft = await context.newPage();
+  await draft.goto(home);
+  await draft.getByRole("button", { name: "Create Organization" }).click();
+  await draft.getByLabel("Name", { exact: true }).fill("Clara’s unfinished form");
+
   await page.goto(String((await tool("sign_in")).url));
   await page.getByLabel("Handle or email").fill(email);
   await page.getByLabel("Password").fill(password);
@@ -190,6 +195,12 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   assert.ok(revoked.ok);
   await tool("list_tables", path, true);
   assert.deepEqual((await tool("list_organizations")).organizations, []);
+  const other = { id: randomUUID(), name: "Clara’s other Organization" };
+  assert.deepEqual(await tool("create_organization", other), { id: other.id });
+  assert.deepEqual(await tool("create_organization", other), { id: other.id });
+  const second = { organizationId: other.id, id: randomUUID(), name: "Second Database" };
+  assert.deepEqual(await tool("create_database", second), { id: second.id });
+  assert.deepEqual((await tool("get_account")).organizations, [other]);
   await tool("sign_out");
   await tool("list_tables", path, true);
 
@@ -199,6 +210,10 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   await page.getByLabel("Demo password").fill("cells-demo-bryan");
   await click("Sign in");
   await click("Join Cells");
+  await page.getByText("No Organizations yet").waitFor();
+  await draft.getByRole("button", { name: "Create", exact: true }).click();
+  await draft.getByText(/finish setting up/).waitFor();
+  await page.reload();
   await page.getByText("No Organizations yet").waitFor();
   await page.goto(url);
   await page.getByText("Database unavailable").waitFor();
