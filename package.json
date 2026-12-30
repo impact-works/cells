@@ -18,6 +18,8 @@
     "test:group-host": "npm run test:group-host --workspace @cells/acceptance --",
     "demo": "node --import tsx scripts/demo.ts",
     "demo:join": "node scripts/join-demo.mjs",
+    "organizations": "node --import tsx scripts/organizations.mjs",
+    "test:organizations": "node --import tsx scripts/organizations.mjs test",
     "demo:yaml": "node --import tsx scripts/demo.ts yaml",
     "demo:reset": "node --import tsx scripts/demo.ts reset",
     "test:demo": "npm run test:demo --workspace @cells/acceptance --",

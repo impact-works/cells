@@ -54,6 +54,9 @@ services:
       - "127.0.0.1:8025:8025"
     environment:
       MP_DISABLE_VERSION_CHECK: "1"
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - messages:/data
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 2s
@@ -63,3 +66,4 @@ services:
 volumes:
   groups:
   identities:
+  messages:

@@ -1,3 +1,4 @@
+import { Unavailable } from "@cells/application";
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { open, rename, rm } from "node:fs/promises";
@@ -73,6 +74,10 @@ export async function openGroupHost(configPath: string): Promise<{
       }),
     }));
     if (!response.ok) {
+      if (response.status === 400 && (await response.clone().json().catch(() => undefined))?.error === "invalid_grant") {
+        await response.body?.cancel();
+        throw new Unavailable();
+      }
       await response.body?.cancel();
       throw new Error(`Group Host session refresh failed (${response.status})`);
     }

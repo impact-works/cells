@@ -54,7 +54,7 @@ async function privateJoinFile(file: string) {
   return location;
 }
 
-export async function runJoin(file: string, administratorDid: string) {
+export async function runJoin(file: string, administratorDid: string, webOnly = false) {
   await using provider = process.env.CELLS_JOIN_OAUTH === "1"
     ? createExistingOAuth(`http://${loopback}:4175/api/identity/callback`)
     : undefined;
@@ -78,7 +78,7 @@ export async function runJoin(file: string, administratorDid: string) {
       process.once("SIGINT", closed.resolve);
       process.once("SIGTERM", closed.resolve);
       try {
-        await server.connect(new StdioServerTransport());
+        if (!webOnly) await server.connect(new StdioServerTransport());
         await closed.promise;
       } finally {
         process.stdin.removeListener("end", closed.resolve);
