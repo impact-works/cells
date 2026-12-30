@@ -42,6 +42,6 @@
   },
   "overrides": {
     "@cucumber/cucumber": { "semver": "7.8.6" },
-    "tar": "8.1.12"
+    "tar": "8.2.3"
   }
 }
