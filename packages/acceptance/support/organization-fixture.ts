@@ -88,7 +88,9 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
     }
     if (!stopped && profile) {
       const sessions = createJoinSessions(accounts.verifyConnection, now);
-      const web = await listenJoinWeb(sessions, accounts, 0, undefined, cells);
+      // MCP approves through the HTTP API before the UI has been built.
+      const frontend = profile === "mcp" ? { index: Buffer.alloc(0), assets: new Map() } : undefined;
+      const web = await listenJoinWeb(sessions, accounts, 0, frontend, cells);
       resources.defer(web.close);
       origin = web.origin;
       if (profile === "browser") {
