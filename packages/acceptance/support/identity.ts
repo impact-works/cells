@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { claraEmail } from "./join.js";
+import { bryan, claraEmail } from "./join.js";
 import { JoinGiven as Given, JoinThen as Then, JoinWhen as When } from "./world.js";
 
 Given("Matt is the configured System administrator", async function () {
@@ -65,4 +65,40 @@ Then("she returns to her original Account without an Invitation", async function
   assert.ok(returned, "Clara should have an Account after signing in");
   const original = { id: this.originalAccount };
   assert.equal(returned.id, original.id);
+});
+
+Given("Bryan has a pending Invitation", async function () {
+  await this.setup.inviteBryan();
+});
+
+When("Bryan signs in with an existing AT Protocol account and cancels before accepting", async function () {
+  await this.driver.cancelBryanReview();
+});
+
+Then("his Invitation is still pending", async function () {
+  assert.equal(await this.driver.bryanInvitationStatus(), "Pending");
+});
+
+When("Bryan opens it again and accepts with his chosen account", async function () {
+  await this.driver.acceptBryanInvitation();
+});
+
+Then("Bryan sees his Account with no Organizations", async function () {
+  const account = await this.driver.bryanAccount();
+  assert.ok(account, "Bryan should have an Account after confirming");
+  assert.ok(account.id);
+  assert.equal(account.did, bryan.did);
+  assert.deepEqual(account.organizations, []);
+  this.originalAccount = account.id;
+});
+
+When("he signs out and signs back in with that account", async function () {
+  await this.driver.bryanReturn();
+});
+
+Then("he returns to his original Account without an Invitation", async function () {
+  const account = await this.driver.bryanAccount();
+  assert.ok(account, "Bryan should have an Account after signing in");
+  assert.equal(account.id, this.originalAccount);
+  assert.equal(account.did, bryan.did);
 });

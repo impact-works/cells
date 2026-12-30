@@ -9,6 +9,7 @@
     "./stdio": "./src/stdio.ts"
   },
   "dependencies": {
+    "@atproto/oauth-client-node": "0.7.0",
     "@cells/application": "0.0.0",
     "@cells/http": "0.0.0",
     "@cells/mcp": "0.0.0",

@@ -7,6 +7,7 @@ import type { Page, Route, ViewportSize } from "playwright";
 import type { Command } from "@cells/application";
 import { assertAbsent, beginDraft, button, createNamed, editorFor, nameCellsFor, openBrowser, screenshot, tablePath } from "./support/browser.js";
 import { publicRepoFixture, roomsPath, type PublicRepoFixture } from "@cells/publishing/testing";
+import { joinFixture } from "./support/join.js";
 import { openMcpClient } from "./support/mcp.js";
 
 async function session(t: TestContext, viewport?: ViewportSize, repo?: PublicRepoFixture) {
@@ -843,3 +844,24 @@ for (const outage of [false, true]) {
     }
   });
 }
+
+test("Bryan signs out without ending Clara’s browser session or Matt’s MCP authority", async (t) => {
+  const fixture = await joinFixture(false, "browser");
+  t.after(fixture.close);
+  await fixture.setup.inviteClara();
+  await fixture.setup.inviteBryan();
+  const driver = await fixture.start();
+
+  assert.equal(await driver.claraInvitationStatus(), "Pending");
+  await driver.acceptClaraInvitation();
+  const clara = await driver.claraAccount();
+  assert.ok(clara);
+  await driver.acceptBryanInvitation();
+  const bryan = await driver.bryanAccount();
+  assert.ok(bryan);
+  assert.notEqual(bryan.id, clara.id);
+
+  await driver.bryanSignOut();
+  assert.equal((await driver.claraAccount())?.id, clara.id);
+  assert.deepEqual((await driver.invitations()).map(({ status }) => status), ["Accepted", "Accepted"]);
+});

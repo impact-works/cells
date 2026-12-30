@@ -3,9 +3,12 @@ import { EmptyOrganizations } from "./Home.js";
 import mark from "./icon.svg";
 
 type Review = { handle: string; did: string; review: string };
+type IdentityReviewResult = Review & { kind: "join" | "return" | "connection" };
+type IdentityRequest = { kind: "join"; link: string; challenge?: string } | { kind: "return" } | { kind: "connection"; challenge: string };
 type BrowserAccount = { id: string; handle: string };
 type Invitation = { email: string; handle: string };
 const currentRoute = () => location.pathname + location.hash;
+const oauth = () => Boolean(document.querySelector('meta[name="cells-identity"][content="oauth"]'));
 
 async function request<T>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/${path}`, {
@@ -24,6 +27,18 @@ function Panel({ children }: { children: ReactNode }) {
 
 function Heading({ children }: { children: ReactNode }) {
   return <h1 id="join-heading">{children}</h1>;
+}
+
+function Approved({ offerHome }: { offerHome?: boolean }) {
+  return <>
+    <Heading>Connection approved</Heading>
+    <p>You can close this tab and return to your assistant.</p>
+    {offerHome && <a href="/">Open Cells</a>}
+  </>;
+}
+
+function IdentityDetails({ handle, did }: Pick<Review, "handle" | "did">) {
+  return <div className="join-identity"><strong>{handle}</strong><span>{did}</span></div>;
 }
 
 export function Join() {
@@ -49,15 +64,21 @@ export function Join() {
   }
   return <>
     <header className="home-header"><a className="wordmark" href="/"><img src={mark} alt="" />Cells</a></header>
-    {approved ? <Panel>
-      <Heading>Connection approved</Heading>
-      <p>You can close this tab and return to your assistant.</p>
-      {joining && <a href="/">Open Cells</a>}
-    </Panel> : (path === "/connect" || joining) && <Connection key={route}
+    {approved ? <Panel><Approved offerHome={joining} /></Panel> : (path === "/connect" || joining) && <Connection key={route}
       route={route} challenge={challenge} joining={joining} approved={connectionApproved} />}
-    {path?.startsWith("/join/") && <Panel><EmailJoin key={route} link={location.origin + route}
+    {path?.startsWith("/join/") && <Panel><InvitationJoin key={route} link={location.origin + route}
       joined={() => { if (currentRoute() === route) location.replace("/"); }} /></Panel>}
+    {path === "/identity" && <Panel><IdentityReview /></Panel>}
     {path === "/" && <AccountHome />}
+  </>;
+}
+
+function ConnectionApproval({ review, busy, approve }: { review: Review; busy: boolean; approve(): void }) {
+  return <>
+    <Heading>Approve assistant connection?</Heading>
+    <p>This assistant will use the Cells permissions for this identity.</p>
+    <IdentityDetails {...review} />
+    <button className="primary-button" type="button" disabled={busy} onClick={approve}>Approve connection</button>
   </>;
 }
 
@@ -99,14 +120,11 @@ function Connection({ route, challenge, joining, approved }: {
     {!challenge ? <>
       <Heading>Connect your assistant</Heading>
       <p>Start sign-in from your assistant to connect it to Cells.</p>
-    </> : review ? <>
-      <Heading>Approve assistant connection?</Heading>
-      <p>This assistant will use the Cells permissions for this identity.</p>
-      <div className="join-identity"><strong>{review.handle}</strong><span>{review.did}</span></div>
-      <button className="primary-button" type="button" disabled={busy} onClick={() => void approve(review)}>Approve connection</button>
-    </> : joining ? <EmailJoin
+    </> : review ? <ConnectionApproval review={review} busy={busy} approve={() => void approve(review)} />
+      : joining ? <InvitationJoin challenge={challenge}
       joined={() => prepare(() => request("session/review-account", { challenge }))}
-    /> : <Credentials label="Handle or email" busy={busy} submit={(identifier, password) =>
+    /> : oauth() ? <ExistingSignIn purpose={{ kind: "connection", challenge }} />
+      : <Credentials label="Handle or email" busy={busy} submit={(identifier, password) =>
       prepare(() => request("session/verify", { challenge, identifier, password }))}>
       <p>Sign in to review the identity your assistant will use.</p>
     </Credentials>}
@@ -126,6 +144,7 @@ function Credentials({ label, email, busy, submit, children }: {
   }
   return <>
     <Heading>Sign in to Cells</Heading>
+    <p>Use fictional credentials for this local demo.</p>
     {children}
     <form className="join-form" onSubmit={signIn}>
       <label>{label}<input name="identifier" type={email ? "email" : "text"} autoComplete="username" autoCapitalize="none" required /></label>
@@ -135,10 +154,10 @@ function Credentials({ label, email, busy, submit, children }: {
   </>;
 }
 
-function EmailJoin({ link: initialLink, joined }: { link?: string; joined(): void | Promise<void> }) {
+function InvitationJoin({ link: initialLink, challenge, joined }: { link?: string; challenge?: string; joined(): void | Promise<void> }) {
   const [link, setLink] = useState(initialLink);
   const [invitation, setInvitation] = useState<Invitation>();
-  const [emailForm, setEmailForm] = useState(false);
+  const [method, setMethod] = useState<"email" | "existing">();
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [unusable, setUnusable] = useState(false);
@@ -189,6 +208,9 @@ function EmailJoin({ link: initialLink, joined }: { link?: string; joined(): voi
   }
 
   if (accepted) return <><Heading>Your Account is ready</Heading><a href="/">Open Cells</a></>;
+  if (method === "existing" && link) {
+    return <ExistingSignIn purpose={{ kind: "join", link, challenge }} back={() => setMethod(undefined)} />;
+  }
 
   return <>
     <Heading>{unusable ? "Invitation unavailable" : "Join Cells"}</Heading>
@@ -207,15 +229,120 @@ function EmailJoin({ link: initialLink, joined }: { link?: string; joined(): voi
     </>}
     {invitation && <>
       <p>Invited email <strong>{invitation.email}</strong></p>
-      {emailForm ? <>
+      {method === "email" ? <>
         <div className="join-identity"><span>Public username</span><strong>{invitation.handle}</strong></div>
+        <p>Choose a fictional password for this local demo.</p>
         <form className="join-form" onSubmit={accept}>
           <label>Password<input name="password" type="password" autoComplete="new-password" required /></label>
           <button className="primary-button" disabled={busy}>Join Cells</button>
         </form>
-      </> : <button className="primary-button" onClick={() => setEmailForm(true)}>Continue with email</button>}
+      </> : <>
+        <button className="primary-button" onClick={() => setMethod("email")}>Continue with email</button>
+        <button className="secondary-button" onClick={() => setMethod("existing")}>Continue with an existing AT Protocol account</button>
+      </>}
     </>}
     {error && !unusable && <p role="alert">{error}</p>}
+  </>;
+}
+
+function ExistingSignIn({ purpose, back }: { purpose: IdentityRequest; back?(): void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const live = oauth();
+  async function start(credentials: { handle?: string; password?: string }) {
+    const route = currentRoute();
+    setBusy(true);
+    setError("");
+    try {
+      const next = await request<{ location: string }>("identity/start", { ...purpose, ...credentials });
+      if (currentRoute() === route) location.assign(next.location);
+    } catch {
+      setError("Couldn’t start sign-in. Check the account details and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <>
+    <Heading>Sign in with an existing account</Heading>
+    {live ? <>
+      <p>Sign in with your provider to verify your AT Protocol account.</p>
+      <button className="primary-button" disabled={busy} onClick={() => void start({})}>Continue with Bluesky</button>
+    </> : <p>Use only the seeded demo handle and its fictional password.</p>}
+    <form className="join-form" onSubmit={(event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const fields = new FormData(form);
+      const handle = String(fields.get("handle")).trim();
+      const password = live ? undefined : String(fields.get("password"));
+      if (!live) form.reset();
+      void start({ handle, password });
+    }}>
+      <label>Handle<input name="handle" autoComplete="off" autoCapitalize="none" required /></label>
+      {!live && <label>Demo password<input name="password" type="password" autoComplete="off" required /></label>}
+      <button className={live ? "secondary-button" : "primary-button"} disabled={busy}>{live ? "Continue with handle" : "Sign in"}</button>
+    </form>
+    {back && <button className="secondary-button" disabled={busy} onClick={back}>Back</button>}
+    {error && <p role="alert">{error}</p>}
+  </>;
+}
+
+function IdentityReview() {
+  const failed = new URLSearchParams(location.search).has("failed");
+  const [review, setReview] = useState<IdentityReviewResult>();
+  const [connection, setConnection] = useState<Review & { challenge: string }>();
+  const [approved, setApproved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(failed ? "Couldn’t verify this sign-in." : "");
+  useEffect(() => {
+    if (failed) return;
+    const load = new AbortController();
+    void request<IdentityReviewResult>("identity/review", {}, load.signal).then(setReview)
+      .catch(() => { if (!load.signal.aborted) setError("Couldn’t open this sign-in review."); });
+    return () => load.abort();
+  }, [failed]);
+
+  async function finish(action: "confirm" | "cancel") {
+    if (!review) return;
+    setBusy(true);
+    setError("");
+    try {
+      if (connection) {
+        await request("session/confirm", { challenge: connection.challenge, review: connection.review });
+        setApproved(true);
+      } else {
+        const result = await request<{ challenge?: string; connected?: boolean }>(
+          `identity/${action}`, { review: review.review });
+        if (action === "cancel") location.replace("/");
+        else if (result.challenge) {
+          const { challenge } = result;
+          setConnection({ challenge, ...await request<Review>("session/review-account", { challenge }) });
+        }
+        else if (result.connected) setApproved(true);
+        else location.replace("/");
+      }
+    } catch {
+      setError("Couldn’t complete this sign-in. Open your Invitation or start sign-in again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (approved) return <Approved offerHome={Boolean(connection)} />;
+  if (!review) return error ? <><Heading>Sign-in unavailable</Heading><p role="alert">{error}</p><a href="/">Open Cells</a></>
+    : <Heading>Checking sign-in…</Heading>;
+  return <>
+    {connection || review.kind === "connection" ?
+      <ConnectionApproval review={connection ?? review} busy={busy} approve={() => void finish("confirm")} />
+      : <>
+        <Heading>{review.kind === "join" ? "Join with this account?" : "Sign in with this account?"}</Heading>
+        <IdentityDetails {...review} />
+        <div className="join-actions">
+          <button className="primary-button" disabled={busy} onClick={() => void finish("confirm")}>{review.kind === "join" ? "Join Cells" : "Sign in"}</button>
+          <button className="secondary-button" disabled={busy} onClick={() => void finish("cancel")}>Cancel</button>
+        </div>
+      </>}
+    {error && <p role="alert">{error}</p>}
   </>;
 }
 
@@ -223,6 +350,7 @@ function AccountHome() {
   const [account, setAccount] = useState<BrowserAccount | null>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [existing, setExisting] = useState(false);
   useEffect(() => {
     const load = new AbortController();
     void request<{ account: BrowserAccount | null }>("account", undefined, load.signal)
@@ -257,8 +385,10 @@ function AccountHome() {
   }
 
   if (account === undefined) return <Panel><Heading>{error || "Loading Cells…"}</Heading></Panel>;
+  if (!account && existing) return <Panel><ExistingSignIn purpose={{ kind: "return" }} back={() => setExisting(false)} /></Panel>;
   if (!account) return <Panel>
     <Credentials label="Email" email busy={busy} submit={signIn} />
+    <button className="secondary-button" disabled={busy} onClick={() => setExisting(true)}>Continue with an existing AT Protocol account</button>
     {error && <p role="alert">{error}</p>}
   </Panel>;
 

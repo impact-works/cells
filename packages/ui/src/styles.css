@@ -294,6 +294,7 @@ h1, h2, a { overflow-wrap: anywhere; }
   font-weight: 400;
 }
 .join-form button { justify-self: start; }
+.join-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .join-identity {
   display: grid;
   gap: 4px;

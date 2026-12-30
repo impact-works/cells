@@ -10,7 +10,26 @@ export interface ConnectionSessions {
 }
 
 type BrowserAccount = Account & { handle: string; organizations: [] };
+type ProviderIdentity = { did: string; handle: string };
+export type IdentityPurpose =
+  | { kind: "join"; link: string; challenge?: string }
+  | { kind: "return" }
+  | { kind: "connection"; challenge: string };
+export interface ExistingIdentityAttempts {
+  oauth: boolean;
+  start(token: string, purpose: IdentityPurpose, credentials: { handle?: string; password?: string }): Promise<URL | undefined>;
+  callback(token: string, params: URLSearchParams): Promise<void>;
+  review(token: string): ProviderIdentity & { kind: IdentityPurpose["kind"]; review: string };
+  cancel(token: string, review: string): void;
+  confirm(token: string, review: string): Promise<
+    | { kind: "join"; account: BrowserAccount; challenge?: string }
+    | { kind: "return"; account: BrowserAccount }
+    | { kind: "connection"; principal: ProviderIdentity; challenge: string }
+  >;
+}
+
 export interface JoinAccounts {
+  existing?: ExistingIdentityAttempts;
   inspectInvitation(link: string): Promise<{ email: string; handle: string }>;
   acceptInvitation(link: string, password: string): Promise<BrowserAccount>;
   signIn(email: string, password: string): Promise<BrowserAccount>;
@@ -18,8 +37,14 @@ export interface JoinAccounts {
 
 const cookie = "cells_join_session";
 const cookieAttributes = "Path=/; HttpOnly; SameSite=Strict";
-function browserToken(request: IncomingMessage) {
-  return request.headers.cookie?.split(/;\s*/).find((entry) => entry.startsWith(`${cookie}=`))?.slice(cookie.length + 1) ?? "";
+const attemptCookie = "cells_identity_attempt";
+function browserToken(request: IncomingMessage, name = cookie) {
+  return request.headers.cookie?.split(/;\s*/).find((entry) => entry.startsWith(`${name}=`))?.slice(name.length + 1) ?? "";
+}
+
+function setAttemptCookie(response: ServerResponse, token: string) {
+  // The provider returns in a top-level navigation from another site.
+  response.appendHeader("Set-Cookie", `${attemptCookie}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? 600 : 0}`);
 }
 
 function fields<Key extends string>(body: unknown, keys: Key[]): Record<Key, string> {
@@ -31,20 +56,49 @@ function fields<Key extends string>(body: unknown, keys: Key[]): Record<Key, str
   return values as Record<Key, string>;
 }
 
+function identityInput(body: unknown) {
+  if (!body || typeof body !== "object") throw new InvalidRequest();
+  const { kind, link, challenge, handle, password, ...extra } = body as Record<string, unknown>;
+  if (Object.keys(extra).length || [link, challenge, handle, password].some((value) =>
+    value !== undefined && (typeof value !== "string" || !value))) throw new InvalidRequest();
+  const credentials = { handle: handle as string | undefined, password: password as string | undefined };
+  if (kind === "join" && typeof link === "string") {
+    return { purpose: { kind, link, challenge: challenge as string | undefined }, credentials } as const;
+  }
+  if (kind === "return" && !link && !challenge) return { purpose: { kind }, credentials } as const;
+  if (kind === "connection" && !link && typeof challenge === "string") return { purpose: { kind, challenge }, credentials } as const;
+  throw new InvalidRequest();
+}
+
 export function createJoinHttpServer(sessions: ConnectionSessions, accounts: JoinAccounts, frontend: Frontend, reportFailure: ReportFailure) {
-  const index = Buffer.from(frontend.index.toString().replace("<head>", '<head><meta name="cells-mode" content="join">'));
+  const oauth = accounts.existing?.oauth ? '<meta name="cells-identity" content="oauth">' : "";
+  const index = Buffer.from(frontend.index.toString().replace("<head>", `<head><meta name="cells-mode" content="join">${oauth}`));
   const browsers = new Map<string, BrowserAccount>();
 
   function startSession(request: IncomingMessage, response: ServerResponse, account: BrowserAccount) {
     browsers.delete(browserToken(request));
     const token = randomBytes(32).toString("base64url");
     browsers.set(token, account);
-    response.setHeader("Set-Cookie", `${cookie}=${token}; ${cookieAttributes}`);
+    response.appendHeader("Set-Cookie", `${cookie}=${token}; ${cookieAttributes}`);
     return account;
   }
 
   return createLoopbackServer({ ...frontend, index }, async (request, response) => {
     response.setHeader("Referrer-Policy", "no-referrer");
+    const existing = accounts.existing;
+    const attempt = () => browserToken(request, attemptCookie);
+    const path = request.url ?? "";
+    if (request.method === "GET" && path.split("?")[0] === "/api/identity/callback") {
+      let location = "/identity";
+      try {
+        if (!existing) throw new Unavailable();
+        await existing.callback(attempt(), new URL(path, "http://127.0.0.1").searchParams);
+      } catch {
+        location = "/identity?failed";
+      }
+      response.writeHead(303, { Location: location }).end();
+      return true;
+    }
     const account = () => browsers.get(browserToken(request));
     if (request.url === "/api/account" && request.method === "GET") {
       json(response, 200, { account: account() ?? null });
@@ -81,8 +135,40 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
         const { link, password } = fields(body, ["link", "password"]);
         return startSession(request, response, await accounts.acceptInvitation(link, password));
       },
+      "/api/identity/start": async (body: unknown) => {
+        if (!existing || (existing.oauth && !request.headers.host?.startsWith("127.0.0.1:"))) throw new Unavailable();
+        const { purpose, credentials } = identityInput(body);
+        const token = randomBytes(32).toString("base64url");
+        const location = await existing.start(token, purpose, credentials);
+        setAttemptCookie(response, token);
+        return { location: location?.href ?? "/identity" };
+      },
+      "/api/identity/review": (body: unknown) => {
+        fields(body, []);
+        if (!existing) throw new Unavailable();
+        return existing.review(attempt());
+      },
+      "/api/identity/cancel": (body: unknown) => {
+        const { review } = fields(body, ["review"]);
+        if (!existing) throw new Unavailable();
+        existing.cancel(attempt(), review);
+        setAttemptCookie(response, "");
+        return { cancelled: true };
+      },
+      "/api/identity/confirm": async (body: unknown) => {
+        const { review } = fields(body, ["review"]);
+        if (!existing) throw new Unavailable();
+        const confirmed = await existing.confirm(attempt(), review);
+        setAttemptCookie(response, "");
+        if (confirmed.kind === "connection") {
+          const { challenge, principal } = confirmed;
+          sessions.confirm(challenge, sessions.review(challenge, principal).review);
+          return { connected: true };
+        }
+        startSession(request, response, confirmed.account);
+        return { signedIn: true, challenge: confirmed.kind === "join" ? confirmed.challenge : undefined };
+      },
     };
-    const path = request.url ?? "";
     if (!Object.hasOwn(operations, path)) return false;
     try {
       await postJson(request, response, async (body) => operations[path as keyof typeof operations](body));
@@ -93,5 +179,5 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
       json(response, denied ? 403 : 500, { error: message });
     }
     return true;
-  }, (pathname) => pathname === "/" || pathname === "/connect" || pathname === "/connect/join" || /^\/join\/[^/]+$/.test(pathname));
+  }, (pathname) => ["/", "/identity", "/connect", "/connect/join"].includes(pathname) || /^\/join\/[^/]+$/.test(pathname));
 }

@@ -2,7 +2,7 @@ import { commandSchema, ConflictingId, publishViewSchema, querySchema, Unavailab
 import { createLoopbackServer, InvalidRequest, json, postJson, type Frontend, type ReportFailure } from "./server.js";
 
 export { loopback, type Frontend } from "./server.js";
-export { createJoinHttpServer, type ConnectionSessions, type JoinAccounts } from "./join.js";
+export { createJoinHttpServer, type ConnectionSessions, type ExistingIdentityAttempts, type IdentityPurpose, type JoinAccounts } from "./join.js";
 
 async function handleRequest(cells: Cells, path: "/api/query" | "/api/execute", body: unknown) {
   if (path === "/api/query") {

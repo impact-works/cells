@@ -9,6 +9,7 @@ import { openSQLiteJoinStore } from "@cells/storage/sqlite";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { frontendDirectory, loadFrontend, privateStoreLocation, StartupError } from "./http.js";
 import { createJoinAccounts, submitToLocalInbox } from "./identity.js";
+import { createExistingOAuth } from "./identity-oauth.js";
 import { createJoinSessions } from "./join-sessions.js";
 import { reportFailure } from "./diagnostics.js";
 
@@ -52,12 +53,15 @@ async function privateJoinFile(file: string) {
 }
 
 async function runJoin(file: string, administratorDid: string) {
+  await using provider = process.env.CELLS_JOIN_OAUTH === "1"
+    ? createExistingOAuth(`http://${loopback}:4175/api/identity/callback`)
+    : undefined;
   const store = await openSQLiteJoinStore(await privateJoinFile(file));
   try {
     const now = () => new Date();
     const origin = () => `http://${loopback}:4175`;
     const identity = createIdentity({ store, administratorDid, now, origin, emails: store.emails, submit: submitToLocalInbox });
-    const accounts = createJoinAccounts(identity);
+    const accounts = createJoinAccounts(identity, { now, oauth: provider?.oauth });
     const sessions = createJoinSessions(accounts.verifyConnection, now);
     const web = await listenJoinWeb(sessions, accounts, 4175);
     try {
