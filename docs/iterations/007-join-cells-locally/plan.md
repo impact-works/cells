@@ -59,7 +59,7 @@ Start with the direct example. Observe the missing outcome, implement it and rep
 
 **Acceptance** — “Someone accepts an Invitation by email” and then “Someone returns after joining with email”. Finish the first cycle before starting the second.
 
-- [x] In the acceptance example, issue directly through Task 1’s application setup. Observe the missing Account after confirmation. Implement the link, proposed public username and password form in `ui/src/Join.tsx`. Use the invited email. Opening the link alone must leave it usable.
+- [x] In the acceptance example, issue directly through Task 1’s application setup. Observe the missing Account after confirmation. Implement the link and password form in `ui/src/Join.tsx`. Use the invited email. Opening the link alone must leave it usable.
 - [x] In `host/src/identity.ts` create Clara’s identity on the local PDS only after confirmation. In `application/src/identity.ts` check the link before provisioning. After provider success, serialize acceptances, reread the current issue, check expiry and look up the verified DID across accepted streams. In `application/src/invitation.ts` decide `AcceptInvitation → InvitationAccepted` with a stable Account ID and DID. Append at the observed version before granting access.
 - [x] Test competing acceptances in `application/tests/invitation.test.ts`. For two links and one DID, assert `assert.equal(accepted.length, 1)`. Repeat use of one link must fail. On provider or commit uncertainty issue no session, even if the PDS already created an identity.
 - [x] In `http/src/join.ts` keep an opaque session per browser. Show the signed-in identity and empty Organization list using the empty state from `ui/src/Home.tsx` without demo creation controls. In `mcp/src/invitations.ts` let the participant request a browser handoff, inspect their confirmed Account and sign out. Use separate test connections for Matt and Clara. Complete the acceptance cycle including Matt’s status query.
@@ -83,9 +83,17 @@ Start with the direct example. Observe the missing outcome, implement it and rep
 - [x] Start the revocation cycle with a fresh pending Invitation. Implement `revokeInvitation(id: string): Promise<InvitationSummary>`, `RevokeInvitation → InvitationRevoked` and `revoke_invitation` in the same files. Only pending Invitations can be revoked. Verify the link fails and Matt sees the revoked status.
 - [x] In `application/tests/invitation.test.ts` pause after provider sign-in, replace or revoke the link and finish the old attempt. Assert no acceptance. Reject reissue or revocation after either final event. Complete the cycle and commit `Let Matt replace or revoke Invitations`.
 
+## Task 5 · Keep personal handles out of email signup
+
+**Changed rule** — Clara used to review a public username derived from her email. Under the [revised rule](design.md#rules) she joins with just her invited email and password. Keep the same six examples. Bryan still checks his existing identity.
+
+- [ ] Update Clara’s signup and return in `features/join-cells.feature` and the acceptance steps. Show her email on signup, home, return and assistant approval. Check that no generated handle or DID appears in her ordinary journey through the browser or assistant. Keep an explicit confirmation before granting MCP access.
+- [ ] In the host, generate a random opaque handle only at provisioning. Use a valid label of at most 18 characters before `.test`, independent of personal data. Exercise the provider boundary including a long address. Keep the verified DID as the Account key. Do not use the invited email as proof of identity or to label Bryan.
+- [ ] Update affected interfaces and tests. Check Bryan’s review, cancellation and return, plus Matt’s first approval. Inspect the email screens at both widths. Commit the change and repeat full verification and the native walkthrough before delivery.
+
 ## Delivery
 
-- [x] From the first browser run, inspect desktop and 390px captures of connection approval, username and handle review, empty home and invalid links as they become available. Match the existing Cells home. Check that the identity and confirmation action remain visible and distinguishable. Use [visual review](../../development/visual-review.md) and exclude secrets.
+- [x] From the first browser run, inspect desktop and 390px captures of connection approval, email signup and existing identity review, empty home and invalid links as they become available. Match the existing Cells home. Check that the identity and confirmation action remain visible and distinguishable. Use [visual review](../../development/visual-review.md) and exclude secrets.
 - [x] After moving the last example, remove the empty draft and update links here and in `design.md`. Run `npm run verify`. Expect all six examples in each of four profiles and all existing regressions green. Follow the [verification guide](../../development/verification.md) for separate live demo checks.
 - [x] Replay [Matt’s walkthrough](design.md#what-matt-can-try-on-his-mac) on Linux with the actual stdio launcher, local PDS and inbox. Explore switching identities mid-signup and using two tabs with an old link. Check that each person returns to the right Account after sign-out. Keep any optional real Bluesky check separate and manual.
 - [x] Create `verification.md` with observed results and unverified boundaries. Link it here. Update `docs/story-map.yaml` and `docs/iterations/README.md` for demonstrated outcomes only. Commit the evidence and demo instructions.

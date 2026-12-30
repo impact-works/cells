@@ -5,7 +5,7 @@
 ## What Matt can try on his Mac
 
 1. Connect an assistant to the local Cells MCP server. Sign in as the configured System administrator in the browser. Ask the assistant to invite Clara and Bryan.
-2. Open Clara’s invitation in the test inbox. Choose **Continue with email**, set a password, review the public username Cells suggests and join. Sign out and back in with email and password.
+2. Open Clara’s invitation in the test inbox. Choose **Continue with email**, set a password and join. Clara sees her email address. Sign out and back in with email and password.
 3. Open Bryan’s invitation in another browser profile. Choose an existing AT Protocol account. Check the returned handle, cancel, then try again and accept. Sign out and back in. Optionally repeat with a real Bluesky account.
 4. Ask the assistant who joined. Each person returns to their own Account with no Organizations. Reissue an unused Invitation, then revoke it. Try both links.
 
@@ -14,6 +14,8 @@ Stop there. This covers **Create an Account** and the **007** cards. Organizatio
 ## Rules
 
 [Identity and Access](../../lexicon.md#identity-and-access) recognises an Account by one verified DID. A handle can change. An invitation email cannot sign Bryan in or link identities. [Sharing](../../lexicon.md#sharing) controls Organization access separately.
+
+**Email signup.** Cells assigns an opaque personal handle when creating the identity. Generate it independently of the person’s name and email address. Clara never sees or chooses a handle when joining. Show her email when she returns and when she approves her assistant. Keep her DID and generated handle out of this journey. Bryan still reviews the identity his provider returns. Changing a handle is outside this iteration.
 
 Matt can send the first Invitation before anyone has joined. He proves control of the identity matching `CELLS_SYSTEM_ADMIN_DID` and confirms the assistant connection in his browser. Use a seeded test identity locally. Matt can configure his DID when trying Bluesky. A missing match grants no authority. System administration is MCP-only. No admin screen or CLI.
 
