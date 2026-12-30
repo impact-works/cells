@@ -30,6 +30,10 @@ export interface JoinDriver {
   cancelBryanReview(): Promise<void>;
   acceptBryanInvitation(): Promise<void>;
   bryanInvitationStatus(): Promise<string>;
+  passSevenDays(): void;
+  reissueBryanInvitation(): Promise<InvitationSummary>;
+  revokeBryanInvitation(): Promise<void>;
+  rejectOriginalBryanLink(): Promise<void>;
   bryanAccount(): Promise<{ id: string; did: string; organizations: unknown[] } | undefined>;
   bryanSignOut(): Promise<void>;
   bryanReturn(): Promise<void>;
@@ -62,7 +66,9 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
     if (sqlite) resources.defer(() => sqlite.close());
     const store = sqlite || openMemoryStore();
     const inbox = { messages: [] as InvitationMessage[] };
-    const now = () => new Date("2026-12-29T20:00:00Z");
+    let time = Date.parse("2026-12-29T20:00:00Z");
+    const now = () => new Date(time);
+    function passSevenDays() { time += 7 * 24 * 60 * 60 * 1000; }
     let clara: { handle: string; did: string } | undefined;
     async function verify(identifier: string, suppliedPassword: string) {
       if (identifier === bryan.handle && suppliedPassword === bryanPassword) return bryan;
@@ -79,8 +85,9 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
     let bryanInvitation: InvitationSummary;
     const origin = () => web?.origin ?? "http://127.0.0.1:4175";
     const admin = () => identity.forPrincipal(matt);
-    function personalLink(recipient: string) {
-      const link = inbox.messages.find(({ email }) => email === recipient)?.text.split("\n")[2];
+    function personalLink(recipient: string, issue: "original" | "current" = "current") {
+      const matches = inbox.messages.filter(({ email }) => email === recipient);
+      const link = (issue === "original" ? matches[0] : matches.at(-1))?.text.split("\n")[2];
       assert.ok(link, "A personal link reached the test inbox");
       return link;
     }
@@ -145,6 +152,12 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             assert.equal(accounts.existing.review(browser).handle, bryan.handle);
           }
           return {
+            passSevenDays,
+            async reissueBryanInvitation() { return admin().reissueInvitation(bryanInvitation.id); },
+            async revokeBryanInvitation() { await admin().revokeInvitation(bryanInvitation.id); },
+            async rejectOriginalBryanLink() {
+              await assert.rejects(identity.acceptInvitation(personalLink(bryanEmail, "original"), bryan.did), Unavailable);
+            },
             async cancelBryanReview() {
               await reviewBryan();
               accounts.existing.cancel(browser, accounts.existing.review(browser).review);
@@ -338,6 +351,29 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
         }
 
         return {
+          passSevenDays,
+          async reissueBryanInvitation() {
+            await signInAdmin();
+            return await adminMcp.call("reissue_invitation", { id: bryanInvitation.id }) as unknown as InvitationSummary;
+          },
+          async revokeBryanInvitation() {
+            await signInAdmin();
+            await adminMcp.call("revoke_invitation", { id: bryanInvitation.id });
+          },
+          async rejectOriginalBryanLink() {
+            const link = personalLink(bryanEmail, "original");
+            if (profile === "mcp") {
+              const response = await bryanWeb.send("/api/identity/start", {
+                kind: "join", link, handle: bryan.handle, password: bryanPassword,
+              });
+              assert.equal(response.status, 403);
+              return;
+            }
+            const page = bryanPage ??= await newPage();
+            await openPersonalInvitation(page, link);
+            await page.getByRole("heading", { name: "Invitation unavailable" }).waitFor();
+            await capture(page, "invalid-invitation");
+          },
           bryanSignOut,
           async cancelBryanReview() {
             const review = await reviewBryanInvitation();

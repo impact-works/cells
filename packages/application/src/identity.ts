@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { decideInvitation, invitationStream, invitationStreamPrefix, readInvitation, requirePendingInvitation } from "./invitation.js";
+import { decideInvitation, invitationStatus, invitationStream, invitationStreamPrefix, readInvitation, requirePendingInvitation } from "./invitation.js";
 import { Unavailable } from "./organization.js";
 import type { StreamStore } from "./store.js";
 
@@ -14,7 +14,7 @@ export type InvitationMessage = { email: string; subject: string; text: string }
 export interface InvitationSummary {
   id: string;
   email: string;
-  status: "Pending" | "Expired" | "Accepted";
+  status: ReturnType<typeof invitationStatus>;
   expiresAt: string;
   emailStatus: InvitationEmailStatus;
 }
@@ -46,11 +46,11 @@ export function createIdentity({ store, emails, administratorDid, now, origin, s
     const { events } = await store.read(stream);
     const invitation = readInvitation(events);
     if (!invitation) throw new Unavailable();
-    const { id, email, issue, expiresAt, account } = invitation;
+    const { id, email, issue, expiresAt } = invitation;
     return {
       id,
       email,
-      status: account ? "Accepted" : now() >= expiresAt ? "Expired" : "Pending",
+      status: invitationStatus(invitation, now()),
       expiresAt: expiresAt.toISOString(),
       emailStatus: await emails.read(id, issue) ?? "Unknown",
     };
@@ -62,6 +62,23 @@ export function createIdentity({ store, emails, administratorDid, now, origin, s
     if (!url || url.origin !== origin() || url.username || url.password || url.search ||
         !id || !z.uuid().safeParse(id).success || !/^#[A-Za-z0-9_-]{43}$/.test(url.hash)) throw new Unavailable();
     return { stream: invitationStream(id), verifier: verifierFor(url.hash.slice(1)) };
+  }
+
+  function streamFor(id: string) {
+    if (!z.uuid().safeParse(id).success) throw new Unavailable();
+    return invitationStream(id);
+  }
+
+  async function deliverInvitation(id: string, email: string, issue: number, secret: string) {
+    const link = `${origin()}/join/${id}#${secret}`;
+    const emailStatus = await submit({
+      email,
+      subject: "Your Invitation to join Cells",
+      text: `You have been invited to join Cells.\n\n${link}\n\nThis link is personal. Do not forward it.`,
+    }).catch(() => "Unknown" as const);
+    await emails.record(id, issue, emailStatus).catch(() => { throw new InvitationDeliveryUnknown(); });
+    if (emailStatus === "Unknown") throw new InvitationDeliveryUnknown();
+    return summarize(invitationStream(id));
   }
 
   async function findAccount(verifiedDid: string): Promise<Account | undefined> {
@@ -77,7 +94,7 @@ export function createIdentity({ store, emails, administratorDid, now, origin, s
     async inspectInvitation(link: string) {
       const { stream, verifier } = linkIssue(link);
       const { events } = await store.read(stream);
-      const { id, email } = requirePendingInvitation(events, verifier, now());
+      const { id, email } = requirePendingInvitation(readInvitation(events), verifier, now());
       return { id, email };
     },
     async acceptInvitation(link: string, verifiedDid: string): Promise<Account> {
@@ -86,7 +103,7 @@ export function createIdentity({ store, emails, administratorDid, now, origin, s
         const { events, version } = await store.read(stream);
         if (await findAccount(verifiedDid)) throw new Unavailable();
         const account = { id: randomUUID(), did: verifiedDid };
-        const event = decideInvitation(events, { type: "AcceptInvitation", verifier, acceptedAt: now(), account });
+        const event = decideInvitation(readInvitation(events), { type: "AcceptInvitation", verifier, acceptedAt: now(), account });
         await store.append(stream, version, event);
         return account;
       };
@@ -115,17 +132,29 @@ export function createIdentity({ store, emails, administratorDid, now, origin, s
           const verifier = verifierFor(secret);
           const stream = invitationStream(id);
           const { events, version } = await store.read(stream);
-          const event = decideInvitation(events, { type: "CreateInvitation", id, email, issue, issuedAt: now().toISOString(), verifier });
-          const link = `${origin()}/join/${id}#${secret}`;
+          const event = decideInvitation(readInvitation(events), { type: "CreateInvitation", id, email, issue, issuedAt: now().toISOString(), verifier });
           await store.append(stream, version, event);
-
-          const emailStatus = await submit({
-            email,
-            subject: "Your Invitation to join Cells",
-            text: `You have been invited to join Cells.\n\n${link}\n\nThis link is personal. Do not forward it.`,
-          }).catch(() => "Unknown" as const);
-          await emails.record(id, issue, emailStatus).catch(() => { throw new InvitationDeliveryUnknown(); });
-          if (emailStatus === "Unknown") throw new InvitationDeliveryUnknown();
+          return deliverInvitation(id, email, issue, secret);
+        },
+        async reissueInvitation(id: string): Promise<InvitationSummary> {
+          requireAdministrator();
+          const stream = streamFor(id);
+          const { events, version } = await store.read(stream);
+          const invitation = readInvitation(events);
+          if (!invitation) throw new Unavailable();
+          const secret = randomBytes(32).toString("base64url");
+          const event = decideInvitation(invitation, {
+            type: "ReissueInvitation", issuedAt: now().toISOString(), verifier: verifierFor(secret),
+          });
+          await store.append(stream, version, event);
+          return deliverInvitation(id, invitation.email, event.data.issue, secret);
+        },
+        async revokeInvitation(id: string): Promise<InvitationSummary> {
+          requireAdministrator();
+          const stream = streamFor(id);
+          const { events, version } = await store.read(stream);
+          const event = decideInvitation(readInvitation(events), { type: "RevokeInvitation", revokedAt: now() });
+          await store.append(stream, version, event);
           return summarize(stream);
         },
         async listInvitations(): Promise<InvitationSummary[]> {
@@ -134,8 +163,7 @@ export function createIdentity({ store, emails, administratorDid, now, origin, s
         },
         async getInvitation(id: string): Promise<InvitationSummary> {
           requireAdministrator();
-          if (!z.uuid().safeParse(id).success) throw new Unavailable();
-          return summarize(invitationStream(id));
+          return summarize(streamFor(id));
         },
       };
     },

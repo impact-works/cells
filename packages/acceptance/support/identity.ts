@@ -67,7 +67,7 @@ Then("she returns to her original Account without an Invitation", async function
   assert.equal(returned.id, original.id);
 });
 
-Given("Bryan has a pending Invitation", async function () {
+Given(/^(?:Bryan has a pending Invitation|Matt invited Bryan to Cells)$/, async function () {
   await this.setup.inviteBryan();
 });
 
@@ -101,4 +101,38 @@ Then("he returns to his original Account without an Invitation", async function 
   assert.ok(account, "Bryan should have an Account after signing in");
   assert.equal(account.id, this.originalAccount);
   assert.equal(account.did, bryan.did);
+});
+
+When("seven days pass without Bryan accepting", function () {
+  this.driver.passSevenDays();
+});
+
+Then("Matt sees that the Invitation has expired", async function () {
+  assert.equal(await this.driver.bryanInvitationStatus(), "Expired");
+  await this.driver.rejectOriginalBryanLink();
+});
+
+When("Matt reissues it", async function () {
+  const replacement = await this.driver.reissueBryanInvitation();
+  assert.equal(replacement.status, "Pending");
+  assert.equal(replacement.expiresAt, "2027-01-12T20:00:00.000Z");
+  assert.equal(replacement.emailStatus, "Sent");
+});
+
+Then("only the replacement link lets Bryan join", async function () {
+  await this.driver.rejectOriginalBryanLink();
+  await this.driver.acceptBryanInvitation();
+  assert.equal((await this.driver.bryanAccount())?.did, bryan.did);
+});
+
+When("Matt revokes the Invitation", async function () {
+  await this.driver.revokeBryanInvitation();
+});
+
+Then("Bryan cannot join with that link", async function () {
+  await this.driver.rejectOriginalBryanLink();
+});
+
+Then("Matt sees a revoked Invitation", async function () {
+  assert.equal(await this.driver.bryanInvitationStatus(), "Revoked");
 });

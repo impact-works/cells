@@ -8,7 +8,7 @@
 
 **Tech stack** — Node.js 24, TypeScript, Emmett, SQLite, React, MCP SDK, Cucumber, Playwright and the unmodified reference PDS.
 
-**Spec** — [Design and walkthrough](design.md) · [Six examples](join-cells.feature)
+**Spec** — [Design and walkthrough](design.md) · [Six examples](../../../features/join-cells.feature)
 
 **Iteration** — [Create an Account and the 007 cards](../../story-map.yaml). Leave passwordless sign-in, recovery, identity linking, Organization membership, Spaces and hosting for later. Return errors on interrupted or uncertain operations. No automatic repair, deployment or hosted smoke tests.
 
@@ -25,7 +25,7 @@ Can someone take Matt’s authority by signing in in a different tab? Can two In
 
 ## Test cycle for each example
 
-Move one scenario at a time from [the draft](join-cells.feature) to `features/join-cells.feature`, preserving the title and rule. Add its steps in `acceptance/support/identity.ts`. Follow [BDD automation](../../../.agents/skills/bdd-automation/SKILL.md). Run from the repository root, changing `name` to the current title.
+Exercise one scenario at a time from the [executable examples](../../../features/join-cells.feature). The steps are in `acceptance/support/identity.ts`. Follow [BDD automation](../../../.agents/skills/bdd-automation/SKILL.md). Run from the repository root, changing `name` to the current title.
 
 ```sh
 name='The first Invitation'

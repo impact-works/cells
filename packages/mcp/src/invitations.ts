@@ -64,5 +64,13 @@ export function createInvitationMcpServer(identity: Identity, connection: Invita
     description: "Inspect one Invitation and its current email status.",
     inputSchema: z.strictObject({ id: z.string() }, input),
   }, ({ id }) => reply("get_invitation", async () => ({ ...await administrator().getInvitation(id) })));
+  server.registerTool("reissue_invitation", {
+    description: "Replace a pending or expired Invitation link and send it to the same recipient.",
+    inputSchema: z.strictObject({ id: z.string() }, input),
+  }, ({ id }) => reply("reissue_invitation", async () => ({ ...await administrator().reissueInvitation(id) })));
+  server.registerTool("revoke_invitation", {
+    description: "Revoke a pending Invitation so its link can no longer be used.",
+    inputSchema: z.strictObject({ id: z.string() }, input),
+  }, ({ id }) => reply("revoke_invitation", async () => ({ ...await administrator().revokeInvitation(id) })));
   return server;
 }

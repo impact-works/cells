@@ -1,6 +1,6 @@
 # Iteration 007 · Join Cells locally
 
-**For review** · [Story map](../../story-map.yaml) · [Examples](join-cells.feature) · [Build plan](plan.md)
+**For review** · [Story map](../../story-map.yaml) · [Examples](../../../features/join-cells.feature) · [Build plan](plan.md)
 
 ## What Matt can try on his Mac
 
@@ -42,6 +42,6 @@ Matt can list Invitations and inspect one. Show the current email attempt separa
 
 ## How we know it works
 
-Use the [same examples](join-cells.feature) with fakes, real MCP and Playwright. All drivers set up `Given` steps directly through the application. For example, when Clara returns, create her Account directly and start signed out. Exercise sign-in and check the resulting Account through the selected interface. In a browser run, use MCP for administration only when the scenario exercises or observes it.
+Use the [same examples](../../../features/join-cells.feature) with fakes, real MCP and Playwright. All drivers set up `Given` steps directly through the application. For example, when Clara returns, create her Account directly and start signed out. Exercise sign-in and check the resulting Account through the selected interface. In a browser run, use MCP for administration only when the scenario exercises or observes it.
 
 Check that two simultaneous sessions stay separate and that a replaced link fails even if sign-in was already underway. Demonstrate the local PDS and inbox separately. Record the optional Bluesky result independently. This experiment makes no claim about hosted operation or private Space access.

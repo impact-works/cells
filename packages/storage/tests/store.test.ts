@@ -55,6 +55,41 @@ test("Reopening SQLite restores the Account from its accepted Invitation", async
   assert.deepEqual(returned, original);
 });
 
+test("SQLite keeps the replacement email status when the first submission finishes late", async (t) => {
+  await using store = await session(openSQLiteJoinStore(await sqliteFile(t)));
+  const matt = { did: "did:plc:fictionalmatt" };
+  const firstStarted = Promise.withResolvers<void>();
+  const firstOutcome = Promise.withResolvers<"Failed">();
+  let submissions = 0;
+  const admin = createIdentity({
+    store, emails: store.emails, administratorDid: matt.did,
+    origin: () => "http://127.0.0.1:4175", now: () => new Date("2026-12-29T20:00:00Z"),
+    async submit() {
+      if (++submissions > 1) return "Sent";
+      firstStarted.resolve();
+      return firstOutcome.promise;
+    },
+  }).forPrincipal(matt);
+
+  const first = admin.createInvitation("bryan@example.test");
+  const [id] = await Promise.race([
+    firstStarted.promise.then(async () => (await admin.listInvitations()).map((invitation) => invitation.id)),
+    first.then(() => assert.fail("The first email should still be in flight")),
+  ]);
+  try {
+    assert.ok(id);
+    const replacement = await admin.reissueInvitation(id);
+    assert.equal(replacement.id, id);
+    assert.equal(replacement.emailStatus, "Sent");
+  } finally {
+    firstOutcome.resolve("Failed");
+    await first;
+  }
+  assert.equal(await store.emails.read(id, 1), "Failed");
+  assert.equal(await store.emails.read(id, 2), "Sent");
+  assert.equal((await admin.getInvitation(id)).emailStatus, "Sent");
+});
+
 const backends = process.env.CELLS_ATPROTO_TEST === "1" ? ["memory", "SQLite", "AT Protocol"] : ["memory", "SQLite"];
 for (const storage of backends) {
   test(`${storage} discovers committed streams and accepts a current version after a stale append`, async (t) => {

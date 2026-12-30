@@ -143,6 +143,13 @@ test("Invitation management requires the connection's confirmed administrator DI
   for (const privateValue of [personalLink, secret, event.data.verifier, administratorDid]) {
     assert.ok(!reply.includes(privateValue), "An Invitation reply exposed a private value");
   }
+  principal = { did: "did:plc:fictionalbryan" };
+  for (const name of ["reissue_invitation", "revoke_invitation"]) {
+    assert.deepEqual(await call(name, { id }), {
+      isError: true, content: [{ type: "text", text: "Unavailable" }],
+    });
+  }
+  principal = { did: administratorDid };
   assert.deepEqual(diagnostic, []);
   storeUnavailable = true;
   assert.deepEqual(await call("list_invitations"), {
