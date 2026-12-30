@@ -4,9 +4,9 @@ Matt invited Clara and Bryan through MCP. Clara joined by email and Bryan used h
 
 [Try the demo](../../demos/join-cells.md) · [Design](design.md) · [Plan](plan.md) · [Six examples](../../../features/join-cells.feature)
 
-## Automated checks
+## Automated checks · 29 December 2026
 
-A clean Git archive of `724e5eb6007aa216bd3777e8d5447e4f1a28f5aa` passed `npm run verify -- --archive 724e5eb6007aa216bd3777e8d5447e4f1a28f5aa` on Linux with Node 24.21.0 and Chromium 156.0.8078.4. The run excluded working-tree changes. The [verification runner](../../development/verification.md) reported exit 0.
+A clean Git archive of `f181367d6f54b3a84de0d173a0d74a9f7250b24f` passed `npm run verify -- --archive f181367d6f54b3a84de0d173a0d74a9f7250b24f` on Linux with Node 24.21.0 and Chromium 156.0.8078.4. The run included the revised email journey and excluded working-tree changes. The earlier full run at `724e5eb` also passed with the original signup behaviour. The [verification runner](../../development/verification.md) reported exit 0.
 
 - All 26 scenarios passed in each profile, including the six Joining Cells examples. The profiles tested the application in memory and on SQLite, MCP and Chromium. Each Given used the application directly. The examples used a fake clock, identity provider and inbox.
 - All 104 unit tests and 32 browser tests passed. At seven days the original link expired. Reissue set a fresh seven-day deadline. A late result from the original email left the replacement’s status intact in SQLite.
@@ -14,17 +14,22 @@ A clean Git archive of `724e5eb6007aa216bd3777e8d5447e4f1a28f5aa` passed `npm ru
 
 The first OAuth client pulled in a version of Zod affected by [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5). At `bde499d` we switched to `@atcute/oauth-node-client` and restored email sign-in for assistant connections in OAuth mode. The [host tests](../../../packages/host/tests/identity.test.ts) exercised the client against simulated provider responses. The final root audit reported zero vulnerabilities.
 
-## Local walkthrough and exploration
+## Local walkthrough after the signup change · 29 December 2026
 
-On the same revision we built the UI, started the [local PDS and identity directory](../../../demo/join-identity.mjs) and Mailpit 1.26.2 natively, and connected an MCP SDK client to `npm --silent run join` with a disposable SQLite file and the seeded administrator DID. Playwright drove Chromium. We read the messages through Mailpit’s API. No email left the test inbox.
+At `7054603` (the same code as `f181367`) we built the UI, started the [local PDS and identity directory](../../../demo/join-identity.mjs) and Mailpit 1.26.2 natively, and connected an MCP SDK client to `npm --silent run join` with a disposable SQLite file and the seeded administrator DID. Playwright drove Chromium. We read the messages through Mailpit’s API. No email left the test inbox.
 
-- Matt could list Invitations only after approving his connection. Mailpit received exactly two messages for the first two Invitations. Clara saw the proposed username before joining. A second browser with the same link open could no longer join after Clara accepted.
+- Matt could list Invitations only after approving his connection. Mailpit received exactly two messages for the first two Invitations. A second browser with the same link open could no longer join after Clara accepted.
+- Clara saw her invited email, entered a password and joined. Her home screen and assistant approval showed her email. After sign-out she returned to the same Account. We signed in directly against the local PDS to check the DID was unchanged and confirmed that the local PLC document listed the same opaque handle as the PDS. Neither appeared in Clara’s email screens or her assistant’s Account response.
 - Bryan cancelled at the handle review. His Invitation stayed pending. He reopened it, joined and later signed back in. His sign-out left Clara’s browser and Matt’s assistant connected.
 - We paused at identity review while Matt reissued an Invitation, then repeated with revocation. Both stale confirmations failed. Opening the old links again showed **Invitation unavailable**.
 - We started two reviews in two tabs of one browser profile, first as Matt and then as Bryan. The older tab could not confirm the newer identity. Cancelling the second review left the browser signed out. The first exploration script used Playwright’s single-page shortcut and stopped before opening the second tab. We reran the walkthrough with an explicit shared browser context.
-- After Matt signed out of MCP, a participant joined through the same connection with `christopher@example.test`. The original username suggestion exceeded the PDS limit. The shorter suggestion from `a58ab5e` worked. The assistant saw the Account only after approval and could not list Invitations.
+- After Matt signed out of MCP, a participant joined through the same connection with `christopher@example.test`. The PDS accepted a second, distinct opaque handle. The assistant could read this person’s Account only after explicit approval and could not list Invitations. After signing out of that connection, Clara approved her own assistant sign-in and saw her original Account ID.
 
-Reviewers and implementers checked the confirmation, username, handle, empty home and unavailable screens at desktop and 390px widths during delivery.
+We inspected email signup, return, assistant approval, provider review and empty home screens at desktop and 390px widths. The revised browser examples exercise the participant handoff alongside signup and return.
+
+### Earlier observations · 29 December 2026
+
+At `724e5eb` the original walkthrough showed Clara a proposed public username derived from her email. An earlier suggestion for the long address exceeded the PDS limit. Shortening it in `a58ab5e` worked. The [revised rule](design.md#rules) supersedes both versions. Before the change the focused checks reproduced the email-derived handle and the inclusion of the DID in browser and assistant replies. At `7054603`, Cells generates an independent random label only when it provisions the identity. No existing identity was renamed.
 
 ## What remains unverified
 

@@ -87,9 +87,9 @@ Start with the direct example. Observe the missing outcome, implement it and rep
 
 **Changed rule** — Clara used to review a public username derived from her email. Under the [revised rule](design.md#rules) she joins with just her invited email and password. Keep the same six examples. Bryan still checks his existing identity.
 
-- [ ] Update Clara’s signup and return in `features/join-cells.feature` and the acceptance steps. Show her email on signup, home, return and assistant approval. Check that no generated handle or DID appears in her ordinary journey through the browser or assistant. Keep an explicit confirmation before granting MCP access.
-- [ ] In the host, generate a random opaque handle only at provisioning. Use a valid label of at most 18 characters before `.test`, independent of personal data. Exercise the provider boundary including a long address. Keep the verified DID as the Account key. Do not use the invited email as proof of identity or to label Bryan.
-- [ ] Update affected interfaces and tests. Check Bryan’s review, cancellation and return, plus Matt’s first approval. Inspect the email screens at both widths. Commit the change and repeat full verification and the native walkthrough before delivery.
+- [x] Update Clara’s signup and return in `features/join-cells.feature` and the acceptance steps. Show her email on signup, home, return and assistant approval. Check that no generated handle or DID appears in her ordinary journey through the browser or assistant. Keep an explicit confirmation before granting MCP access.
+- [x] In the host, generate a random opaque handle only at provisioning. Use a valid label of at most 18 characters before `.test`, independent of personal data. Exercise the provider boundary including a long address. Keep the verified DID as the Account key. Do not use the invited email as proof of identity or to label Bryan.
+- [x] Update affected interfaces and tests. Check Bryan’s review, cancellation and return, plus Matt’s first approval. Inspect the email screens at both widths. Commit the change and repeat full verification and the native walkthrough before delivery.
 
 ## Delivery
 
