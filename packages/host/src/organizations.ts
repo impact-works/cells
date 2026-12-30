@@ -116,5 +116,5 @@ export async function organizations(root: string, groups: Groups = localGroups) 
       async publishView() { throw new Unavailable(); },
     };
   }
-  return { forAccount, close: journal.close };
+  return { forAccount, close: journal.close, [Symbol.asyncDispose]: journal.close };
 }

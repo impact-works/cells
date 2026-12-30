@@ -1,5 +1,3 @@
-# Proposed examples for 008. Reuse the first Organization and Database
-# scenario in features/private-table.feature for the creation journey.
 Feature: Creating an Organization with a private Space
 
   Rule: An Account can create an Organization
@@ -20,7 +18,7 @@ Feature: Creating an Organization with a private Space
   Rule: Creating the Group alone does not create the Organization
 
     Scenario: The private Space cannot be created
-      Given Clara has an Account with no Organizations
+      Given Clara signed in with an identity hosted on the Cells PDS and has no Organizations
       And the Group Host can create a Group but cannot create its private Space
       When Clara tries to create the Organization "Wildflower"
       Then Cells tells her it could not finish setting up "Wildflower"
@@ -33,7 +31,7 @@ Feature: Creating an Organization with a private Space
       And Clara signed out
       And Cells has restarted
       When Clara signs back in with her email and password
-      Then she can open the same "Wildflower Ski Days" Database from "Wildflower"
+      Then she can reopen the same "Wildflower Ski Days" Database from "Wildflower"
 
     Scenario: A Database is opened from the Organization’s private Space
       Given Clara created "Wildflower" and its Database "Wildflower Ski Days"

@@ -4,12 +4,14 @@ import {
 } from "@atcute/identity-resolver";
 import { NodeDnsHandleResolver } from "@atcute/identity-resolver-node";
 import { isHandle } from "@atcute/lexicons/syntax";
-import { MemoryStore, OAuthClient, type StoredState } from "@atcute/oauth-node-client";
+import { MemoryStore, OAuthClient, type StoredSession, type StoredState } from "@atcute/oauth-node-client";
 import { createSafeFetch } from "@atproto-labs/fetch-node";
 import { Unavailable } from "@cells/application";
+import { withProof } from "./personal-proof.js";
+import { audience, approveMethod, provisionMethod } from "./provision.js";
 import type { ExistingOAuth } from "./identity.js";
 
-export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`) {
+export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`, group = false) {
   const safeFetch = createSafeFetch();
   // The OAuth client supplies a Request with no separate redirect option.
   const fetch: typeof globalThis.fetch = (input, init) => safeFetch(input, { redirect: "manual", ...init });
@@ -29,14 +31,16 @@ export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`) {
     },
   };
   const states = new MemoryStore<string, StoredState>({ ttl: 10 * 60 * 1000, ttlAutopurge: true });
+  const sessions = new MemoryStore<string, StoredSession>({ ttl: 600_000, ttlAutopurge: true });
+  const scope = group ? `atproto rpc:${provisionMethod}?aud=${audience} rpc:${approveMethod}?aud=${audience}` : "atproto";
   const client = new OAuthClient({
-    metadata: { redirect_uris: [redirect], scope: "atproto" },
+    metadata: { redirect_uris: [redirect], scope },
     fetch,
     actorResolver,
     stores: {
       states,
-      // Cells only needs the verified subject, so there is no provider session to restore.
-      sessions: { get() { return undefined; }, set() {}, delete() {}, clear() {} },
+      // Ordinary sign-in retains no provider session. Each creation uses a disposable client.
+      sessions: group ? sessions : { get() { return undefined; }, set() {}, delete() {}, clear() {} },
     },
   });
   const oauth: ExistingOAuth = {
@@ -56,7 +60,14 @@ export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`) {
       const { session } = await client.callback(params, { signal });
       const { did, handle } = await actorResolver.resolve(session.did, { signal });
       if (did !== session.did) throw new Unavailable();
-      return { did, handle };
+      if (!group) return { did, handle };
+      return withProof({ did, handle }, async lxm => {
+        const response = await session.handle("/xrpc/com.atproto.server.getServiceAuth?" +
+          new URLSearchParams({ aud: audience, lxm }), { signal: AbortSignal.timeout(10_000), redirect: "error" });
+        const data = await response.json();
+        if (!response.ok || typeof data?.token !== "string" || !data.token) throw new Unavailable();
+        return data.token;
+      });
     },
   };
   return {
@@ -64,6 +75,7 @@ export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`) {
     async [Symbol.asyncDispose]() {
       client.dispose();
       states.clear();
+      sessions.clear();
       await safeFetch.destroy();
     },
   };

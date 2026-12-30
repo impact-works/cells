@@ -1,3 +1,4 @@
+import type { Account } from "./identity.js";
 import { decideDatabase } from "./database.js";
 import { ConflictingId, LegacyOrganizationStream, prepareOrganization, requireOrganization, Unavailable } from "./organization.js";
 import { createPublishing, publishViewSchema, type PublishingOptions, type PublishView, type PublishViewResult } from "./publishing.js";
@@ -109,3 +110,8 @@ export function createCells(options: PublishingOptions & { newId: () => string; 
 export { createIdentity, InvitationDeliveryUnknown, type Account, type Identity, type IdentityOptions, type VerifiedPrincipal, type InvitationEmails, type InvitationEmailStatus,
   type InvitationMessage, type InvitationSummary } from "./identity.js";
 export { inspectOrganization } from "./queries.js";
+
+export type AccountCells = (account: Account, current: () => boolean, session?: object) => {
+  query: Cells["query"];
+  execute(command: Command): Promise<{ id: string } | { authorize: string }>;
+};

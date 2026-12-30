@@ -1,3 +1,5 @@
+import { withProof } from "./personal-proof.js";
+import { localProof } from "./provision.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { Unavailable, type Identity, type IdentityOptions } from "@cells/application";
 import type { ExistingIdentityAttempts, IdentityPurpose, JoinPrincipal } from "@cells/http";
@@ -37,7 +39,9 @@ async function localIdentity(method: "createSession" | "createAccount", payload:
     if (response.status >= 500 || response.status === 408) throw new Error("Local PDS request failed");
     throw new Unavailable();
   }
-  return session.parse(await response.json());
+  const data = await response.json();
+  const principal = session.parse(data);
+  return data.accessJwt ? withProof(principal, localProof(data.accessJwt)) : principal;
 }
 
 export const verifyLocalCredentials: VerifyCredentials = (identifier, password) =>
@@ -54,7 +58,7 @@ export function createJoinAccounts(identity: Identity, {
   async function returnToAccount<Principal extends JoinPrincipal>(principal: Principal) {
     const account = await identity.findAccount(principal.did);
     if (!account) throw new Unavailable();
-    return { ...principal, id: account.id, organizations: [] as [] };
+    return withProof({ ...principal, id: account.id, organizations: [] as [] }, principal);
   }
 
   async function connectionPrincipal<Principal extends JoinPrincipal>(principal: Principal) {
@@ -75,7 +79,7 @@ export function createJoinAccounts(identity: Identity, {
     const attempt = waiting(token);
     if (attempt.review?.review !== review) throw new Unavailable();
     attempts.delete(token);
-    return { purpose: attempt.purpose, principal: { handle: attempt.review.handle, did: attempt.review.did } };
+    return { purpose: attempt.purpose, principal: withProof({ handle: attempt.review.handle, did: attempt.review.did }, attempt.review) };
   }
 
   const existing: ExistingIdentityAttempts = {
@@ -95,7 +99,8 @@ export function createJoinAccounts(identity: Identity, {
         return url;
       }
       if (!handle?.toLowerCase().endsWith(".test") || !password) throw new Unavailable();
-      attempt.review = { ...await verify(handle, password), review: randomUUID() };
+      const verified = await verify(handle, password);
+      attempt.review = withProof({ ...verified, review: randomUUID() }, verified);
       attempts.set(token, attempt);
     },
     async callback(token, params) {
@@ -120,7 +125,7 @@ export function createJoinAccounts(identity: Identity, {
       switch (purpose.kind) {
         case "join": {
           const account = await identity.acceptInvitation(purpose.link, principal.did);
-          return { kind: "join", challenge: purpose.challenge, account: { ...account, handle: principal.handle, organizations: [] } };
+          return { kind: "join", challenge: purpose.challenge, account: withProof({ ...account, handle: principal.handle, organizations: [] as [] }, principal) };
         }
         case "return": return { kind: "return", account: await returnToAccount(principal) };
         case "connection": return { kind: "connection", principal: await connectionPrincipal(principal), challenge: purpose.challenge };
@@ -138,16 +143,17 @@ export function createJoinAccounts(identity: Identity, {
       if (provisioned.handle !== handle) throw new Unavailable();
       const { did } = provisioned;
       const account = await identity.acceptInvitation(link, did);
-      return { ...account, email, organizations: [] as [] };
+      return withProof({ ...account, email, organizations: [] as [] }, provisioned);
     },
     async signIn(email: string, password: string) {
       if (!emailAddress.safeParse(email).success) throw new Unavailable();
-      const { did } = await verify(email, password);
-      return returnToAccount({ did, email });
+      const verified = await verify(email, password);
+      return returnToAccount(withProof({ did: verified.did, email }, verified));
     },
     async verifyConnection(identifier: string, password: string) {
-      const { did, handle } = await verify(identifier, password);
-      return connectionPrincipal(emailAddress.safeParse(identifier).success ? { did, email: identifier } : { did, handle });
+      const verified = await verify(identifier, password);
+      const { did, handle } = verified;
+      return connectionPrincipal(withProof(emailAddress.safeParse(identifier).success ? { did, email: identifier } : { did, handle }, verified));
     },
   };
 }

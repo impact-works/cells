@@ -2,7 +2,7 @@
 
 **Approved.** Clara creates Wildflower and its first Database. A second installation of Cells can open that Database and identify the Account that created it while the first installation is offline. Wildflower’s Group Host and Clara’s identity provider stay online.
 
-[Story map](../../story-map.yaml) · [008 examples](create-organization.feature) · [First Organization and Database](../../../features/private-table.feature) · [Terms](../../lexicon.md)
+[Story map](../../story-map.yaml) · [008 examples](../../../features/create-organization.feature) · [First Organization and Database](../../../features/private-table.feature) · [Terms](../../lexicon.md)
 
 ## What Matt can try
 
@@ -74,7 +74,7 @@ This demonstrates that a second copy of Cells can interpret Wildflower on the sa
 
 ## Evidence for review
 
-- Exercise the [examples](create-organization.feature) and reused creation scenario through the [shared drivers](../../../packages/acceptance/README.md). Use application setup for Givens. Check the real providers separately. Test simultaneous retries, lost replies, interrupted setup, identity switches, denied reads and revoked access.
+- Exercise the [examples](../../../features/create-organization.feature) and reused creation scenario through the [shared drivers](../../../packages/acceptance/README.md). Use application setup for Givens. Check the real providers separately. Test simultaneous retries, lost replies, interrupted setup, identity switches, denied reads and revoked access.
 - On Matt’s Mac, use Docker Compose to start a local PDS, identity directory, Group Host and Mailpit. Seed fictional identities outside the application. Verify that ordinary stop and start preserves the services’ state, access and IDs. Make reset explicit. Record the Mac, real Bluesky and independent results separately, including any unverified steps.
 - The builder chooses storage layout for progress and indexes, provider libraries, launcher and test harness. Keep the old demos working. Use only fictional records until [E6](../../discovery/experiments.md#e6--can-other-tools-and-hosts-honour-the-rules-h11-h12-h17) passes.
 

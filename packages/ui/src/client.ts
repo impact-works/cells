@@ -11,9 +11,14 @@ export function isUnavailable(error: unknown) {
   return error instanceof RequestError && error.status === 404;
 }
 
+// Pin this tab to the Account it displayed even if another tab replaces the cookie.
+let displayedAccount: string | undefined;
+export function displayAccount(id?: string) { displayedAccount = id; }
+
 export async function request<Result>(endpoint: string, body?: object, signal?: AbortSignal): Promise<Result> {
   const response = await fetch("/api/" + endpoint, {
-    ...(body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+    ...(body && { method: "POST", headers: { "Content-Type": "application/json",
+      ...(displayedAccount && { "X-Cells-Account": displayedAccount }) }, body: JSON.stringify(body) }),
     signal,
   });
   if (!response.ok) throw new RequestError(response.status);

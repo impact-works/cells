@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { execute } from "./client.js";
+import { request } from "./client.js";
 import { useDialog } from "./useDialog.js";
 import type { Command } from "@cells/application";
 
@@ -18,8 +18,9 @@ export function CreateDialog({ entity, command, close, created, onUnavailable }:
 
   async function create() {
     const original = intent.current ??= command(crypto.randomUUID(), name);
-    const { id } = await execute(original);
-    created(id);
+    const result = await request<{ id: string } | { authorize: string }>("execute", original);
+    if ("authorize" in result) location.assign(result.authorize);
+    else created(result.id);
   }
 
   return (
@@ -32,7 +33,7 @@ export function CreateDialog({ entity, command, close, created, onUnavailable }:
           onKeyDown={(event) => {
             if (event.key === "Enter" && (state !== "ready" || event.nativeEvent.isComposing)) event.preventDefault();
           }} />
-        {state === "failed" && <p role="alert" className="error">Couldn’t create the {entity}. Try again.</p>}
+        {state === "failed" && <p role="alert" className="error">{entity === "Organization" ? "Couldn’t finish setting up the Organization." : `Couldn’t create the ${entity}. Try again.`}</p>}
         <div className="dialog-actions">
           <button type="button" className="secondary-button" disabled={state === "pending"} onClick={dismiss}>Cancel</button>
           <button type="submit" className="primary-button" disabled={state === "pending" || !name.trim()}>

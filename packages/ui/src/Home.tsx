@@ -1,10 +1,10 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import mark from "./icon.svg";
 import { CreateDialog } from "./CreateDialog.js";
 import { databaseHref, homeHref, query, useLoad } from "./client.js";
 import { Notice } from "./Notice.js";
 
-type Props = { organizationId?: string; navigate(path: string): void };
+type Props = { account?: ReactNode; organizationId?: string; navigate(path: string): void };
 
 export function EmptyOrganizations({ create }: { create?: () => void }) {
   return <div className="home-empty">
@@ -19,7 +19,7 @@ export function EmptyOrganizations({ create }: { create?: () => void }) {
   </div>;
 }
 
-export function Home({ organizationId, navigate }: Props) {
+export function Home({ organizationId, navigate, account }: Props) {
   const [creation, setCreation] = useState<"Organization" | "Database">();
   const [unavailable, setUnavailable] = useState(false);
   const read = useCallback(async (signal: AbortSignal) => {
@@ -46,6 +46,7 @@ export function Home({ organizationId, navigate }: Props) {
     <>
       <header className="home-header">
         <a className="wordmark" href="/"><img src={mark} alt="" />Cells</a>
+        {account}
       </header>
       <div className="home-layout">
         <aside className="organization-rail">
@@ -66,6 +67,7 @@ export function Home({ organizationId, navigate }: Props) {
           {selected ? (
             <>
               <h1>{selected.name}</h1>
+              {account && <p className="organization-role">Organization administrator</p>}
               <div className="database-section">
                 <div className="section-heading">
                   <h2 id="databases-heading">Databases</h2>

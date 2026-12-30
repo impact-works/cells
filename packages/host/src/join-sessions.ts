@@ -1,3 +1,4 @@
+import { withProof } from "./personal-proof.js";
 import { randomBytes } from "node:crypto";
 import { Unavailable } from "@cells/application";
 import type { JoinPrincipal } from "@cells/http";
@@ -31,11 +32,11 @@ export function createJoinSessions(verifyCredentials: (identifier: string, passw
     const { did } = identity;
     if ("email" in identity) {
       const { email } = identity;
-      pending.review = { token: review, identity: { did, email } };
+      pending.review = { token: review, identity: withProof({ did, email }, identity) };
       return { email, review };
     }
     const { handle } = identity;
-    pending.review = { token: review, identity: { did, handle } };
+    pending.review = { token: review, identity: withProof({ did, handle }, identity) };
     return { did, handle, review };
   }
 

@@ -1,3 +1,4 @@
+import { organizationFixture } from "./organization-fixture.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import * as cucumber from "@cucumber/cucumber";
@@ -112,10 +113,31 @@ export const JoinGiven = cucumber.Given<Pick<JoinScenario, "setup" | "originalAc
 export const JoinWhen = cucumber.When<{ driver: JoinDriver }>;
 export const JoinThen = cucumber.Then<Pick<JoinScenario, "inbox" | "originalAccount"> & { driver: JoinDriver }>;
 
+type OrganizationFixture = Awaited<ReturnType<typeof organizationFixture>>;
+type OrganizationScenario = {
+  parameters: SetupWorld["parameters"];
+  organizations: OrganizationFixture;
+  setup: OrganizationFixture["setup"];
+  driver: Awaited<ReturnType<OrganizationFixture["start"]>>;
+  created: Awaited<ReturnType<OrganizationFixture["setup"]["create"]>>;
+  discovered: Awaited<ReturnType<OrganizationScenario["driver"]["readIndependently"]>>;
+  organizationId: string;
+};
+export const OrganizationGiven = cucumber.Given<Pick<OrganizationScenario, "setup" | "created">>;
+export const OrganizationWhen = cucumber.When<Omit<OrganizationScenario, "setup">>;
+export const OrganizationThen = cucumber.Then<Omit<OrganizationScenario, "setup">>;
+
 cucumber.setWorldConstructor(Scenario);
 cucumber.setDefaultTimeout(60_000);
 
-cucumber.Before<Scenario | JoinScenario>({ timeout: 75_000 }, async function ({ pickle }) {
+cucumber.Before<Scenario | JoinScenario | OrganizationScenario>({ timeout: 75_000 }, async function ({ pickle }) {
+  if (pickle.uri.endsWith("create-organization.feature")) {
+    const world = this as OrganizationScenario;
+    world.organizations = await organizationFixture(world.parameters.driver);
+    world.setup = world.organizations.setup;
+    return;
+  }
+  if ("organizations" in this) return;
   if (pickle.uri.endsWith("join-cells.feature")) {
     const world = this as JoinScenario;
     world.join = await joinFixture(Boolean(world.parameters.driver) || world.parameters.storage === "file", world.parameters.driver);
@@ -129,8 +151,12 @@ cucumber.Before<Scenario | JoinScenario>({ timeout: 75_000 }, async function ({ 
 });
 
 // Cucumber resolves And/But to the preceding step type, including in a Background.
-cucumber.BeforeStep<Scenario | JoinScenario>(async function ({ pickleStep }) {
+cucumber.BeforeStep<Scenario | JoinScenario | OrganizationScenario>(async function ({ pickleStep }) {
   if (pickleStep.type === "Context" || this.driver) return;
+  if ("organizations" in this) {
+    this.driver = await this.organizations.start();
+    return;
+  }
   if ("join" in this) {
     this.driver = await this.join.start();
     return;
@@ -154,15 +180,16 @@ cucumber.BeforeStep<Scenario | JoinScenario>(async function ({ pickleStep }) {
 });
 
 // Cucumber runs After hooks in reverse order, even when a previous hook fails.
-cucumber.After<Scenario | JoinScenario>(async function () {
-  if (!("join" in this)) await this.publicRepo?.close();
+cucumber.After<Scenario | JoinScenario | OrganizationScenario>(async function () {
+  if (!("organizations" in this) && !("join" in this)) await this.publicRepo?.close();
 });
 
-cucumber.After<Scenario | JoinScenario>(async function () {
-  if ("join" in this) await this.join.close();
+cucumber.After<Scenario | JoinScenario | OrganizationScenario>(async function () {
+  if ("organizations" in this) await this.organizations.close();
+  else if ("join" in this) await this.join.close();
   else await this.setup?.close();
 });
 
-cucumber.After<Scenario | JoinScenario>(async function () {
-  if (!("join" in this) && this.driver !== this.setup) await this.driver?.close();
+cucumber.After<Scenario | JoinScenario | OrganizationScenario>(async function () {
+  if (!("organizations" in this) && !("join" in this) && this.driver !== this.setup) await this.driver?.close();
 });

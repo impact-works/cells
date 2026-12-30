@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { request } from "./client.js";
-import { EmptyOrganizations } from "./Home.js";
+import { displayAccount, request } from "./client.js";
+import { Database } from "./Database.js";
+import { Home, EmptyOrganizations } from "./Home.js";
 import mark from "./icon.svg";
 
 type ProviderIdentity = { handle: string; did: string };
@@ -71,14 +72,36 @@ export function Join() {
     history.replaceState(null, "", location.pathname);
     setScreen({ route: currentRoute(), approved: true });
   }
+  if (document.querySelector('meta[name="cells-organizations"]') && (path === "/" || path?.startsWith("/organizations/"))) {
+    return <AccountHome connected />;
+  }
   return <>
     <header className="home-header"><a className="wordmark" href="/"><img src={mark} alt="" />Cells</a></header>
+    {path === "/authorize" && <Panel><Authorize key={route} challenge={challenge} /></Panel>}
     {approved ? <Panel><Approved offerHome={joining} /></Panel> : (path === "/connect" || joining) && <Connection key={route}
       route={route} challenge={challenge} joining={joining} approved={connectionApproved} />}
     {path?.startsWith("/join/") && <Panel><InvitationJoin key={route} link={location.origin + route}
       joined={() => { if (currentRoute() === route) location.replace("/"); }} /></Panel>}
     {path === "/identity" && <Panel><IdentityReview /></Panel>}
     {path === "/" && <AccountHome />}
+  </>;
+}
+
+function Authorize({ challenge }: { challenge: string }) {
+  const [name, setName] = useState("");
+  const failed = "Couldn’t finish setting up the Organization. Check your Organizations before trying again.";
+  const { run, error, busy } = useJoinAction(challenge ? "" : failed);
+  useEffect(() => {
+    if (challenge) void run(failed, async () => setName((await request<{ name: string }>("group/review", { challenge })).name));
+  }, [challenge]);
+  return <>
+    <Heading>Confirm with your provider</Heading>
+    {error && <p role="alert">{error}</p>}
+    {name && <button className="primary-button" disabled={busy} onClick={() => void run(failed, async () => {
+      const next = await request<{ location: string }>("group/start", { challenge });
+      location.replace(next.location);
+    })}>Create {name}</button>}
+    <a href="/">Back to Cells</a>
   </>;
 }
 
@@ -326,27 +349,31 @@ function IdentityReview() {
   </>;
 }
 
-function AccountHome() {
+function AccountHome({ connected = false }: { connected?: boolean }) {
   const [account, setAccount] = useState<BrowserAccount | null>();
   const { busy, error, run, setError } = useJoinAction();
   const [existing, setExisting] = useState(false);
   useEffect(() => {
     const load = new AbortController();
     void request<{ account: BrowserAccount | null }>("account", undefined, load.signal)
-      .then(({ account }) => setAccount(account))
+      .then(({ account }) => { displayAccount(account?.id); setAccount(account); })
       .catch(() => { if (!load.signal.aborted) setError("Couldn’t open Cells."); });
     return () => load.abort();
   }, []);
 
   function signIn(email: string, password: string) {
     return run("Couldn’t sign in. Check your email and password.", async () => {
-      setAccount(await request<BrowserAccount>("session/sign-in", { email, password }));
+      const signedIn = await request<BrowserAccount>("session/sign-in", { email, password });
+      displayAccount(signedIn.id);
+      setAccount(signedIn);
     });
   }
 
   function signOut() {
     return run("Couldn’t sign out. Try again.", async () => {
       await request("session/sign-out", {});
+      if (connected) history.replaceState(null, "", "/");
+      displayAccount();
       setAccount(null);
     });
   }
@@ -359,6 +386,18 @@ function AccountHome() {
     {error && <p role="alert">{error}</p>}
   </Panel>;
 
+  if (connected) {
+    const navigate = (path: string) => location.assign(path);
+    const [, organizationId, databaseId] = /^\/organizations\/([^/]+)(?:\/databases\/([^/]+))?$/.exec(location.pathname) ?? [];
+    if (organizationId && databaseId) return <Database path={{ organizationId, databaseId }} navigate={navigate} emptyOnly />;
+    return <Home organizationId={organizationId} navigate={navigate} account={
+      <div className="signed-in">
+        <span>{"email" in account ? account.email : account.handle}</span>
+        {error && <span role="alert">{error}</span>}
+        <button className="secondary-button" disabled={busy} onClick={() => void signOut()}>Sign out</button>
+      </div>
+    } />;
+  }
   return <main className="home-content join-home">
     <div className="join-account">
       <dl>

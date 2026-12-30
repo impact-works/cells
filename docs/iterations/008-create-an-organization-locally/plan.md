@@ -10,7 +10,7 @@
 
 **Spec:** [Iteration design](design.md)
 
-**Iteration:** [Two stories](../../story-map.yaml) with [008 examples](create-organization.feature) and the [first Database](../../../features/private-table.feature). Stop at an empty Database. Matt retains decisions about joining, recovery, migration and any alternative if external consent fails.
+**Iteration:** [Two stories](../../story-map.yaml) with [008 examples](../../../features/create-organization.feature) and the [first Database](../../../features/private-table.feature). Stop at an empty Database. Matt retains decisions about joining, recovery, migration and any alternative if external consent fails.
 
 ## Global Constraints
 
@@ -51,7 +51,7 @@ Changing the signed-in person, losing a creation reply, revoking a permission or
 
 ### Task 3: Clara and Bryan can create from their signed-in homes
 
-**Acceptance:** Exercise each [008 example](create-organization.feature) and the existing first Database example. Clara and Bryan enter just a name. A System administrator has no shortcut. An interrupted setup stays invisible.
+**Acceptance:** Exercise each [008 example](../../../features/create-organization.feature) and the existing first Database example. Clara and Bryan enter just a name. A System administrator has no shortcut. An interrupted setup stays invisible.
 
 **Files:** packages/host/src/{join,identity,identity-oauth,join-sessions}.ts, packages/http/src/join.ts, packages/mcp/src/invitations.ts, packages/ui/src/{Join,Home,Database,main}.tsx, packages/acceptance/{cucumber.mjs,support/{world,join,organizations}.ts}, features/create-organization.feature.
 

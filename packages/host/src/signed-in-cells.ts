@@ -1,0 +1,82 @@
+import { randomUUID } from "node:crypto";
+import { Unavailable, type AccountCells } from "@cells/application";
+import { proofOf } from "./personal-proof.js";
+import type { organizations } from "./organizations.js";
+import type { ExistingOAuth } from "./identity.js";
+
+type Provider = AsyncDisposable & { oauth: ExistingOAuth };
+const lifetime = 600_000;
+
+export function signedInCells(workspace: Awaited<ReturnType<typeof organizations>>, origin: () => string, provider?: () => Provider) {
+  type Intent = { name: string; handle: string; did: string; check(): void; finish(person: object): Promise<string> };
+  const requests = new Map<string, Intent>();
+  const attempts = new Map<string, { intent: Intent; client: Provider; state: string; issuer: string }>();
+
+  function review(challenge: string) {
+    const intent = requests.get(challenge);
+    if (!intent) throw new Unavailable();
+    intent.check();
+    return intent;
+  }
+  const consent = {
+    review: (challenge: string) => review(challenge).name,
+    async start(challenge: string, cookie: string) {
+      if (!provider) throw new Unavailable();
+      const intent = review(challenge);
+      requests.delete(challenge);
+      const client = provider();
+      try {
+        const { url, state, issuer, did } = await client.oauth.start(intent.handle);
+        intent.check();
+        if (did !== intent.did) throw new Unavailable();
+        attempts.set(cookie, { client, intent, state, issuer });
+        setTimeout(() => {
+          if (attempts.delete(cookie)) void client[Symbol.asyncDispose]();
+        }, lifetime).unref();
+        return url.href;
+      } catch (error) {
+        await client[Symbol.asyncDispose]();
+        throw error;
+      }
+    },
+    async complete(cookie: string, params: URLSearchParams) {
+      const attempt = attempts.get(cookie);
+      if (!attempt) throw new Unavailable();
+      attempts.delete(cookie);
+      await using client = attempt.client;
+      const { intent, issuer, state } = attempt;
+      intent.check();
+      if (params.has("error") || params.getAll("code").length !== 1 ||
+        params.getAll("state").length !== 1 || params.get("state") !== state ||
+        params.getAll("iss").length !== 1 || params.get("iss") !== issuer) throw new Unavailable();
+      const person = await client.oauth.complete(params);
+      intent.check();
+      if (person.did !== intent.did || !proofOf(person)) throw new Unavailable();
+      return intent.finish(person);
+    },
+  };
+  const bind: AccountCells = (account, current, principal = account) => {
+    const proof = proofOf(principal);
+    const app = workspace.forAccount(account, proof, current);
+    return {
+      query: app.query,
+      async execute(command) {
+        if (command.type !== "CreateOrganization" || proof || !provider) return app.execute(command);
+        if (!current() || !("handle" in principal) || typeof principal.handle !== "string") throw new Unavailable();
+        const challenge = randomUUID();
+        const expires = Date.now() + lifetime;
+        requests.set(challenge, {
+          name: command.name, handle: principal.handle, did: account.did,
+          check() { if (!current() || Date.now() >= expires) throw new Unavailable(); },
+          async finish(person) {
+            const result = await workspace.forAccount(account, proofOf(person), current).execute(command);
+            return result.id;
+          },
+        });
+        setTimeout(() => requests.delete(challenge), lifetime).unref();
+        return { authorize: origin() + "/authorize#" + challenge };
+      },
+    };
+  };
+  return Object.assign(bind, { consent });
+}

@@ -313,3 +313,8 @@ h1, h2, a { overflow-wrap: anywhere; }
 .join-account dt:not(:first-child) { margin-top: 6px; }
 .join-account dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .join-account button { flex: none; }
+
+.signed-in { margin-left: auto; display: flex; align-items: center; gap: 12px; min-width: 0; padding-left: 16px; }
+.signed-in span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; color: var(--muted); }
+.signed-in button { flex-shrink: 0; }
+.organization-role { font-size: 14px; color: var(--muted); margin-top: 6px; }

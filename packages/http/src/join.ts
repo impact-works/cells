@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { Unavailable } from "@cells/application";
+import { Unavailable, commandSchema, querySchema, type AccountCells } from "@cells/application";
 import { createLoopbackServer, InvalidRequest, json, postJson, type Frontend, type ReportFailure } from "./server.js";
 
 export interface ConnectionSessions {
@@ -38,7 +38,8 @@ export interface JoinAccounts {
   signIn(email: string, password: string): Promise<JoinAccount>;
 }
 
-function browserAccount(account: JoinAccount) {
+function browserAccount(account: JoinAccount, connected: boolean) {
+  if (connected) return "email" in account ? { id: account.id, email: account.email } : { id: account.id, handle: account.handle };
   if (!("email" in account)) return account;
   const { id, email, organizations } = account;
   return { id, email, organizations };
@@ -79,9 +80,15 @@ function identityInput(body: unknown) {
   throw new InvalidRequest();
 }
 
-export function createJoinHttpServer(sessions: ConnectionSessions, accounts: JoinAccounts, frontend: Frontend, reportFailure: ReportFailure) {
+export function createJoinHttpServer(sessions: ConnectionSessions, accounts: JoinAccounts, frontend: Frontend, reportFailure: ReportFailure, cells?: AccountCells & {
+  consent?: {
+    review(challenge: string): string;
+    start(challenge: string, cookie: string): Promise<string>;
+    complete(cookie: string, params: URLSearchParams): Promise<string>;
+  };
+}) {
   const oauth = accounts.existing?.oauth ? '<meta name="cells-identity" content="oauth">' : "";
-  const index = Buffer.from(frontend.index.toString().replace("<head>", `<head><meta name="cells-mode" content="join">${oauth}`));
+  const index = Buffer.from(frontend.index.toString().replace("<head>", `<head><meta name="cells-mode" content="join">${oauth}${cells ? '<meta name="cells-organizations" content="enabled">' : ""}`));
   const browsers = new Map<string, JoinAccount>();
 
   function startSession(request: IncomingMessage, response: ServerResponse, account: JoinAccount) {
@@ -89,7 +96,7 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
     const token = randomBytes(32).toString("base64url");
     browsers.set(token, account);
     response.appendHeader("Set-Cookie", `${cookie}=${token}; ${cookieAttributes}`);
-    return browserAccount(account);
+    return browserAccount(account, Boolean(cells));
   }
 
   return createLoopbackServer({ ...frontend, index }, async (request, response) => {
@@ -108,13 +115,57 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
       response.writeHead(303, { Location: location }).end();
       return true;
     }
+    if (cells?.consent && request.method === "GET" && path.split("?")[0] === "/api/group/callback") {
+      let location = "/authorize?failed";
+      try {
+        const id = await cells.consent.complete(browserToken(request, "cells_creation"), new URL(path, "http://127.0.0.1").searchParams);
+        location = "/organizations/" + id;
+      } catch { /* Keep provider details out of responses. */ }
+      response.writeHead(303, { Location: location }).end();
+      return true;
+    }
     const account = () => browsers.get(browserToken(request));
     if (request.url === "/api/account" && request.method === "GET") {
       const signedIn = account();
-      json(response, 200, { account: signedIn ? browserAccount(signedIn) : null });
+      json(response, 200, { account: signedIn ? browserAccount(signedIn, Boolean(cells)) : null });
+      return true;
+    }
+    if (cells && (path === "/api/execute" || path === "/api/query")) {
+      try {
+        await postJson(request, response, async body => {
+          const principal = account();
+          if (!principal || request.headers["x-cells-account"] !== principal.id) throw new Unavailable();
+          const app = cells(principal, () => account() === principal);
+          if (path === "/api/query") {
+            const parsed = querySchema.safeParse(body);
+            if (!parsed.success) throw new InvalidRequest();
+            return app.query(parsed.data);
+          }
+          const parsed = commandSchema.safeParse(body);
+          if (!parsed.success) throw new InvalidRequest();
+          return app.execute(parsed.data);
+        });
+      } catch (error) {
+        if (error instanceof Unavailable) json(response, 404, { error: "Unavailable" });
+        else {
+          reportFailure("HTTP", path, error);
+          json(response, 503, { error: "Could not finish the request" });
+        }
+      }
       return true;
     }
     const operations = {
+      "/api/group/review": (body: unknown) => {
+        if (!cells?.consent) throw new Unavailable();
+        return { name: cells.consent.review(fields(body, ["challenge"]).challenge) };
+      },
+      "/api/group/start": async (body: unknown) => {
+        if (!cells?.consent) throw new Unavailable();
+        const token = randomBytes(32).toString("base64url");
+        const location = await cells.consent.start(fields(body, ["challenge"]).challenge, token);
+        response.appendHeader("Set-Cookie", `cells_creation=${token}; Path=/api/group; HttpOnly; SameSite=Lax; Max-Age=600`);
+        return { location };
+      },
       "/api/session/verify": (body: unknown) => {
         const { challenge, identifier, password } = fields(body, ["challenge", "identifier", "password"]);
         return sessions.verify(challenge, identifier, password);
@@ -193,5 +244,5 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
       json(response, denied ? 403 : 500, { error: message });
     }
     return true;
-  }, (pathname) => ["/", "/identity", "/connect", "/connect/join"].includes(pathname) || /^\/join\/[^/]+$/.test(pathname));
+  }, (pathname) => (Boolean(cells) && (pathname.startsWith("/organizations/") || pathname === "/authorize")) || ["/", "/identity", "/connect", "/connect/join"].includes(pathname) || /^\/join\/[^/]+$/.test(pathname));
 }
