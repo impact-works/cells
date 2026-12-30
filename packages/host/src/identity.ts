@@ -49,10 +49,7 @@ const provisionLocalIdentity: ProvisionIdentity = (credentials) => localIdentity
 export function createJoinAccounts(identity: Identity, {
   provision = provisionLocalIdentity, verify = verifyLocalCredentials, now = () => new Date(), oauth,
 }: { provision?: ProvisionIdentity; verify?: VerifyCredentials; now?: () => Date; oauth?: ExistingOAuth } = {}) {
-  async function inspectInvitation(link: string) {
-    const { email } = await identity.inspectInvitation(link);
-    return { email };
-  }
+  const { inspectInvitation } = identity;
 
   async function returnToAccount<Principal extends JoinPrincipal>(principal: Principal) {
     const account = await identity.findAccount(principal.did);
@@ -85,7 +82,7 @@ export function createJoinAccounts(identity: Identity, {
     oauth: Boolean(oauth),
     async start(token, purpose, { handle, password }) {
       if (handle !== undefined && !atHandle.safeParse(handle).success) throw new Unavailable();
-      if (purpose.kind === "join") await identity.inspectInvitation(purpose.link);
+      if (purpose.kind === "join") await inspectInvitation(purpose.link);
       for (const [key, attempt] of attempts) {
         if (attempt.expiresAt <= now().getTime()) attempts.delete(key);
       }

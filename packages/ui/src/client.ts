@@ -11,11 +11,9 @@ export function isUnavailable(error: unknown) {
   return error instanceof RequestError && error.status === 404;
 }
 
-async function request<Result>(endpoint: string, body: Command | PublishView | Query, signal?: AbortSignal): Promise<Result> {
+export async function request<Result>(endpoint: string, body?: object, signal?: AbortSignal): Promise<Result> {
   const response = await fetch("/api/" + endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    ...(body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
     signal,
   });
   if (!response.ok) throw new RequestError(response.status);

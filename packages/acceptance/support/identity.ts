@@ -50,7 +50,7 @@ Then("Matt sees that Clara accepted the Invitation", async function () {
 });
 
 Then("the same link cannot be used again", async function () {
-  assert.equal(await this.driver.claraLinkIsUsable(), false);
+  await this.driver.rejectUsedClaraLink();
 });
 
 Given("Clara joined with email and signed out", async function () {
@@ -65,8 +65,7 @@ Then("she returns to her original Account and sees her email without an Invitati
   const returned = await this.driver.claraAccount();
   assert.ok(returned, "Clara should have an Account after signing in");
   assert.equal(returned.email, claraEmail);
-  const original = { id: this.originalAccount };
-  assert.equal(returned.id, original.id);
+  assert.equal(returned.id, this.originalAccount);
 });
 
 Given(/^(?:Bryan has a pending Invitation|Matt invited Bryan to Cells)$/, async function () {

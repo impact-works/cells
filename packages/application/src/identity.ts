@@ -60,8 +60,8 @@ export function createIdentity({ store, emails, administratorDid, now, origin, s
     const url = URL.parse(link);
     const id = url?.pathname.match(/^\/join\/([^/]+)$/)?.[1];
     if (!url || url.origin !== origin() || url.username || url.password || url.search ||
-        !id || !z.uuid().safeParse(id).success || !/^#[A-Za-z0-9_-]{43}$/.test(url.hash)) throw new Unavailable();
-    return { stream: invitationStream(id), verifier: verifierFor(url.hash.slice(1)) };
+        !id || !/^#[A-Za-z0-9_-]{43}$/.test(url.hash)) throw new Unavailable();
+    return { stream: streamFor(id), verifier: verifierFor(url.hash.slice(1)) };
   }
 
   function streamFor(id: string) {
@@ -94,8 +94,8 @@ export function createIdentity({ store, emails, administratorDid, now, origin, s
     async inspectInvitation(link: string) {
       const { stream, verifier } = linkIssue(link);
       const { events } = await store.read(stream);
-      const { id, email } = requirePendingInvitation(readInvitation(events), verifier, now());
-      return { id, email };
+      const { email } = requirePendingInvitation(readInvitation(events), verifier, now());
+      return { email };
     },
     async acceptInvitation(link: string, verifiedDid: string): Promise<Account> {
       const { stream, verifier } = linkIssue(link);

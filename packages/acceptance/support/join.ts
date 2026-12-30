@@ -25,7 +25,7 @@ export interface JoinDriver {
   acceptClaraInvitation(): Promise<void>;
   claraAccount(): Promise<{ id: string; email: string; organizations: unknown[] } | undefined>;
   claraInvitationStatus(): Promise<string>;
-  claraLinkIsUsable(): Promise<boolean>;
+  rejectUsedClaraLink(): Promise<void>;
   claraSignIn(): Promise<void>;
   cancelBryanReview(): Promise<void>;
   acceptBryanInvitation(): Promise<void>;
@@ -148,7 +148,9 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           const credentials = { handle: bryan.handle, password: bryanPassword };
           async function reviewBryan() {
             await accounts.existing.start(browser, { kind: "join", link: bryanLink() }, credentials);
-            assert.equal(accounts.existing.review(browser).handle, bryan.handle);
+            const review = accounts.existing.review(browser);
+            assert.equal(review.handle, bryan.handle);
+            return review.review;
           }
           return {
             passSevenDays,
@@ -158,12 +160,10 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
               await assert.rejects(identity.acceptInvitation(personalLink(bryanEmail, "original"), bryan.did), Unavailable);
             },
             async cancelBryanReview() {
-              await reviewBryan();
-              accounts.existing.cancel(browser, accounts.existing.review(browser).review);
+              accounts.existing.cancel(browser, await reviewBryan());
             },
             async acceptBryanInvitation() {
-              await reviewBryan();
-              const result = await accounts.existing.confirm(browser, accounts.existing.review(browser).review);
+              const result = await accounts.existing.confirm(browser, await reviewBryan());
               assert.equal(result.kind, "join");
               principal = result.account;
             },
@@ -192,14 +192,8 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
               return emailAccount;
             },
             async claraInvitationStatus() { return (await admin().getInvitation(claraInvitationId())).status; },
-            async claraLinkIsUsable() {
-              try {
-                await accounts.inspectInvitation(claraLink());
-                return true;
-              } catch (error) {
-                if (error instanceof Unavailable) return false;
-                throw error;
-              }
+            async rejectUsedClaraLink() {
+              await assert.rejects(accounts.inspectInvitation(claraLink()), Unavailable);
             },
           };
         }
@@ -229,7 +223,11 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             assert.equal(connection.origin, origin());
             return connection;
           }
-          return { call, tool, handoff };
+          async function confirmAccount(web: ReturnType<typeof browserSession>, challenge: string, review: string) {
+            assert.equal((await tool("get_account")).isError, true);
+            await web.post("/api/session/confirm", { challenge, review });
+          }
+          return { call, tool, handoff, confirmAccount };
         }
 
         function browserSession() {
@@ -343,20 +341,17 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           assert.ok(!(await page.locator("main").innerText()).includes(bryanEmail));
         }
 
-        async function reviewBryanInvitation() {
-          if (profile === "mcp") {
-            await bryanWeb.post("/api/identity/start", {
-              kind: "join", link: bryanLink(), handle: bryan.handle, password: bryanPassword,
-            });
-            const review = await bryanWeb.post("/api/identity/review", {});
-              assert.deepEqual(review, { ...bryan, kind: "join", review: review.review });
-            return review.review as string;
-          }
-          bryanPage ??= await newPage();
-          await openPersonalInvitation(bryanPage, bryanLink());
-          await identifyBryanOnPage(bryanPage);
-          await capture(bryanPage, "existing-join-review");
-          return "";
+        async function reviewBryanViaHttp(purpose: { kind: "join"; link: string; challenge?: string } | { kind: "connection"; challenge: string }) {
+          await bryanWeb.post("/api/identity/start", { ...purpose, handle: bryan.handle, password: bryanPassword });
+          const review = await bryanWeb.post("/api/identity/review", {});
+          assert.deepEqual(review, { ...bryan, kind: purpose.kind, review: review.review });
+          return review.review as string;
+        }
+
+        async function openAssistantInvitation(page: Page, connection: URL, link: string) {
+          await page.goto(connection.href);
+          await page.getByLabel("Invitation link").fill(link);
+          await page.getByRole("button", { name: "Open Invitation" }).click();
         }
 
         async function bryanSignOut() {
@@ -399,12 +394,15 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           },
           bryanSignOut,
           async cancelBryanReview() {
-            const review = await reviewBryanInvitation();
             if (profile === "mcp") {
+              const review = await reviewBryanViaHttp({ kind: "join", link: bryanLink() });
               await bryanWeb.post("/api/identity/cancel", { review });
               return;
             }
-            const page = bryanPage!;
+            const page = bryanPage ??= await newPage();
+            await openPersonalInvitation(page, bryanLink());
+            await identifyBryanOnPage(page);
+            await capture(page, "existing-join-review");
             await page.getByRole("button", { name: "Cancel" }).click();
             await page.getByRole("heading", { name: "Sign in to Cells" }).waitFor();
           },
@@ -412,20 +410,14 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             bryanMcp = await connect();
             const handoff = await bryanMcp.handoff("join");
             if (profile === "mcp") {
-              await bryanWeb.post("/api/identity/start", {
-                kind: "join", link: bryanLink(), challenge: handoff.hash.slice(1), handle: bryan.handle, password: bryanPassword,
-              });
-              const { review } = await bryanWeb.post("/api/identity/review", {});
+              const review = await reviewBryanViaHttp({ kind: "join", link: bryanLink(), challenge: handoff.hash.slice(1) });
               const { challenge } = await bryanWeb.post("/api/identity/confirm", { review });
               const connection = await bryanWeb.post("/api/session/review-account", { challenge });
-              assert.equal((await bryanMcp.tool("get_account")).isError, true);
-              await bryanWeb.post("/api/session/confirm", { challenge, review: connection.review });
+              await bryanMcp.confirmAccount(bryanWeb, challenge, connection.review);
               return;
             }
             const page = bryanPage ??= await newPage();
-            await page.goto(handoff.href);
-            await page.getByLabel("Invitation link").fill(bryanLink());
-            await page.getByRole("button", { name: "Open Invitation" }).click();
+            await openAssistantInvitation(page, handoff, bryanLink());
             await identifyBryanOnPage(page);
             await page.getByRole("button", { name: "Join Cells" }).click();
             await page.getByRole("heading", { name: "Approve assistant connection?" }).waitFor();
@@ -458,10 +450,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             await bryanSignOut();
             if (profile === "mcp") {
               const challenge = (await bryanMcp!.handoff("sign_in")).hash.slice(1);
-              await bryanWeb.post("/api/identity/start", {
-                kind: "connection", challenge, handle: bryan.handle, password: bryanPassword,
-              });
-              const { review } = await bryanWeb.post("/api/identity/review", {});
+              const review = await reviewBryanViaHttp({ kind: "connection", challenge });
               await bryanWeb.post("/api/identity/confirm", { review });
               return;
             }
@@ -476,9 +465,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
               const challenge = (await claraMcp.handoff("sign_in")).hash.slice(1);
               const approval = await participantWeb.post("/api/session/verify", { challenge, identifier: claraEmail, password });
               assert.deepEqual(approval, { email: claraEmail, review: approval.review });
-              assert.equal((await claraMcp.tool("get_account")).isError, true);
-              const { review } = approval;
-              await participantWeb.post("/api/session/confirm", { challenge, review });
+              await claraMcp.confirmAccount(participantWeb, challenge, approval.review);
               return;
             }
             const page = claraPage = await newPage();
@@ -504,10 +491,10 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           async invitations() { return (await adminMcp.call("list_invitations")).invitations as InvitationSummary[]; },
           async acceptClaraInvitation() {
             const link = claraLink();
+            claraMcp = await connect();
+            const connection = await claraMcp.handoff("join");
+            assert.equal(connection.pathname, "/connect/join");
             if (profile === "mcp") {
-              claraMcp = await connect();
-              const connection = await claraMcp.handoff("join");
-              assert.equal(connection.pathname, "/connect/join");
               const challenge = connection.hash.slice(1);
               await participantWeb.post("/api/join/inspect", { link });
               const invitation = await participantWeb.post("/api/join/email", { link });
@@ -515,18 +502,12 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
               const account = await participantWeb.post("/api/join/accept", { link, password });
               const approval = await participantWeb.post("/api/session/review-account", { challenge });
               assert.deepEqual(approval, { email: claraEmail, review: approval.review });
-              const { review } = approval;
-              assert.equal((await claraMcp.tool("get_account")).isError, true);
-              await participantWeb.post("/api/session/confirm", { challenge, review });
+              await claraMcp.confirmAccount(participantWeb, challenge, approval.review);
               assert.equal((await claraMcp.call("get_account")).id, account.id);
               return;
             }
-            claraMcp = await connect();
-            const connection = await claraMcp.handoff("join");
             claraPage = await newPage();
-            await claraPage.goto(connection.href);
-            await claraPage.getByLabel("Invitation link").fill(link);
-            await claraPage.getByRole("button", { name: "Open Invitation" }).click();
+            await openAssistantInvitation(claraPage, connection, link);
             await claraPage.getByRole("button", { name: "Continue with email" }).click();
             const input = claraPage.getByLabel("Password", { exact: true });
             await input.waitFor();
@@ -558,15 +539,14 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             await signInAdmin();
             return (await adminMcp.call("get_invitation", { id: claraInvitationId() })).status as string;
           },
-          async claraLinkIsUsable() {
+          async rejectUsedClaraLink() {
             if (profile === "mcp") {
               const response = await participantWeb.send("/api/join/accept", { link: claraLink(), password });
               assert.equal(response.status, 403);
-              return false;
+              return;
             }
             await openPersonalInvitation(claraPage!, claraLink());
             await claraPage!.getByRole("heading", { name: "Invitation unavailable" }).waitFor();
-            return false;
           },
         };
       },

@@ -1,28 +1,14 @@
 import { approval } from "@cells/application/review";
-import { commandSchema, querySchema, tablePathSchema, ConflictingId, Unavailable, type Cells } from "@cells/application";
+import { commandSchema, querySchema, tablePathSchema, ConflictingId, type Cells } from "@cells/application";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { createReply, toolInputOptions, type ReportFailure } from "./reply.js";
 
-export type ReportFailure = (transport: "MCP", operation: string, error: unknown) => void;
-
-// The SDK sends validation messages to clients. Zod's default strict-object
-// message includes unrecognized keys supplied by the caller.
-const toolInputOptions = { error: "Invalid tool arguments" };
+export type { ReportFailure } from "./reply.js";
 
 export function createMcpServer(cells: Cells, reportFailure: ReportFailure): McpServer {
-  async function reply(operation: string, run: () => Promise<Record<string, unknown>>): Promise<CallToolResult> {
-    try {
-      const result = await run();
-      return { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] };
-    } catch (error) {
-      let text = "Cells request failed";
-      if (error instanceof Unavailable) text = "Unavailable";
-      else if (error instanceof ConflictingId) text = "ID already used for a different request";
-      else reportFailure("MCP", operation, error);
-      return { isError: true, content: [{ type: "text", text }] };
-    }
-  }
+  const reply = createReply(reportFailure, (error) =>
+    error instanceof ConflictingId ? "ID already used for a different request" : undefined);
 
   const server = new McpServer({ name: "cells", version: "0.0.0" });
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { request } from "./client.js";
 import { EmptyOrganizations } from "./Home.js";
 import mark from "./icon.svg";
 
@@ -10,13 +11,21 @@ type BrowserAccount = { id: string } & ({ email: string } | { handle: string });
 const currentRoute = () => location.pathname + location.hash;
 const oauth = () => Boolean(document.querySelector('meta[name="cells-identity"][content="oauth"]'));
 
-async function request<T>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`/api/${path}`, {
-    ...(body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
-    signal,
-  });
-  if (!response.ok) throw new Error("Cells request failed");
-  return response.json();
+function useJoinAction(initialError = "") {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(initialError);
+  const run = useCallback(async (message: string, action: () => Promise<void>, signal?: AbortSignal) => {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch {
+      if (!signal?.aborted) setError(message);
+    } finally {
+      if (!signal?.aborted) setBusy(false);
+    }
+  }, []);
+  return { busy, error, run, setError };
 }
 
 function Panel({ children }: { children: ReactNode }) {
@@ -86,35 +95,22 @@ function Connection({ route, challenge, joining, approved }: {
   route: string; challenge: string; joining: boolean; approved(): void;
 }) {
   const [review, setReview] = useState<Review>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const { busy, error, run, setError } = useJoinAction();
   const [existing, setExisting] = useState(false);
 
   async function prepare(getReview: () => Promise<Review>) {
     if (currentRoute() !== route) return;
-    setBusy(true);
-    setError("");
-    try {
+    return run("Couldn’t prepare this connection. Check your credentials or start a new sign-in in your assistant.", async () => {
       setReview(await getReview());
-    } catch {
-      setError("Couldn’t prepare this connection. Check your credentials or start a new sign-in in your assistant.");
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   async function approve(review: Review) {
     if (currentRoute() !== route) return;
-    setBusy(true);
-    setError("");
-    try {
+    return run("Couldn’t approve this connection. Start a new sign-in in your assistant.", async () => {
       await request("session/confirm", { challenge, review: review.review });
       if (currentRoute() === route) approved();
-    } catch {
-      setError("Couldn’t approve this connection. Start a new sign-in in your assistant.");
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   return <Panel>
@@ -142,12 +138,12 @@ function Connection({ route, challenge, joining, approved }: {
 function Credentials({ label, email, busy, submit, children }: {
   label: string; email?: boolean; busy: boolean; submit(identifier: string, password: string): Promise<void>; children?: ReactNode;
 }) {
-  async function signIn(event: FormEvent<HTMLFormElement>) {
+  function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const fields = new FormData(form);
     form.reset();
-    await submit(String(fields.get("identifier")), String(fields.get("password")));
+    return submit(String(fields.get("identifier")), String(fields.get("password")));
   }
   return <>
     <Heading>Sign in to Cells</Heading>
@@ -166,25 +162,14 @@ function InvitationJoin({ link: initialLink, challenge, joined }: { link?: strin
   const [email, setEmail] = useState<string>();
   const [existing, setExisting] = useState(false);
   const [accepted, setAccepted] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [unusable, setUnusable] = useState(false);
-  const [error, setError] = useState("");
+  const { busy, error, run } = useJoinAction();
+  const unusable = Boolean(initialLink && !link && error);
 
-  const inspect = useCallback(async (link: string, signal?: AbortSignal) => {
-    setBusy(true);
-    setError("");
-    try {
+  const inspect = useCallback((link: string, signal?: AbortSignal) =>
+    run("This Invitation is unavailable.", async () => {
       await request("join/inspect", { link }, signal);
-      setLink(link);
-    } catch {
-      if (!signal?.aborted) {
-        setUnusable(Boolean(initialLink));
-        setError("This Invitation is unavailable.");
-      }
-    } finally {
-      if (!signal?.aborted) setBusy(false);
-    }
-  }, [initialLink]);
+      if (!signal?.aborted) setLink(link);
+    }, signal), [run]);
 
   useEffect(() => {
     if (!initialLink) return;
@@ -193,38 +178,26 @@ function InvitationJoin({ link: initialLink, challenge, joined }: { link?: strin
     return () => check.abort();
   }, [initialLink, inspect]);
 
-  async function chooseEmail(link: string) {
-    setBusy(true);
-    setError("");
-    try {
+  function chooseEmail(link: string) {
+    return run("This Invitation is unavailable.", async () => {
       const { email } = await request<{ email: string }>("join/email", { link });
       setEmail(email);
-    } catch {
-      setError("This Invitation is unavailable.");
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
-  async function accept(event: FormEvent<HTMLFormElement>) {
+  function accept(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const route = currentRoute();
     const form = event.currentTarget;
     const password = new FormData(form).get("password");
     form.reset();
-    setBusy(true);
-    setError("");
-    try {
+    return run("Couldn’t join Cells. Check your Invitation and password.", async () => {
       await request("join/accept", { link, password });
       if (currentRoute() === route) {
         setAccepted(true);
         await joined();
       }
-    } catch {
-      setError("Couldn’t join Cells. Check your Invitation and password.");
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   if (accepted) return <><Heading>Your Account is ready</Heading><a href="/">Open Cells</a></>;
@@ -265,21 +238,14 @@ function InvitationJoin({ link: initialLink, challenge, joined }: { link?: strin
 }
 
 function ExistingSignIn({ purpose, back }: { purpose: IdentityRequest; back?(): void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const { busy, error, run } = useJoinAction();
   const live = oauth();
-  async function start(credentials: { handle?: string; password?: string }) {
+  function start(credentials: { handle?: string; password?: string }) {
     const route = currentRoute();
-    setBusy(true);
-    setError("");
-    try {
+    return run("Couldn’t start sign-in. Check the account details and try again.", async () => {
       const next = await request<{ location: string }>("identity/start", { ...purpose, ...credentials });
       if (currentRoute() === route) location.assign(next.location);
-    } catch {
-      setError("Couldn’t start sign-in. Check the account details and try again.");
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   return <>
@@ -311,8 +277,7 @@ function IdentityReview() {
   const [review, setReview] = useState<IdentityReviewResult>();
   const [connection, setConnection] = useState<Review & { challenge: string }>();
   const [approved, setApproved] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(failed ? "Couldn’t verify this sign-in." : "");
+  const { busy, error, run, setError } = useJoinAction(failed ? "Couldn’t verify this sign-in." : "");
   useEffect(() => {
     if (failed) return;
     const load = new AbortController();
@@ -323,9 +288,7 @@ function IdentityReview() {
 
   async function finish(action: "confirm" | "cancel") {
     if (!review) return;
-    setBusy(true);
-    setError("");
-    try {
+    return run("Couldn’t complete this sign-in. Open your Invitation or start sign-in again.", async () => {
       if (connection) {
         await request("session/confirm", { challenge: connection.challenge, review: connection.review });
         setApproved(true);
@@ -340,11 +303,7 @@ function IdentityReview() {
         else if (result.connected) setApproved(true);
         else location.replace("/");
       }
-    } catch {
-      setError("Couldn’t complete this sign-in. Open your Invitation or start sign-in again.");
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   if (approved) return <Approved offerHome={Boolean(connection)} />;
@@ -367,8 +326,7 @@ function IdentityReview() {
 
 function AccountHome() {
   const [account, setAccount] = useState<BrowserAccount | null>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const { busy, error, run, setError } = useJoinAction();
   const [existing, setExisting] = useState(false);
   useEffect(() => {
     const load = new AbortController();
@@ -378,29 +336,17 @@ function AccountHome() {
     return () => load.abort();
   }, []);
 
-  async function signIn(email: string, password: string) {
-    setBusy(true);
-    setError("");
-    try {
+  function signIn(email: string, password: string) {
+    return run("Couldn’t sign in. Check your email and password.", async () => {
       setAccount(await request<BrowserAccount>("session/sign-in", { email, password }));
-    } catch {
-      setError("Couldn’t sign in. Check your email and password.");
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
-  async function signOut() {
-    setBusy(true);
-    setError("");
-    try {
+  function signOut() {
+    return run("Couldn’t sign out. Try again.", async () => {
       await request("session/sign-out", {});
       setAccount(null);
-    } catch {
-      setError("Couldn’t sign out. Try again.");
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   if (account === undefined) return <Panel><Heading>{error || "Loading Cells…"}</Heading></Panel>;
