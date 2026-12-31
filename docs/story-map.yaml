@@ -6,7 +6,7 @@ summary: |-
 
   **[007 · Join Cells locally](iterations/007-join-cells-locally/verification.md).** Matt invites Clara and Bryan through MCP. Clara creates a local identity. Bryan uses his existing test identity. Both can sign out and return to their own Accounts. The optional Bluesky sign-in still needs a manual check.
 
-  **[008 · Create an Organization locally](iterations/008-create-an-organization-locally/verification.md).** Clara creates Wildflower and its first Database from her empty home. A separate reader opens the same Database and identifies its creator from Wildflower’s own records. Bryan can create an Organization with the same name using an existing local identity. The Docker checks passed on Ubuntu. On the Mac, Bryan saw **Database unavailable** when he followed the earlier link. The exact address after restart and real Bluesky consent still need checking. See the [walkthrough feedback](iterations/008-create-an-organization-locally/verification.md#feedback-for-the-next-iteration). Bryan joining Clara’s Wildflower comes later. See the [008 examples](../features/create-organization.feature).
+  **[008 · Create an Organization locally](iterations/008-create-an-organization-locally/verification.md).** Clara creates Wildflower and its first Database from her empty home. A separate reader opens the same Database and identifies its creator from Wildflower’s own records. Bryan can create an Organization with the same name using an existing local identity. The Docker checks passed on Ubuntu. On the Mac, Bryan saw **Database unavailable** when he followed the earlier link. The [Mac walkthrough](iterations/008-create-an-organization-locally/verification.md#mac-walkthrough) left the exact address after restart and real Bluesky consent unverified. Bryan joining Clara’s Wildflower comes later. See the [008 examples](../features/create-organization.feature).
 
   **[009 · One Cells application](iterations/009-one-cells-application/verification.md).** Run one application locally with a root `compose.yaml` and optional development seed data. Retire the separate demo launchers. An Organization administrator can publish the Default View of any Table they create. Anyone can follow its link to a read-only grid in Cells without signing in. Cells can resolve that link for other applications that read the public records directly from AT Protocol. Deployment comes later.
 
@@ -234,6 +234,12 @@ slices:
           examples: ['606']
         - story: Take an Organization’s data to another host
           examples: [Wildflower, '606']
+  - title: Unassigned
+    stories:
+      Choose who sees what:
+        - story: Inspect an Organization’s AT Protocol records and Permissions
+          examples: [Wildflower]
+          scope: An Organization administrator can see which Group and Space hold a Database and who can read or change its records.
 
 examples: |-
   Wildflower Ski Days is fictional. The 606 Arts Space workflow is an illustrative design for [the 606 website](https://github.com/nclt-ca/606-arts-website).
@@ -297,6 +303,8 @@ examples: |-
   **008 · Agreed counterexample.** If the evidence linking the creator’s Account to a person is missing, Cells can report the recorded Account ID but cannot name the person. Neither the current administrator nor the person who granted access is necessarily the creator.
 
   **008 · Agreed interruption.** The Group Host creates the Group but cannot set up the private Space. Clara sees that setup could not finish. Wildflower stays off her home screen. Repeating the same request must never create a second Group. Leave repairing incomplete setup for later.
+
+  **Wildflower · Proposed inspection example.** Clara and Bryan each created an Organization called Wildflower. From **Wildflower Ski Days** in Cells, Clara can see her Organization’s Group DID, identify its private Space and inspect the raw AT Protocol record for the Database creation event. She can check which Group roles can read or write in that Space without running a Terminal script. Bryan’s separate Group and private records stay out of her results. See the [008 Mac walkthrough](iterations/008-create-an-organization-locally/verification.md#mac-walkthrough).
 
   **009 · Wildflower · Example.** Clara signs in and creates **Hills**, **Bus stops** and **Kids** in **Wildflower Ski Days**. She previews and publishes **Hills** with the Name **Pine Ridge**. She publishes **Bus stops** separately with **Library**. She then changes **Pine Ridge** to **Pine Summit**. After both Views show **Published**, another application can read **Pine Summit** under the original public record ID from **Hills** and **Library** from **Bus stops**. **Kids** and the private history stay private.
 

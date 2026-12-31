@@ -10,7 +10,7 @@
 
 **Spec:** [Iteration design](design.md)
 
-**Delivery.** [Verified locally and with Docker Compose on Ubuntu](verification.md). The Mac walkthrough and real Bluesky consent remain open.
+**Delivery.** [Verified locally and with Docker Compose on Ubuntu](verification.md). The [Mac walkthrough](verification.md#mac-walkthrough) left the exact address comparison open. Real Bluesky consent remains untested.
 
 **Iteration:** [Two stories](../../story-map.yaml) with [008 examples](../../../features/create-organization.feature) and the [first Database](../../../features/private-table.feature). Stop at an empty Database. Matt retains decisions about joining, recovery, migration and any alternative if external consent fails.
 

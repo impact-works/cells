@@ -1,6 +1,6 @@
 # 008 · Create an Organization locally
 
-In the Clara example on Linux, a fictional founder created an Organization and reopened its empty Database. With Cells stopped, a second process read both from the same Group Host and identified the creator. Try the [Mac walkthrough](../../demos/organizations.md) or see the [approved design](design.md), [plan](plan.md) and [examples](../../../features/create-organization.feature).
+In the Clara example on Linux, a fictional founder created an Organization and reopened its empty Database. With Cells stopped, a second process read both from the same Group Host and identified the creator. See the [Mac walkthrough](#mac-walkthrough), [approved design](design.md), [plan](plan.md) and [examples](../../../features/create-organization.feature).
 
 ## What ran on 29 December 2026, Vancouver time
 
@@ -28,7 +28,7 @@ We compared every source file to the Git archive of `250cb64` and ran `npm run v
 
 ## Dependency checks
 
-Adding the demo PDS permission parser to the Cells test dependencies brought in an older Zod. The [permission check](../../../demo/check-organization-scope.mjs) now runs with the parser that the demo PDS already installs. We ran it directly in a clean install of the identity image’s Node dependencies. It rejected the incorrectly escaped service address and accepted the actual scope. The Cells unit test checks the exact request independently.
+Adding the demo PDS permission parser to the Cells test dependencies brought in an older Zod. The [permission check](https://github.com/impact-works/cells/blob/17130fe8a11c283207c4c32895f3adb6edb7f7a2/demo/check-organization-scope.mjs) now runs with the parser that the demo PDS already installs. We ran it directly in a clean install of the identity image’s Node dependencies. It rejected the incorrectly escaped service address and accepted the actual scope. The Cells unit test checks the exact request independently.
 
 We audited the operator app and the separate demo service with `npm audit --json`. The root install reported zero findings. The demo lockfiles at `9b5b671` and `83e27d5` both reported 49 affected packages, with the same paths, severities and advisory IDs. npm classified one as critical, 46 high and two moderate. These counts include dependent packages. We have not established exploitability. Keep the demo local and use fictional data.
 
@@ -36,8 +36,23 @@ We audited the operator app and the separate demo service with `npm audit --json
 
 Both jobs in the [GitHub Actions run for `42f6ccc`](https://github.com/impact-works/cells/actions/runs/52767393932) passed on Ubuntu 24.04. The [Organizations job](https://github.com/impact-works/cells/actions/runs/52767393932/job/163323166911) ran `npm run test:organizations`. After Clara created the Database, the test stopped Cells and recreated the containers with their existing volumes. A fresh reader identified the Database and its creator with a separate read-only grant. The Group Host refused a write. Clara signed back in and opened the original Database address.
 
+## Mac walkthrough
+
+On 30 December 2026, Vancouver time, the founder followed the [008 instructions](https://github.com/impact-works/cells/blob/17130fe8a11c283207c4c32895f3adb6edb7f7a2/docs/demos/organizations.md) on a Mac after pulling main. The exact checkout revision was not recorded.
+
+- Clara joined by email, reached an empty home and created Wildflower. We did not save the Database address before restarting, so we could not verify that it stayed the same.
+- Bryan signed in with the local test identity. Opening the earlier Database link from browser history showed **Database unavailable**. He created his own Wildflower and saw **No Databases yet**.
+- With the Cells app stopped, a script used the installation’s existing grants to read three private Spaces from the Group Host. The decoded events showed two Wildflowers with distinct Group DIDs and Organization IDs. The Account that created the Wildflower containing **Ski Days** also created **NCLT**. The events alone do not tell us the person’s name. The [Ubuntu check](#docker-compose-on-30-december-2026) used a separate read grant.
+
+## What followed in 009
+
+- The [development seed](../../development/running.md#try-the-seeded-installation) gives Clara a populated Wildflower, Bryan an empty home and Nina a pending System invitation. Matt can issue System invitations as System operator.
+- Each Group DID identifies a separate Organization, so each can use the same Space key `cells`. [009](../009-one-cells-application/design.md#one-host-and-one-command-path) uses `social.cells.private` for the Space type and `social.cells.event` for the event Collection.
+- The [009 restart check](../009-one-cells-application/verification.md#automated-evidence) confirmed on Ubuntu that Clara could reopen the original Database address and Bryan could not. The [Mac check](../009-one-cells-application/verification.md#mac-walkthrough-and-limits) remains open.
+- Finding Ski Days took a Terminal script. The [story map](../../story-map.yaml) now proposes letting an Organization administrator inspect the raw records and Permissions in Cells. Identifying a second author from private history is deferred until an Organization can have multiple administrators.
+
 ## Still to check
 
-- Try the [Mac walkthrough](../../demos/organizations.md) with Docker Desktop.
+- On the Mac, bookmark the Database as Clara. After restarting, open that bookmark first as Clara and then as Bryan. This checks that the link works before testing whether Cells refuses Bryan access.
 - The existing-identity test uses `bryan.test`. The consent tests use a substitute provider and cover denial, identity changes, session loss and replay. A real Bluesky sign-in and approval for a local Group Host require an authorised trial. No public write is part of the Organization grant.
 - This verifies reading the same Group on its existing host. It leaves moving the Group, recovering access and inviting Bryan into Clara’s Organization for later.
