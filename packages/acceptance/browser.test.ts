@@ -990,6 +990,7 @@ test("provider consent returns to the Table and Copy link waits for verification
   await app.execute({ type: "CreateDatabase", organizationId, id: databaseId, name: "Ski Days" });
   await app.execute({ type: "CreateTable", organizationId, databaseId, id: tableId, name: "Hills" });
   let approval: PublishView | undefined;
+  let firstAttempt = true;
   let verified: string | undefined = undefined;
   let blocked = false;
   const cells = Object.assign(() => ({
@@ -1010,7 +1011,12 @@ test("provider consent returns to the Table and Copy link waits for verification
       async start() { return "/api/group/callback"; },
       async complete() {
         if (!approval) throw new Unavailable();
-        await app.publishView(approval);
+        if (firstAttempt) {
+          firstAttempt = false;
+          await app.execute({ type: "AddRecord", ...path, name: "Birch Hill", id: randomUUID() });
+        }
+        const result = await app.publishView(approval);
+        if (result.type === "ReviewRequired") return tablePath(path) + "?review=publication";
         return tablePath(path);
       },
     },
@@ -1035,6 +1041,15 @@ test("provider consent returns to the Table and Copy link waits for verification
   await review.getByText("Wildflower · Ski Days").waitFor();
   await button(review, "Publish").click();
   await page.getByText("Publish Hills", { exact: true }).waitFor();
+  await button(page, "Continue to provider").click();
+  await review.getByText(/Name of the one record/).waitFor();
+  await review.getByText(/View changed/).waitFor();
+  await button(review, "Cancel").click();
+  await review.waitFor({ state: "detached" });
+  await page.reload();
+  await page.getByRole("cell", { name: "Birch Hill" }).waitFor();
+  await button(page, "Publish").click();
+  await button(review, "Publish").click();
   await button(page, "Continue to provider").click();
   await page.getByText("Publishing…").waitFor();
   assert.equal(page.url(), url);
