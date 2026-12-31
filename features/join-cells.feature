@@ -1,50 +1,50 @@
-Feature: Joining Cells by Invitation
+Feature: Joining Cells by System invitation
 
-  Rule: Only a System administrator can invite people to Cells
+  Rule: Only a System operator can invite people to Cells
 
-    Scenario: The first Invitation
-      Given Matt is the configured System administrator
+    Scenario: The first System invitation
+      Given Matt is the configured System operator
       And nobody has joined Cells
       When Matt invites Clara to Cells
-      Then Clara receives one personal Invitation in the test inbox
-      And Matt sees a pending Invitation with email status "Sent"
+      Then Clara receives one personal System invitation in the test inbox
+      And Matt sees a pending System invitation with email status "Sent"
 
-  Rule: An Invitation grants access to Cells only
+  Rule: A System invitation grants access to Cells only
 
-    Scenario: Someone accepts an Invitation by email
-      Given Clara has a pending Invitation from Matt
+    Scenario: Someone accepts a System invitation by email
+      Given Clara has a pending System invitation from Matt
       When Clara accepts with her invited email and a password
       Then Clara sees her email on her Account with no Organizations
-      And Matt sees that Clara accepted the Invitation
+      And Matt sees that Clara accepted the System invitation
       And the same link cannot be used again
 
-  Rule: People can return to their Account without another Invitation
+  Rule: People can return to their Account without another System invitation
 
     Scenario: Someone returns after joining with email
       Given Clara joined with email and signed out
       When Clara signs in with her email and password
-      Then she returns to her original Account and sees her email without an Invitation
+      Then she returns to her original Account and sees her email without a System invitation
 
     Scenario: Someone checks an existing AT Protocol account before joining
-      Given Bryan has a pending Invitation
+      Given Bryan has a pending System invitation
       When Bryan signs in with an existing AT Protocol account and cancels before accepting
-      Then his Invitation is still pending
+      Then his System invitation is still pending
       When Bryan opens it again and accepts with his chosen account
       Then Bryan sees his Account with no Organizations
       When he signs out and signs back in with that account
-      Then he returns to his original Account without an Invitation
+      Then he returns to his original Account without a System invitation
 
-  Rule: Only the current Invitation link works
+  Rule: Only the current System invitation link works
 
-    Scenario: A System administrator replaces an expired Invitation
+    Scenario: A System operator replaces an expired System invitation
       Given Matt invited Bryan to Cells
       When seven days pass without Bryan accepting
-      Then Matt sees that the Invitation has expired
+      Then Matt sees that the System invitation has expired
       When Matt reissues it
       Then only the replacement link lets Bryan join
 
-    Scenario: A System administrator revokes a pending Invitation
+    Scenario: A System operator revokes a pending System invitation
       Given Matt invited Bryan to Cells
-      When Matt revokes the Invitation
+      When Matt revokes the System invitation
       Then Bryan cannot join with that link
-      And Matt sees a revoked Invitation
+      And Matt sees a revoked System invitation

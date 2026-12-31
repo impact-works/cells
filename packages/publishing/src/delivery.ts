@@ -11,7 +11,7 @@ type ConsumerOptions = {
   writeFetch: typeof fetch;
 };
 
-export { readPublicView, PublicWriteDenied } from "./public-repo.js";
+export { deliverRows, readPublicView, PublicWriteDenied } from "./public-repo.js";
 
 export async function deliverPublication(options: ConsumerOptions, signal: AbortSignal) {
   const publication = createPublicationDelivery(options);

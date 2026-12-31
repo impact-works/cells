@@ -2,32 +2,31 @@
   "name": "cells",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
-  "workspaces": ["packages/*"],
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
+    "dev": "node --import tsx packages/host/src/join.ts --dev",
+    "seed": "node --import tsx scripts/seed.ts",
+    "reset": "node --import tsx scripts/reset.ts",
+    "build": "npm run build --workspace @cells/ui",
+    "start": "node --import tsx packages/host/src/join.ts",
+    "mcp": "node --import tsx packages/host/src/join.ts --mcp",
     "verify": "node scripts/verify.mjs",
     "lint": "eslint .",
-    "mcp": "node --import tsx packages/host/src/stdio.ts",
-    "join": "node --import tsx packages/host/src/join.ts",
-    "build": "npm run build --workspace @cells/ui",
-    "start": "node --import tsx packages/host/src/http.ts",
-    "unit": "node --import tsx --test scripts/demo.test.ts \"packages/*/tests/*.test.ts\" packages/acceptance/mcp.test.ts",
+    "unit": "node --import tsx --test \"packages/*/tests/*.test.ts\" packages/acceptance/mcp.test.ts",
     "test": "npm test --workspace @cells/acceptance --",
     "test:direct:file": "npm test -- --world-parameters '{\"storage\":\"file\"}'",
     "test:atproto": "npm run test:atproto --workspace @cells/acceptance && CELLS_ATPROTO_TEST=1 npm test --workspace @cells/storage && npm test -- --profile atproto",
-    "test:group-host": "npm run test:group-host --workspace @cells/acceptance --",
-    "demo": "node --import tsx scripts/demo.ts",
-    "demo:join": "node scripts/join-demo.mjs",
-    "organizations": "node --import tsx scripts/organizations.mjs",
-    "test:organizations": "node --import tsx scripts/organizations.mjs test",
-    "demo:yaml": "node --import tsx scripts/demo.ts yaml",
-    "demo:reset": "node --import tsx scripts/demo.ts reset",
-    "test:demo": "npm run test:demo --workspace @cells/acceptance --",
     "test:mcp": "npm test -- --profile mcp",
     "test:browser": "npm run build && npm run test:browser:scenarios && npm run test:browser:unit",
     "test:browser:scenarios": "npm test -- --profile browser",
     "test:browser:unit": "npm run test:browser --workspace @cells/acceptance --",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:services": "node --import tsx --test --test-concurrency=1 packages/acceptance/organization-live.test.ts packages/acceptance/publication-live.test.ts packages/acceptance/seed-live.test.ts"
   },
   "devDependencies": {
     "@cells/application": "0.0.0",
@@ -43,7 +42,9 @@
     "typescript-eslint": "^8.77.0"
   },
   "overrides": {
-    "@cucumber/cucumber": { "semver": "7.8.6" },
+    "@cucumber/cucumber": {
+      "semver": "7.8.6"
+    },
     "tar": "8.2.3"
   }
 }

@@ -109,10 +109,10 @@ test("Join startup tells the operator how to fix known configuration errors", as
       if (specifier === "@cells/ui/index.html") return { shortCircuit: true, url: ${JSON.stringify(index)} };
       return nextResolve(specifier, context);
     } });`;
-  const file = join(directory, "fictional-private-location.sqlite");
+  const file = join(directory, "join.sqlite");
   function check(expected: string) {
     const result = spawnSync(process.execPath, ["--import", "tsx", "--import", `data:text/javascript,${encodeURIComponent(hook)}`, launcher], {
-      env: { ...process.env, CELLS_JOIN_DB: file, CELLS_SYSTEM_ADMIN_DID: "did:plc:fictionalmatt" },
+      env: { ...process.env, CELLS_DATA_DIR: directory, CELLS_SYSTEM_OPERATOR_DID: "did:plc:fictionalmatt" },
       encoding: "utf8", timeout: 10_000,
     });
     assert.ifError(result.error);
@@ -124,5 +124,5 @@ test("Join startup tells the operator how to fix known configuration errors", as
   await mkdir(dist);
   await writeFile(file, "");
   await chmod(file, 0o644);
-  check("CELLS_JOIN_DB must be a private SQLite file");
+  check("join.sqlite must be a private SQLite file");
 });

@@ -33,8 +33,8 @@ export interface ExistingIdentityAttempts {
 
 export interface JoinAccounts {
   existing?: ExistingIdentityAttempts;
-  inspectInvitation(link: string): Promise<{ email: string }>;
-  acceptInvitation(link: string, password: string): Promise<JoinAccount>;
+  inspectSystemInvitation(link: string): Promise<{ email: string }>;
+  acceptSystemInvitation(link: string, password: string): Promise<JoinAccount>;
   signIn(email: string, password: string): Promise<JoinAccount>;
 }
 
@@ -202,13 +202,13 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
         return { signedOut: true };
       },
       "/api/join/inspect": async (body: unknown) => {
-        await accounts.inspectInvitation(fields(body, ["link"]).link);
+        await accounts.inspectSystemInvitation(fields(body, ["link"]).link);
         return { available: true };
       },
-      "/api/join/email": (body: unknown) => accounts.inspectInvitation(fields(body, ["link"]).link),
+      "/api/join/email": (body: unknown) => accounts.inspectSystemInvitation(fields(body, ["link"]).link),
       "/api/join/accept": async (body: unknown) => {
         const { link, password } = fields(body, ["link", "password"]);
-        return startSession(request, response, await accounts.acceptInvitation(link, password));
+        return startSession(request, response, await accounts.acceptSystemInvitation(link, password));
       },
       "/api/identity/start": async (body: unknown) => {
         if (!existing || (existing.oauth && !request.headers.host?.startsWith("127.0.0.1:"))) throw new Unavailable();

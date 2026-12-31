@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test, type TestContext } from "node:test";
 import { createCells, createIdentity, Unavailable, type VerifiedPrincipal } from "@cells/application";
 import { createTestCells, openMemoryStore } from "@cells/application/testing";
-import { createInvitationMcpServer, createMcpServer } from "@cells/mcp";
+import { createSystemInvitationMcpServer, createMcpServer } from "@cells/mcp";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -84,7 +84,7 @@ test("MCP publication accepts only the full View path", async (t) => {
 });
 
 test("System invitations require the connected System operator", async (t) => {
-  const administratorDid = "did:plc:fictionalmatt";
+  const operatorDid = "did:plc:fictionalmatt";
   const email = "clara@example.test";
   const store = openMemoryStore();
   const diagnostic: unknown[][] = [];
@@ -99,12 +99,12 @@ test("System invitations require the connected System operator", async (t) => {
         if (storeUnavailable) throw outage;
         return store.listStreams(prefix);
       },
-    }, administratorDid,
+    }, operatorDid,
     now: () => new Date("2026-12-29T20:00:00Z"), origin: () => "http://127.0.0.1:4175",
     emails: { async read() { return "Sent"; }, async record() {} },
     async submit({ text }) { personalLink = text.split("\n")[2]!; return "Sent"; },
   });
-  const client = await connectServer(t, createInvitationMcpServer(identity, {
+  const client = await connectServer(t, createSystemInvitationMcpServer(identity, {
     startSignIn: () => "http://127.0.0.1:4175/connect",
     principal: () => principal,
     signOut() { principal = undefined; },
@@ -119,10 +119,10 @@ test("System invitations require the connected System operator", async (t) => {
       assert.equal((await call(name, args)).isError, true, name);
     }
   }
-  principal = { did: administratorDid };
-  const forged = await call("create_system_invitation", { email, [administratorDid]: administratorDid });
+  principal = { did: operatorDid };
+  const forged = await call("create_system_invitation", { email, [operatorDid]: operatorDid });
   assert.equal(forged.isError, true);
-  assert.ok(!JSON.stringify(forged).includes(administratorDid));
+  assert.ok(!JSON.stringify(forged).includes(operatorDid));
   const created = await call("create_system_invitation", { email });
   assert.equal(created.isError, undefined);
   const summary = created.structuredContent;
@@ -136,12 +136,12 @@ test("System invitations require the connected System operator", async (t) => {
     id, email, status: "Pending", expiresAt: "2027-01-05T20:00:00.000Z", emailStatus: "Sent",
   });
   const secret = new URL(personalLink).hash.slice(1);
-  const [event] = (await store.read(`Invitation-${id}`)).events;
-  assert.equal(event?.type, "InvitationCreated");
+  const [event] = (await store.read(`SystemInvitation-${id}`)).events;
+  assert.equal(event?.type, "SystemInvitationCreated");
   assert.ok(secret && !JSON.stringify(event).includes(secret));
   const reply = JSON.stringify([created, listed, detail]);
-  for (const privateValue of [personalLink, secret, event.data.verifier, administratorDid]) {
-    assert.ok(!reply.includes(privateValue), "An Invitation reply exposed a private value");
+  for (const privateValue of [personalLink, secret, event.data.verifier, operatorDid]) {
+    assert.ok(!reply.includes(privateValue), "A System invitation reply exposed a private value");
   }
   principal = { did: "did:plc:fictionalbryan" };
   for (const name of ["reissue_system_invitation", "revoke_system_invitation"]) {
@@ -149,7 +149,7 @@ test("System invitations require the connected System operator", async (t) => {
       isError: true, content: [{ type: "text", text: "Unavailable" }],
     });
   }
-  principal = { did: administratorDid };
+  principal = { did: operatorDid };
   assert.deepEqual(diagnostic, []);
   storeUnavailable = true;
   assert.deepEqual(await call("list_system_invitations"), {
@@ -158,7 +158,7 @@ test("System invitations require the connected System operator", async (t) => {
   assert.deepEqual(diagnostic, [["MCP", "list_system_invitations", outage]]);
   storeUnavailable = false;
   principal = { did: "did:plc:fictionalclara", email };
-  const account = await identity.acceptInvitation(personalLink, principal.did);
+  const account = await identity.acceptSystemInvitation(personalLink, principal.did);
   const view = { id: account.id, email, organizations: [] };
   const shown = await call("get_account");
   assert.deepEqual(shown.structuredContent, view);
@@ -169,17 +169,17 @@ test("System invitations require the connected System operator", async (t) => {
 
 test("the connected Account controls Table access while public Views need no connection", async t => {
   let principal: VerifiedPrincipal | undefined;
-  const administratorDid = "did:plc:matt";
+  const operatorDid = "did:plc:matt";
   const identityStore = openMemoryStore();
   let link = "";
   const identity = createIdentity({
-    store: identityStore, administratorDid, now: () => new Date(), origin: () => "http://127.0.0.1:4175",
+    store: identityStore, operatorDid, now: () => new Date(), origin: () => "http://127.0.0.1:4175",
     emails: { async read() { return "Sent"; }, async record() {} },
     async submit(message) { link = message.text.split("\n")[2]!; return "Sent"; },
   });
   async function join(name: string) {
-    await identity.forPrincipal({ did: administratorDid }).createInvitation(name + "@example.test");
-    return identity.acceptInvitation(link, "did:plc:" + name);
+    await identity.forPrincipal({ did: operatorDid }).createSystemInvitation(name + "@example.test");
+    return identity.acceptSystemInvitation(link, "did:plc:" + name);
   }
   const clara = await join("clara");
   const bryan = await join("bryan");
@@ -199,7 +199,7 @@ test("the connected Account controls Table access while public Views need no con
       return view;
     },
   });
-  const client = await connectServer(t, createInvitationMcpServer(identity, {
+  const client = await connectServer(t, createSystemInvitationMcpServer(identity, {
     startSignIn: () => assert.fail(), principal: () => principal, signOut() { principal = undefined; },
   }, () => assert.fail(), cells));
   const call = (name: string, args: Record<string, string>) => client.callTool({ name, arguments: args });

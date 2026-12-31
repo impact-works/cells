@@ -1,4 +1,4 @@
-// Exercise the parser installed with the demo PDS against Cells' actual request.
+// Exercise the parser installed with the development PDS against Cells' actual request.
 import assert from "node:assert/strict";
 import { ScopePermissions } from "@atproto/oauth-scopes";
 

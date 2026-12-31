@@ -3,7 +3,7 @@ import dns from "node:dns/promises";
 import { test } from "node:test";
 import { createIdentity } from "@cells/application";
 import { createExistingOAuth, createJoinAccounts, createJoinSessions, listenJoinWeb } from "@cells/host";
-import { openMemoryInvitationEmails, openMemoryStore } from "@cells/storage/memory";
+import { openMemorySystemInvitationEmails, openMemoryStore } from "@cells/storage/memory";
 
 test("The OAuth client uses the loopback redirect and verifies a subject with only the atproto scope", async (t) => {
   const handle = "bryan.example.test";
@@ -70,15 +70,15 @@ test("The OAuth client uses the loopback redirect and verifies a subject with on
   })), { did, handle });
 });
 
-test("The default existing-account provider sends only the demo credentials to the loopback PDS", async (t) => {
+test("The default existing-account provider sends only the local credentials to the loopback PDS", async (t) => {
   const identity = createIdentity({
-    store: openMemoryStore(), emails: openMemoryInvitationEmails(), administratorDid: "did:plc:fictionalmatt",
+    store: openMemoryStore(), emails: openMemorySystemInvitationEmails(), operatorDid: "did:plc:fictionalmatt",
     now: () => new Date("2026-12-29T20:00:00Z"), origin: () => "http://127.0.0.1:4175",
     async submit() { return "Sent"; },
   });
   const did = "did:plc:fictionalbryan";
   const handle = "bryan.test";
-  const password = "cells-demo-bryan";
+  const password = "cells-local-bryan";
   const pds = t.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
     assert.equal(url, "http://127.0.0.1:2583/xrpc/com.atproto.server.createSession");
     assert.equal(options.redirect, "error");
@@ -105,8 +105,8 @@ test("Only the initiating browser can confirm the verified provider identity", a
   const now = () => new Date("2026-12-29T20:00:00Z");
   let origin = "";
   const identity = createIdentity({
-    store: openMemoryStore(), administratorDid: matt.did, now, origin: () => origin,
-    emails: openMemoryInvitationEmails(),
+    store: openMemoryStore(), operatorDid: matt.did, now, origin: () => origin,
+    emails: openMemorySystemInvitationEmails(),
     async submit({ text }) { link = text.split("\n")[2]!; return "Sent"; },
   });
   const accounts = createJoinAccounts(identity, {
@@ -127,7 +127,7 @@ test("Only the initiating browser can confirm the verified provider identity", a
     { index: Buffer.alloc(0), assets: new Map() });
   t.after(web.close);
   origin = web.origin;
-  const invitation = await identity.forPrincipal(matt).createInvitation("bryan@example.test");
+  const invitation = await identity.forPrincipal(matt).createSystemInvitation("bryan@example.test");
   const cookiePair = (response: Response, name: string) =>
     response.headers.getSetCookie().find((header) => header.startsWith(name + "="))?.split(";")[0];
 
@@ -172,7 +172,7 @@ test("Only the initiating browser can confirm the verified provider identity", a
   providerIdentity = { ...bryan, did: "did:plc:fictionalsomeoneelse" };
   await failed(await callback(attempt));
   assert.equal(exchanges, 1);
-  assert.equal((await identity.forPrincipal(matt).getInvitation(invitation.id)).status, "Pending");
+  assert.equal((await identity.forPrincipal(matt).getSystemInvitation(invitation.id)).status, "Pending");
 
   providerIdentity = bryan;
   const retry = await start("join");

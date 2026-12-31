@@ -1,7 +1,7 @@
 import { SQL } from "@event-driven-io/dumbo";
 import { getSQLiteEventStore } from "@event-driven-io/emmett-sqlite";
 import { sqlite3EventStoreDriver } from "@event-driven-io/emmett-sqlite/sqlite3";
-import type { InvitationEmails, InvitationEmailStatus, StreamStore } from "@cells/application";
+import type { SystemInvitationEmails, SystemInvitationEmailStatus, StreamStore } from "@cells/application";
 import { emmettStreams } from "./emmett.js";
 
 type SQLiteStore = StreamStore & { close(): Promise<void> };
@@ -48,7 +48,7 @@ async function openSQLite(file: string) {
   return { streams, pool };
 }
 
-export async function openSQLiteJoinStore(file: string): Promise<SQLiteStore & { emails: InvitationEmails }> {
+export async function openSQLiteJoinStore(file: string): Promise<SQLiteStore & { emails: SystemInvitationEmails }> {
   const { streams, pool } = await openSQLite(file);
   try {
     await pool.execute.command(SQL`
@@ -68,7 +68,7 @@ export async function openSQLiteJoinStore(file: string): Promise<SQLiteStore & {
     ...streams,
     emails: {
       async read(id, issue) {
-        const { rows } = await pool.execute.query<{ status: InvitationEmailStatus }>(SQL`
+        const { rows } = await pool.execute.query<{ status: SystemInvitationEmailStatus }>(SQL`
           SELECT status FROM invitation_emails WHERE invitation_id = ${id} AND issue = ${issue}
         `);
         return rows[0]?.status;
@@ -111,6 +111,9 @@ export async function openSetupStore(file: string) {
           VALUES (${v.stream}, ${v.organization}, ${v.collection}, ${v.address}, ${v.databaseId},
             ${v.tableId}, ${v.account}, ${v.did}, ${v.repo})`);
       },
+      async releaseView(stream: string) {
+        await pool.execute.command(SQL`DELETE FROM published_views WHERE stream = ${stream} AND verified = 0`);
+      },
       async markVerified(stream: string) {
         await pool.execute.command(SQL`UPDATE published_views SET verified = 1 WHERE stream = ${stream}`);
       },
@@ -137,6 +140,23 @@ export async function openSetupStore(file: string) {
     };
   } catch (error) {
     await pool.close();
+    throw error;
+  }
+}
+
+// Keep an exclusive transaction on a dedicated file for the whole process.
+// SQLite releases the lock on a crash without a stale pid file.
+export async function installationLock(file: string) {
+  const { default: sqlite } = await import("sqlite3");
+  const db = await new Promise<import("sqlite3").Database>((resolve, reject) => {
+    const connection = new sqlite.Database(file, error => error ? reject(error) : resolve(connection));
+  });
+  const close = () => new Promise<void>((resolve, reject) => db.close(error => error ? reject(error) : resolve()));
+  try {
+    await new Promise<void>((resolve, reject) => db.exec("BEGIN EXCLUSIVE", error => error ? reject(error) : resolve()));
+    return { [Symbol.asyncDispose]: close };
+  } catch (error) {
+    await close();
     throw error;
   }
 }

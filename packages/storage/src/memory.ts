@@ -1,5 +1,5 @@
 import { getInMemoryEventStore } from "@event-driven-io/emmett";
-import type { InvitationEmails, InvitationEmailStatus, StreamStore } from "@cells/application";
+import type { SystemInvitationEmails, SystemInvitationEmailStatus, StreamStore } from "@cells/application";
 import { emmettStreams } from "./emmett.js";
 
 export function openMemoryStore(): StreamStore {
@@ -19,8 +19,8 @@ export function openMemoryStore(): StreamStore {
   };
 }
 
-export function openMemoryInvitationEmails(): InvitationEmails {
-  const attempts = new Map<string, InvitationEmailStatus>();
+export function openMemorySystemInvitationEmails(): SystemInvitationEmails {
+  const attempts = new Map<string, SystemInvitationEmailStatus>();
   return {
     async read(id, issue) { return attempts.get(`${id}/${issue}`); },
     async record(id, issue, status) { attempts.set(`${id}/${issue}`, status); },

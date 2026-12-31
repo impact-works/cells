@@ -867,11 +867,11 @@ test("Bryan signs out without ending Clara’s browser session or Matt’s MCP a
   await fixture.setup.inviteBryan();
   const driver = await fixture.start();
 
-  assert.equal(await driver.claraInvitationStatus(), "Pending");
-  await driver.acceptClaraInvitation();
+  assert.equal(await driver.claraSystemInvitationStatus(), "Pending");
+  await driver.acceptClaraSystemInvitation();
   const clara = await driver.claraAccount();
   assert.ok(clara);
-  await driver.acceptBryanInvitation();
+  await driver.acceptBryanSystemInvitation();
   const bryan = await driver.bryanAccount();
   assert.ok(bryan);
   assert.notEqual(bryan.id, clara.id);
@@ -902,8 +902,8 @@ test("a signed-in Database lets Clara edit a Table and sign-out invalidates the 
   await app.execute({ type: "CreateDatabase", organizationId, id: randomUUID(), name: "Ski Days" });
   const web = await listenJoinWeb(createJoinSessions(async () => clara, () => new Date()), {
     async signIn() { return clara; },
-    async acceptInvitation() { throw new Unavailable(); },
-    async inspectInvitation() { throw new Unavailable(); },
+    async acceptSystemInvitation() { throw new Unavailable(); },
+    async inspectSystemInvitation() { throw new Unavailable(); },
   }, 0, undefined, () => app);
   t.after(web.close);
   const browser = await chromium.launch({ executablePath: process.env.CELLS_CHROMIUM_EXECUTABLE });
@@ -944,7 +944,7 @@ test("an anonymous public View shows only published records even with a session 
     },
   });
   const web = await listenJoinWeb(createJoinSessions(unavailable, () => new Date()), {
-    signIn: unavailable, acceptInvitation: unavailable, inspectInvitation: unavailable,
+    signIn: unavailable, acceptSystemInvitation: unavailable, inspectSystemInvitation: unavailable,
   }, 0, undefined, cells);
   t.after(web.close);
   const browser = await chromium.launch({ executablePath: process.env.CELLS_CHROMIUM_EXECUTABLE });
@@ -1023,8 +1023,8 @@ test("provider consent returns to the Table and Copy link waits for verification
   });
   const web = await listenJoinWeb(createJoinSessions(async () => clara, () => new Date()), {
     async signIn() { return clara; },
-    async acceptInvitation() { throw new Unavailable(); },
-    async inspectInvitation() { throw new Unavailable(); },
+    async acceptSystemInvitation() { throw new Unavailable(); },
+    async inspectSystemInvitation() { throw new Unavailable(); },
   }, 0, undefined, cells);
   t.after(web.close);
   const browser = await chromium.launch({ executablePath: process.env.CELLS_CHROMIUM_EXECUTABLE });
@@ -1038,7 +1038,8 @@ test("provider consent returns to the Table and Copy link waits for verification
   await button(page, "Sign in").click();
   await button(page, "Publish").click();
   const review = page.getByRole("dialog", { name: "Publish the Hills Default View?" });
-  await review.getByText("Wildflower · Ski Days").waitFor();
+  await review.getByText("Private Database — Ski Days").waitFor();
+  await review.getByText(/Hills · Published by Wildflower/).waitFor();
   await button(review, "Publish").click();
   await page.getByText("Publish Hills", { exact: true }).waitFor();
   await button(page, "Continue to provider").click();

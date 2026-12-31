@@ -4,7 +4,7 @@ import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "
 import { fileURLToPath } from "node:url";
 import { reportFailure } from "./diagnostics.js";
 import { createHttpServer, loopback, type Frontend } from "@cells/http";
-import { openLocalCells } from "./index.js";
+import type { openCells } from "./index.js";
 
 const types: Record<string, string> = {
   ".js": "text/javascript",
@@ -15,7 +15,7 @@ const types: Record<string, string> = {
 
 export class StartupError extends Error {}
 
-export async function runHttp(file: string, portValue: string, open: (location: string) => ReturnType<typeof openLocalCells>, path = "") {
+export async function runHttp(file: string, portValue: string, open: (location: string) => ReturnType<typeof openCells>, path = "") {
   const port = Number(portValue);
   if (!/^\d+$/.test(portValue) || !Number.isInteger(port) || port > 65535) {
     throw new StartupError("Expected a port from 0 to 65535.");
@@ -26,9 +26,8 @@ export async function runHttp(file: string, portValue: string, open: (location: 
     return serve(port, dist, () => open(file));
   }
 
-  const groupHost = process.env.CELLS_STORAGE === "group-host";
-  const location = await privateStoreLocation(file, dist, groupHost ? "Group Host configuration" : "SQLite file");
-  return serve(port, dist, () => open(groupHost ? file : location), path);
+  const location = await privateStoreLocation(file, dist, "SQLite file");
+  return serve(port, dist, () => open(location), path);
 }
 
 export async function frontendDirectory() {
@@ -61,7 +60,7 @@ export async function loadFrontend(dist: string): Promise<Frontend> {
   return { index, assets };
 }
 
-async function serve(port: number, dist: string, open: () => ReturnType<typeof openLocalCells>, path = "") {
+async function serve(port: number, dist: string, open: () => ReturnType<typeof openCells>, path = "") {
   const frontend = await loadFrontend(dist);
   const cells = await open();
 
@@ -86,16 +85,5 @@ async function serve(port: number, dist: string, open: () => ReturnType<typeof o
     process.removeListener("SIGTERM", stop);
     process.removeListener("SIGINT", stop);
     await cells.close();
-  }
-}
-
-if (import.meta.main ?? import.meta.filename === resolve(process.argv[1] ?? "")) {
-  const [file = "cells.sqlite", accountId = "clara", portValue = "4173"] = process.argv.slice(2);
-  try {
-    await runHttp(file, portValue, (location) => openLocalCells(location, accountId));
-  } catch (error) {
-    if (error instanceof StartupError) console.error(error.message);
-    else reportFailure("HTTP", "startup", error);
-    process.exitCode = 1;
   }
 }

@@ -65,7 +65,7 @@ export function registerCellsTools(
 
     const answer = await server.server.elicitInput({
       mode: "form",
-      message: `Publish the ${preview.tableName} Default View?\n\n${preview.organizationName} · ${preview.databaseName}\n\n${preview.message}`,
+      message: `Publish the ${preview.tableName} Default View?\n\nPrivate Database — ${preview.databaseName}\n\n${preview.message}`,
       requestedSchema: {
         type: "object",
         properties: { publish: { type: "boolean", title: "Publish" } },

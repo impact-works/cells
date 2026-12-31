@@ -149,7 +149,7 @@ test("MCP accepts blank record Names and rejects them for Organization, Database
 });
 
 function runStdio(file: string, input = "") {
-  const script = fileURLToPath(import.meta.resolve("@cells/host/stdio"));
+  const script = fileURLToPath(import.meta.resolve("./support/publishing-host.ts"));
   const result = spawnSync(process.execPath, ["--import", "tsx", script, file, "clara"], {
     env: { ...process.env, CELLS_STORAGE: "sqlite" },
     input, encoding: "utf8", timeout: 5_000,

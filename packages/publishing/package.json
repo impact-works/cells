@@ -6,7 +6,6 @@
   "exports": {
     ".": "./src/delivery.ts",
     "./records": "./src/records.mjs",
-    "./nclt": "./tests/nclt.ts",
     "./testing": "./tests/public-repo.ts",
     "./testing/rooms": "./tests/rooms.ts"
   },

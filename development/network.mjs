@@ -8,12 +8,12 @@ import { join } from "node:path";
 import { TestPlc, TestPds, mockNetworkUtilities } from "@atproto/dev-env";
 
 const root = process.env.CELLS_IDENTITY_DIR ?? "/data";
-const ready = "/tmp/cells-organizations-ready";
+const ready = "/tmp/cells-development-ready";
 const log = join(root, "operations.jsonl");
 const plcUrl = "http://127.0.0.1:2582";
 const pdsUrl = "http://127.0.0.1:2583";
 const seed = async (name) => {
-  const credentials = { identifier: name + ".test", password: "cells-demo-" + name };
+  const credentials = { identifier: name + ".test", password: "cells-local-" + name };
   const call = (method, body) => fetch(pdsUrl + "/xrpc/com.atproto.server." + method, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
@@ -85,6 +85,7 @@ async function run() {
   mockNetworkUtilities(pds);
   const matt = await seed("matt");
   await seed("bryan");
+  await seed("nina");
   await writeFile(ready, matt + "\n", { mode: 0o600 });
   await once(process, "SIGTERM");
   await rm(ready, { force: true });

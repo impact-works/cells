@@ -70,6 +70,12 @@ export async function publications(journal: Awaited<ReturnType<typeof openSetupS
       await journal.reserveView(view);
       views.push(view);
     },
+    async release(stream: string) {
+      const index = views.findIndex(v => v.stream === stream && !v.verified);
+      if (index < 0) throw new Unavailable();
+      await journal.releaseView(stream);
+      views.splice(index, 1);
+    },
     async readPublic(path: string) {
       const view = views.find(v => v.verified && v.address === path && publicPath(v.collection) === path);
       if (!view) throw new Unavailable();

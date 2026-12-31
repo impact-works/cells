@@ -45,9 +45,9 @@ Feature: Creating an Organization with a private Space
 
   Rule: Only Accounts with Permission can open a private Database
 
-    Scenario: A System administrator without Permission
+    Scenario: A System operator without Permission
       Given Clara created "Wildflower" and its Database "Wildflower Ski Days"
-      And Matt is a System administrator with his own Account and no Organizations
+      And Matt is a System operator with his own Account and no Organizations
       When Matt tries to open "Wildflower Ski Days" directly
       Then the Database is unavailable to him
       And "Wildflower" is absent from his Organizations

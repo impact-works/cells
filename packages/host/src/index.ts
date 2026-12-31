@@ -81,26 +81,6 @@ export async function openCells({ file, atproto, ...options }: CellsOptions) {
   return openCellsOnStore(await openStore(file, atproto), options);
 }
 
-export async function openLocalCells(file: string, accountId: string) {
-  if (process.env.CELLS_STORAGE === "group-host") {
-    const { nclt, roomsPath, roomCollection } = await import("@cells/publishing/nclt");
-    const { atproto, publicFetch } = await openGroupHost(file);
-    return openCellsOnStore(await openStore(undefined, atproto), {
-      accountId, preconfiguredOrganization: nclt,
-      publishing: {
-        path: roomsPath,
-        destination: { origin: atproto.pds, repo: atproto.repo, collection: roomCollection },
-        writeFetch: publicFetch,
-      },
-    });
-  }
-  if (process.env.CELLS_STORAGE === "atproto") {
-    const { atprotoConfigFromEnv } = await import("@cells/storage/atproto");
-    return openCells({ atproto: atprotoConfigFromEnv(), accountId });
-  }
-  return openCells({ file, accountId });
-}
-
 export { createJoinSessions } from "./join-sessions.js";
 export { createJoinAccounts, type ExistingOAuth } from "./identity.js";
 export { createExistingOAuth } from "./identity-oauth.js";

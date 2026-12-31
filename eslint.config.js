@@ -24,11 +24,6 @@ export default defineConfig(
     },
   },
   {
-    // The launcher deliberately replaces low-level errors. Docker output can contain credentials.
-    files: ["scripts/demo-network.ts", "scripts/demo-state.ts"],
-    rules: { "preserve-caught-error": "off" },
-  },
-  {
     files: ["**/*.mjs", "eslint.config.js"],
     languageOptions: { globals: globals.nodeBuiltin },
   },

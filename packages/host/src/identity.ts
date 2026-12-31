@@ -53,7 +53,7 @@ const provisionLocalIdentity: ProvisionIdentity = (credentials) => localIdentity
 export function createJoinAccounts(identity: Identity, {
   provision = provisionLocalIdentity, verify = verifyLocalCredentials, now = () => new Date(), oauth,
 }: { provision?: ProvisionIdentity; verify?: VerifyCredentials; now?: () => Date; oauth?: ExistingOAuth } = {}) {
-  const { inspectInvitation } = identity;
+  const { inspectSystemInvitation } = identity;
 
   async function returnToAccount<Principal extends JoinPrincipal>(principal: Principal) {
     const account = await identity.findAccount(principal.did);
@@ -62,7 +62,7 @@ export function createJoinAccounts(identity: Identity, {
   }
 
   async function connectionPrincipal<Principal extends JoinPrincipal>(principal: Principal) {
-    if (!identity.isAdministrator(principal.did) && !await identity.findAccount(principal.did)) throw new Unavailable();
+    if (!identity.isSystemOperator(principal.did) && !await identity.findAccount(principal.did)) throw new Unavailable();
     return principal;
   }
 
@@ -86,7 +86,7 @@ export function createJoinAccounts(identity: Identity, {
     oauth: Boolean(oauth),
     async start(token, purpose, { handle, password }) {
       if (handle !== undefined && !atHandle.safeParse(handle).success) throw new Unavailable();
-      if (purpose.kind === "join") await inspectInvitation(purpose.link);
+      if (purpose.kind === "join") await inspectSystemInvitation(purpose.link);
       for (const [key, attempt] of attempts) {
         if (attempt.expiresAt <= now().getTime()) attempts.delete(key);
       }
@@ -124,7 +124,7 @@ export function createJoinAccounts(identity: Identity, {
       const { purpose, principal } = consume(token, review);
       switch (purpose.kind) {
         case "join": {
-          const account = await identity.acceptInvitation(purpose.link, principal.did);
+          const account = await identity.acceptSystemInvitation(purpose.link, principal.did);
           return { kind: "join", challenge: purpose.challenge, account: withProof({ ...account, handle: principal.handle, organizations: [] as [] }, principal) };
         }
         case "return": return { kind: "return", account: await returnToAccount(principal) };
@@ -135,14 +135,14 @@ export function createJoinAccounts(identity: Identity, {
 
   return {
     existing,
-    inspectInvitation,
-    async acceptInvitation(link: string, password: string) {
-      const { email } = await inspectInvitation(link);
+    inspectSystemInvitation,
+    async acceptSystemInvitation(link: string, password: string) {
+      const { email } = await inspectSystemInvitation(link);
       const handle = `${randomBytes(9).toString("hex")}.test`;
       const provisioned = await provision({ email, handle, password });
       if (provisioned.handle !== handle) throw new Unavailable();
       const { did } = provisioned;
-      const account = await identity.acceptInvitation(link, did);
+      const account = await identity.acceptSystemInvitation(link, did);
       return withProof({ ...account, email, organizations: [] as [] }, provisioned);
     },
     async signIn(email: string, password: string) {

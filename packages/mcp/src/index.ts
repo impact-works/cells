@@ -15,4 +15,4 @@ export function createMcpServer(cells: Cells, reportFailure: ReportFailure): Mcp
   return server;
 }
 
-export { createInvitationMcpServer, type InvitationConnection } from "./invitations.js";
+export { createSystemInvitationMcpServer, type SystemInvitationConnection } from "./invitations.js";

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { createIdentity } from "@cells/application";
-import { openMemoryInvitationEmails, openMemoryStore } from "@cells/storage/memory";
+import { openMemorySystemInvitationEmails, openMemoryStore } from "@cells/storage/memory";
 import { createJoinAccounts, createJoinSessions, listenJoinWeb } from "../src/index.js";
 import { organizations } from "../src/organizations.js";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -14,12 +14,12 @@ import { creationScope } from "../src/identity-oauth.js";
 test("the signed-in browser creates an Organization and signing out removes access", async t => {
   const now = () => new Date();
   let link = "";
-  const identity = createIdentity({ store: openMemoryStore(), emails: openMemoryInvitationEmails(), now,
-    origin: () => "http://127.0.0.1:4175", administratorDid: "admin",
+  const identity = createIdentity({ store: openMemoryStore(), emails: openMemorySystemInvitationEmails(), now,
+    origin: () => "http://127.0.0.1:4175", operatorDid: "admin",
     async submit(message) { link = message.text.split("\n")[2]!; return "Sent"; } });
-  await identity.forPrincipal({ did: "admin" }).createInvitation("clara@example.test");
+  await identity.forPrincipal({ did: "admin" }).createSystemInvitation("clara@example.test");
   const did = "did:plc:clara";
-  await identity.acceptInvitation(link, did);
+  await identity.acceptSystemInvitation(link, did);
   const root = await mkdtemp(tmpdir() + "/cells-session-");
   t.after(() => rm(root, { recursive: true, force: true }));
   const store = openMemoryStore();
@@ -106,4 +106,41 @@ test("only the two Group operations target the exact service, preserving the esc
     "rpc:org.atgrp.internal.provisionGroup?" + target,
     "rpc:org.atgrp.internal.approveAuthorization?" + target,
   ]);
+});
+
+test("a changed Table during publication consent gets a fresh review without a creation grant", async t => {
+  const root = await mkdtemp(tmpdir() + "/cells-consent-");
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const store = openMemoryStore();
+  await using workspace = await organizations(root, {
+    async setup() { return "did:plc:abcdefghijklmnopqrstuvwx"; },
+    async connect() { return store; },
+    async authorize() { assert.fail("The old summary is stale"); },
+  });
+  const account = { id: randomUUID(), did: "did:plc:clara", handle: "clara.test" };
+  const admin = workspace.forAccount(account, async () => "proof");
+  const organizationId = randomUUID(), databaseId = randomUUID(), tableId = randomUUID();
+  const path = { organizationId, databaseId, tableId };
+  await admin.execute({ type: "CreateOrganization", id: organizationId, name: "Wildflower" });
+  await admin.execute({ type: "CreateDatabase", organizationId, id: databaseId, name: "Ski days" });
+  await admin.execute({ type: "CreateTable", organizationId, databaseId, id: tableId, name: "Hills" });
+  let requested;
+  const cells = signedInCells(workspace, () => "http://127.0.0.1:4175", purpose => {
+    requested = purpose;
+    return { oauth: {
+      async start() { return { url: new URL("https://example.test"), issuer: "issuer", state: "state", did: account.did }; },
+      async complete() { return withProof({ ...account }, async () => "proof"); },
+    }, async [Symbol.asyncDispose]() {} };
+  });
+  const preview = await admin.query({ type: "PreviewPublication", ...path });
+  assert.equal(preview.type, "PreviewPublication");
+  const result = await cells(account, () => true).publishView!({
+    ...path, type: "PublishView", fieldId: preview.field.id, revision: preview.revision, destination: preview.destination,
+  });
+  assert.ok("authorize" in result);
+  await cells.consent.start(new URL(result.authorize).hash.slice(1), "browser");
+  await admin.execute({ type: "AddRecord", ...path, id: randomUUID(), name: "Snowcap" });
+  assert.equal(await cells.consent.complete("browser", new URLSearchParams("state=state&iss=issuer&code=good")),
+    `/organizations/${organizationId}/databases/${databaseId}/tables/${tableId}?review=publication`);
+  assert.equal(requested, "publication");
 });

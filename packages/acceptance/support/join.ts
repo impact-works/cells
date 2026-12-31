@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createIdentity, Unavailable, type Account, type InvitationMessage, type InvitationSummary } from "@cells/application";
+import { createIdentity, Unavailable, type Account, type SystemInvitationMessage, type SystemInvitationSummary } from "@cells/application";
 import { createJoinAccounts, createJoinSessions, listenJoinWeb, openJoinConnection, type ExistingOAuth } from "@cells/host";
-import { openMemoryInvitationEmails, openMemoryStore } from "@cells/storage/memory";
+import { openMemorySystemInvitationEmails, openMemoryStore } from "@cells/storage/memory";
 import { openSQLiteJoinStore } from "@cells/storage/sqlite";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -15,24 +15,24 @@ export const matt = { did: "did:plc:fictionalmatt", handle: "matt.example.test" 
 export const claraEmail = "clara@example.test";
 export const bryan = { did: "did:plc:fictionalbryan", handle: "bryan.test" };
 const bryanEmail = "bryan@example.test";
-const bryanPassword = "cells-demo-bryan";
+const bryanPassword = "cells-local-bryan";
 const claraDid = "did:plc:fictionalclara";
 const password = "fictional-password";
 
 export interface JoinDriver {
   invite(email: string): Promise<void>;
-  invitations(): Promise<InvitationSummary[]>;
-  acceptClaraInvitation(): Promise<void>;
+  invitations(): Promise<SystemInvitationSummary[]>;
+  acceptClaraSystemInvitation(): Promise<void>;
   claraAccount(): Promise<{ id: string; email: string; organizations: unknown[] } | undefined>;
-  claraInvitationStatus(): Promise<string>;
+  claraSystemInvitationStatus(): Promise<string>;
   rejectUsedClaraLink(): Promise<void>;
   claraSignIn(): Promise<void>;
   cancelBryanReview(): Promise<void>;
-  acceptBryanInvitation(): Promise<void>;
-  bryanInvitationStatus(): Promise<string>;
+  acceptBryanSystemInvitation(): Promise<void>;
+  bryanSystemInvitationStatus(): Promise<string>;
   passSevenDays(): void;
-  reissueBryanInvitation(): Promise<InvitationSummary>;
-  revokeBryanInvitation(): Promise<void>;
+  reissueBryanSystemInvitation(): Promise<SystemInvitationSummary>;
+  revokeBryanSystemInvitation(): Promise<void>;
   rejectOriginalBryanLink(): Promise<void>;
   bryanAccount(): Promise<{ id: string; did: string; organizations: unknown[] } | undefined>;
   bryanSignOut(): Promise<void>;
@@ -48,12 +48,12 @@ async function capture(page: Page, state: string) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Join screen fits at 390px");
 }
 
-async function openPersonalInvitation(page: Page, link: string) {
+async function openPersonalSystemInvitation(page: Page, link: string) {
   try {
     await page.goto(link);
   } catch {
     // A navigation error can include the full URL.
-    throw new Error("Could not open the personal Invitation in the browser");
+    throw new Error("Could not open the personal System invitation in the browser");
   }
 }
 
@@ -65,7 +65,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
     const sqlite = directory && await openSQLiteJoinStore(join(directory, "join.sqlite"));
     if (sqlite) resources.defer(() => sqlite.close());
     const store = sqlite || openMemoryStore();
-    const inbox = { messages: [] as InvitationMessage[] };
+    const inbox = { messages: [] as SystemInvitationMessage[] };
     let time = Date.parse("2026-12-29T20:00:00Z");
     const now = () => new Date(time);
     function passSevenDays() { time += 7 * 24 * 60 * 60 * 1000; }
@@ -81,8 +81,8 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
     let accounts: ReturnType<typeof createJoinAccounts>;
     let sessions: ReturnType<typeof createJoinSessions>;
     let web: Awaited<ReturnType<typeof listenJoinWeb>> | undefined;
-    let claraInvitation: InvitationSummary | undefined;
-    let bryanInvitation: InvitationSummary;
+    let claraSystemInvitation: SystemInvitationSummary | undefined;
+    let bryanSystemInvitation: SystemInvitationSummary;
     const origin = () => web?.origin ?? "http://127.0.0.1:4175";
     const admin = () => identity.forPrincipal(matt);
     function personalLink(recipient: string, issue: "original" | "current" = "current") {
@@ -93,17 +93,17 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
     }
     const claraLink = () => personalLink(claraEmail);
     const bryanLink = () => personalLink(bryanEmail);
-    function claraInvitationId() {
-      assert.ok(claraInvitation);
-      return claraInvitation.id;
+    function claraSystemInvitationId() {
+      assert.ok(claraSystemInvitation);
+      return claraSystemInvitation.id;
     }
 
     const setup = {
-      async configureAdministrator() {
+      async configureSystemOperator() {
         if (identity) return;
         identity = createIdentity({
-          store, administratorDid: matt.did, now, origin,
-          emails: sqlite ? sqlite.emails : openMemoryInvitationEmails(),
+          store, operatorDid: matt.did, now, origin,
+          emails: sqlite ? sqlite.emails : openMemorySystemInvitationEmails(),
           async submit(message) { inbox.messages.push(message); return "Sent"; },
         });
         accounts = createJoinAccounts(identity, {
@@ -121,19 +121,19 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           resources.defer(web.close);
         }
       },
-      async assertEmpty() { assert.deepEqual(await admin().listInvitations(), []); },
+      async assertEmpty() { assert.deepEqual(await admin().listSystemInvitations(), []); },
       async inviteClara() {
-        await setup.configureAdministrator();
-        claraInvitation = await admin().createInvitation(claraEmail);
+        await setup.configureSystemOperator();
+        claraSystemInvitation = await admin().createSystemInvitation(claraEmail);
       },
       async inviteBryan() {
-        await setup.configureAdministrator();
-        bryanInvitation = await admin().createInvitation(bryanEmail);
+        await setup.configureSystemOperator();
+        bryanSystemInvitation = await admin().createSystemInvitation(bryanEmail);
       },
       async claraJoined() {
         await setup.inviteClara();
         clara = { did: claraDid, handle: "legacy-clara.test" };
-        return (await identity.acceptInvitation(claraLink(), clara.did)).id;
+        return (await identity.acceptSystemInvitation(claraLink(), clara.did)).id;
       },
     };
 
@@ -154,20 +154,20 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           }
           return {
             passSevenDays,
-            async reissueBryanInvitation() { return admin().reissueInvitation(bryanInvitation.id); },
-            async revokeBryanInvitation() { await admin().revokeInvitation(bryanInvitation.id); },
+            async reissueBryanSystemInvitation() { return admin().reissueSystemInvitation(bryanSystemInvitation.id); },
+            async revokeBryanSystemInvitation() { await admin().revokeSystemInvitation(bryanSystemInvitation.id); },
             async rejectOriginalBryanLink() {
-              await assert.rejects(identity.acceptInvitation(personalLink(bryanEmail, "original"), bryan.did), Unavailable);
+              await assert.rejects(identity.acceptSystemInvitation(personalLink(bryanEmail, "original"), bryan.did), Unavailable);
             },
             async cancelBryanReview() {
               accounts.existing.cancel(browser, await reviewBryan());
             },
-            async acceptBryanInvitation() {
+            async acceptBryanSystemInvitation() {
               const result = await accounts.existing.confirm(browser, await reviewBryan());
               assert.equal(result.kind, "join");
               principal = result.account;
             },
-            async bryanInvitationStatus() { return (await admin().getInvitation(bryanInvitation.id)).status; },
+            async bryanSystemInvitationStatus() { return (await admin().getSystemInvitation(bryanSystemInvitation.id)).status; },
             async bryanAccount() {
               const account = principal && await identity.findAccount(principal.did);
               return account && { ...account, organizations: [] };
@@ -181,19 +181,19 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
               principal = result.account;
             },
             async claraSignIn() { emailAccount = await accounts.signIn(claraEmail, password); },
-            async invite(email) { await admin().createInvitation(email); },
-            invitations: admin().listInvitations,
-            async acceptClaraInvitation() {
-              const invitation = await accounts.inspectInvitation(claraLink());
+            async invite(email) { await admin().createSystemInvitation(email); },
+            invitations: admin().listSystemInvitations,
+            async acceptClaraSystemInvitation() {
+              const invitation = await accounts.inspectSystemInvitation(claraLink());
               assert.deepEqual(invitation, { email: claraEmail });
-              emailAccount = await accounts.acceptInvitation(claraLink(), password);
+              emailAccount = await accounts.acceptSystemInvitation(claraLink(), password);
             },
             async claraAccount() {
               return emailAccount;
             },
-            async claraInvitationStatus() { return (await admin().getInvitation(claraInvitationId())).status; },
+            async claraSystemInvitationStatus() { return (await admin().getSystemInvitation(claraSystemInvitationId())).status; },
             async rejectUsedClaraLink() {
-              await assert.rejects(accounts.inspectInvitation(claraLink()), Unavailable);
+              await assert.rejects(accounts.inspectSystemInvitation(claraLink()), Unavailable);
             },
           };
         }
@@ -212,7 +212,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             assert.ok(!result.isError && result.structuredContent, `${name} must succeed`);
             const reply = JSON.stringify(result);
             for (const { text } of inbox.messages) {
-              assert.ok(!reply.includes(new URL(text.split("\n")[2]!).hash.slice(1)), "MCP response contains an Invitation secret");
+              assert.ok(!reply.includes(new URL(text.split("\n")[2]!).hash.slice(1)), "MCP response contains a System invitation secret");
             }
             return result.structuredContent as Record<string, unknown>;
           }
@@ -297,7 +297,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
               await page.getByText(matt.did, { exact: true }).waitFor();
             }
             await verifyAdmin();
-            if (claraInvitation) {
+            if (claraSystemInvitation) {
               const fresh = await adminMcp.handoff("sign_in");
               await page.goto(fresh.href);
               await verifyAdmin();
@@ -348,7 +348,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           return review.review as string;
         }
 
-        async function openAssistantInvitation(page: Page, connection: URL, link: string) {
+        async function openAssistantSystemInvitation(page: Page, connection: URL, link: string) {
           await page.goto(connection.href);
           await page.getByLabel("System invitation link").fill(link);
           await page.getByRole("button", { name: "Open System invitation" }).click();
@@ -370,13 +370,13 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
 
         return {
           passSevenDays,
-          async reissueBryanInvitation() {
+          async reissueBryanSystemInvitation() {
             await signInAdmin();
-            return await adminMcp.call("reissue_system_invitation", { id: bryanInvitation.id }) as unknown as InvitationSummary;
+            return await adminMcp.call("reissue_system_invitation", { id: bryanSystemInvitation.id }) as unknown as SystemInvitationSummary;
           },
-          async revokeBryanInvitation() {
+          async revokeBryanSystemInvitation() {
             await signInAdmin();
-            await adminMcp.call("revoke_system_invitation", { id: bryanInvitation.id });
+            await adminMcp.call("revoke_system_invitation", { id: bryanSystemInvitation.id });
           },
           async rejectOriginalBryanLink() {
             const link = personalLink(bryanEmail, "original");
@@ -388,7 +388,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
               return;
             }
             const page = bryanPage ??= await newPage();
-            await openPersonalInvitation(page, link);
+            await openPersonalSystemInvitation(page, link);
             await page.getByRole("heading", { name: "System invitation unavailable" }).waitFor();
             await capture(page, "invalid-invitation");
           },
@@ -400,13 +400,13 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
               return;
             }
             const page = bryanPage ??= await newPage();
-            await openPersonalInvitation(page, bryanLink());
+            await openPersonalSystemInvitation(page, bryanLink());
             await identifyBryanOnPage(page);
             await capture(page, "existing-join-review");
             await page.getByRole("button", { name: "Cancel" }).click();
             await page.getByRole("heading", { name: "Sign in to Cells" }).waitFor();
           },
-          async acceptBryanInvitation() {
+          async acceptBryanSystemInvitation() {
             bryanMcp = await connect();
             const handoff = await bryanMcp.handoff("join");
             if (profile === "mcp") {
@@ -417,7 +417,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
               return;
             }
             const page = bryanPage ??= await newPage();
-            await openAssistantInvitation(page, handoff, bryanLink());
+            await openAssistantSystemInvitation(page, handoff, bryanLink());
             await identifyBryanOnPage(page);
             await page.getByRole("button", { name: "Join Cells" }).click();
             await page.getByRole("heading", { name: "Approve assistant connection?" }).waitFor();
@@ -426,9 +426,9 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             await page.getByRole("button", { name: "Approve connection" }).click();
             await page.getByRole("link", { name: "Open Cells" }).click();
           },
-          async bryanInvitationStatus() {
+          async bryanSystemInvitationStatus() {
             await signInAdmin();
-            return (await adminMcp.call("get_system_invitation", { id: bryanInvitation.id })).status as string;
+            return (await adminMcp.call("get_system_invitation", { id: bryanSystemInvitation.id })).status as string;
           },
           async bryanAccount() {
             if (profile === "mcp") {
@@ -488,8 +488,8 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             await page.getByRole("button", { name: "Sign in" }).click();
           },
           async invite(email) { await signInAdmin(); await adminMcp.call("create_system_invitation", { email }); },
-          async invitations() { return (await adminMcp.call("list_system_invitations")).invitations as InvitationSummary[]; },
-          async acceptClaraInvitation() {
+          async invitations() { return (await adminMcp.call("list_system_invitations")).invitations as SystemInvitationSummary[]; },
+          async acceptClaraSystemInvitation() {
             const link = claraLink();
             claraMcp = await connect();
             const connection = await claraMcp.handoff("join");
@@ -507,7 +507,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
               return;
             }
             claraPage = await newPage();
-            await openAssistantInvitation(claraPage, connection, link);
+            await openAssistantSystemInvitation(claraPage, connection, link);
             await claraPage.getByRole("button", { name: "Continue with email" }).click();
             const input = claraPage.getByLabel("Password", { exact: true });
             await input.waitFor();
@@ -535,9 +535,9 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             if (assistantAccount) assert.equal(assistantAccount.id, id);
             return { id, email: claraEmail, organizations: [] };
           },
-          async claraInvitationStatus() {
+          async claraSystemInvitationStatus() {
             await signInAdmin();
-            return (await adminMcp.call("get_system_invitation", { id: claraInvitationId() })).status as string;
+            return (await adminMcp.call("get_system_invitation", { id: claraSystemInvitationId() })).status as string;
           },
           async rejectUsedClaraLink() {
             if (profile === "mcp") {
@@ -545,7 +545,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
               assert.equal(response.status, 403);
               return;
             }
-            await openPersonalInvitation(claraPage!, claraLink());
+            await openPersonalSystemInvitation(claraPage!, claraLink());
             await claraPage!.getByRole("heading", { name: "System invitation unavailable" }).waitFor();
           },
         };

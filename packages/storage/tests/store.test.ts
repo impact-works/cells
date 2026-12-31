@@ -34,21 +34,21 @@ test("reopens and discovers an Organization and its separate Database in SQLite"
   assert.deepEqual(await reader.listStreams(databaseStreamPrefix(wildflowerId)), [dbStream]);
 });
 
-test("Reopening SQLite restores the Account from its accepted Invitation", async (t) => {
+test("Reopening SQLite restores the Account from its accepted System invitation", async (t) => {
   const file = await sqliteFile(t);
   const matt = { did: "did:plc:fictionalmatt" };
   const clara = "did:plc:fictionalclara";
   let link = "";
   const options = {
-    administratorDid: matt.did, origin: () => "http://127.0.0.1:4175", now: () => new Date("2026-12-29T20:00:00Z"),
+    operatorDid: matt.did, origin: () => "http://127.0.0.1:4175", now: () => new Date("2026-12-29T20:00:00Z"),
     async submit({ text }: { text: string }) { link = text.split("\n")[2]!; return "Sent" as const; },
   };
   let original;
   {
     await using store = await session(openSQLiteJoinStore(file));
     const identity = createIdentity({ ...options, store, emails: store.emails });
-    await identity.forPrincipal(matt).createInvitation("clara@example.test");
-    original = await identity.acceptInvitation(link, clara);
+    await identity.forPrincipal(matt).createSystemInvitation("clara@example.test");
+    original = await identity.acceptSystemInvitation(link, clara);
   }
   await using reopened = await session(openSQLiteJoinStore(file));
   const returned = await createIdentity({ ...options, store: reopened, emails: reopened.emails }).findAccount(clara);
@@ -62,7 +62,7 @@ test("SQLite keeps the replacement email status when the first submission finish
   const firstOutcome = Promise.withResolvers<"Failed">();
   let submissions = 0;
   const admin = createIdentity({
-    store, emails: store.emails, administratorDid: matt.did,
+    store, emails: store.emails, operatorDid: matt.did,
     origin: () => "http://127.0.0.1:4175", now: () => new Date("2026-12-29T20:00:00Z"),
     async submit() {
       if (++submissions > 1) return "Sent";
@@ -71,14 +71,14 @@ test("SQLite keeps the replacement email status when the first submission finish
     },
   }).forPrincipal(matt);
 
-  const first = admin.createInvitation("bryan@example.test");
+  const first = admin.createSystemInvitation("bryan@example.test");
   const [id] = await Promise.race([
-    firstStarted.promise.then(async () => (await admin.listInvitations()).map((invitation) => invitation.id)),
+    firstStarted.promise.then(async () => (await admin.listSystemInvitations()).map((invitation) => invitation.id)),
     first.then(() => assert.fail("The first email should still be in flight")),
   ]);
   try {
     assert.ok(id);
-    const replacement = await admin.reissueInvitation(id);
+    const replacement = await admin.reissueSystemInvitation(id);
     assert.equal(replacement.id, id);
     assert.equal(replacement.emailStatus, "Sent");
   } finally {
@@ -87,7 +87,7 @@ test("SQLite keeps the replacement email status when the first submission finish
   }
   assert.equal(await store.emails.read(id, 1), "Failed");
   assert.equal(await store.emails.read(id, 2), "Sent");
-  assert.equal((await admin.getInvitation(id)).emailStatus, "Sent");
+  assert.equal((await admin.getSystemInvitation(id)).emailStatus, "Sent");
 });
 
 const backends = process.env.CELLS_ATPROTO_TEST === "1" ? ["memory", "SQLite", "AT Protocol"] : ["memory", "SQLite"];

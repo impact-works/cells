@@ -148,7 +148,7 @@ function PublicationReview({ preview, changedDuringConsent, reviewAgain, close, 
 
   return <dialog {...dialog} className="create-dialog publication-review" aria-labelledby="publication-title">
     <h2 id="publication-title">Publish the {preview.tableName} Default View?</h2>
-    <p className="publication-context">{preview.organizationName} · {preview.databaseName}</p>
+    <p className="publication-context">Private Database — {preview.databaseName}</p>
     <p>{preview.message}</p>
     {(changedDuringConsent || state === "stale") && <p role="status">The View changed. Review this updated summary.</p>}
     {state === "failed" && <p role="alert">Couldn’t confirm publication. Try again.</p>}

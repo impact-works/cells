@@ -1,5 +1,5 @@
 {
-  "name": "cells-demo-identity",
+  "name": "cells-local-identity",
   "private": true,
   "type": "module",
   "dependencies": {

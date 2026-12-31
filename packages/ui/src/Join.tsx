@@ -80,7 +80,7 @@ export function Join() {
     {path === "/authorize" && <Panel><Authorize key={route} challenge={challenge} /></Panel>}
     {approved ? <Panel><Approved offerHome={joining} /></Panel> : (path === "/connect" || joining) && <Connection key={route}
       route={route} challenge={challenge} joining={joining} approved={connectionApproved} />}
-    {path?.startsWith("/join/") && <Panel><InvitationJoin key={route} link={location.origin + route}
+    {path?.startsWith("/join/") && <Panel><SystemInvitationJoin key={route} link={location.origin + route}
       joined={() => { if (currentRoute() === route) location.replace("/"); }} /></Panel>}
     {path === "/identity" && <Panel><IdentityReview /></Panel>}
     {path === "/" && <AccountHome />}
@@ -142,7 +142,7 @@ function Connection({ route, challenge, joining, approved }: {
       <Heading>Connect your assistant</Heading>
       <p>Start sign-in from your assistant to connect it to Cells.</p>
     </> : review ? <ConnectionApproval review={review} busy={busy} approve={() => void approve(review)} />
-      : joining ? <InvitationJoin challenge={challenge}
+      : joining ? <SystemInvitationJoin challenge={challenge}
       joined={() => prepare(() => request("session/review-account", { challenge }))}
     /> : existing ? <ExistingSignIn purpose={{ kind: "connection", challenge }} back={() => setExisting(false)} />
       : <>
@@ -181,7 +181,7 @@ function Credentials({ label, email, busy, submit, children }: {
   </>;
 }
 
-function InvitationJoin({ link: initialLink, challenge, joined }: { link?: string; challenge?: string; joined(): void | Promise<void> }) {
+function SystemInvitationJoin({ link: initialLink, challenge, joined }: { link?: string; challenge?: string; joined(): void | Promise<void> }) {
   const [link, setLink] = useState<string>();
   const [email, setEmail] = useState<string>();
   const [existing, setExisting] = useState(false);

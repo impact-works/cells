@@ -107,8 +107,8 @@ export function createCells(options: PublishingOptions & { newId: () => string; 
   };
 }
 
-export { createIdentity, InvitationDeliveryUnknown, type Account, type Identity, type IdentityOptions, type VerifiedPrincipal, type InvitationEmails, type InvitationEmailStatus,
-  type InvitationMessage, type InvitationSummary } from "./identity.js";
+export { createIdentity, SystemInvitationDeliveryUnknown, type Account, type Identity, type IdentityOptions, type VerifiedPrincipal, type SystemInvitationEmails, type SystemInvitationEmailStatus,
+  type SystemInvitationMessage, type SystemInvitationSummary } from "./identity.js";
 export { inspectOrganization } from "./queries.js";
 
 export type PublicView = {

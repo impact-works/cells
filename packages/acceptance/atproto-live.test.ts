@@ -11,7 +11,7 @@ import { Unavailable } from "@cells/application";
 import { openCells } from "@cells/host";
 import { openAtprotoEventStore } from "emmett-atproto";
 import { atprotoTestConfig } from "@cells/storage/testing";
-import { observeWildflower } from "./support/atproto-demo.js";
+import { observeWildflower } from "./support/atproto-reader.js";
 
 test("real Space XRPC commits a batch atomically and keeps records out of anonymous, unrelated and public reads", async () => {
   const { pds, repo, space, collection, authenticatedFetch } = atprotoTestConfig();
@@ -169,7 +169,7 @@ test("Clara recovers a lost reply and a clean process rediscovers all Wildflower
   }
   const { stdout } = await promisify(execFile)(process.execPath, [
     "--import", import.meta.resolve("tsx"),
-    fileURLToPath(new URL("./support/atproto-demo.ts", import.meta.url)), "--read",
+    fileURLToPath(new URL("./support/atproto-reader.ts", import.meta.url)), "--read",
   ], {
     cwd: folder,
     env: {

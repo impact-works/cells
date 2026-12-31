@@ -29,7 +29,7 @@ test("HTTP only accepts same-origin validated commands for the host Account", as
   assert.deepEqual(await cells.query({ type: "ListOrganizations" }), { type: "ListOrganizations", organizations: [] });
 });
 
-test("Join HTTP only accepts same-origin session writes and exposes no Invitation administration", async (t) => {
+test("Join HTTP only accepts same-origin session writes and exposes no System invitation administration", async (t) => {
   const verified: string[] = [];
   const diagnostic: unknown[][] = [];
   const outage = new TypeError("fictional private provider error");
@@ -43,8 +43,8 @@ test("Join HTTP only accepts same-origin session writes and exposes no Invitatio
     review() { assert.fail("This test has no browser Account"); },
     confirm() { assert.fail("A foreign origin cannot confirm a connection"); },
   }, {
-    async inspectInvitation() { assert.fail("This test has no participant Invitation"); },
-    async acceptInvitation() { assert.fail("This test has no participant Invitation"); },
+    async inspectSystemInvitation() { assert.fail("This test has no participant System invitation"); },
+    async acceptSystemInvitation() { assert.fail("This test has no participant System invitation"); },
     async signIn() { assert.fail("This test has no participant Account"); },
   }, { index: Buffer.from("<head></head>"), assets: new Map() }, (...args) => diagnostic.push(args));
   server.listen(0, loopback);
@@ -72,6 +72,6 @@ test("Join HTTP only accepts same-origin session writes and exposes no Invitatio
   assert.deepEqual(await failed.json(), { error: "Could not sign in to this connection" });
   assert.deepEqual(diagnostic, [["HTTP", "session verify", outage]]);
   for (const path of ["/api/invitations", "/api/execute", "/api/query"]) {
-    assert.equal((await post(path, { type: "CreateInvitation", email: "clara@example.test" }, origin)).status, 404);
+    assert.equal((await post(path, { type: "CreateSystemInvitation", email: "clara@example.test" }, origin)).status, 404);
   }
 });

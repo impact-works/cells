@@ -117,6 +117,7 @@ Then("the summary shows {int} records in Rooms and the Name Field", function (co
 });
 
 Then("it explains that anyone can copy the Names and future additions will be public", function () {
+  assert.match(this.preview.message, /Rooms · Published by NCLT/);
   assert.match(this.preview.message, /Anyone.*read and copy/);
   assert.match(this.preview.message, /records you add later/);
 });

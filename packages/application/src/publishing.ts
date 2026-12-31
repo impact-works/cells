@@ -99,7 +99,7 @@ export function createPublishing({ store, accountId, preconfiguredOrganization, 
     return {
       type: "PreviewPublication", path, field, revision: String(revision), recordCount,
       organizationName, databaseName, tableName: view.table.name, destination: { ...destination },
-      message: `${disclosure} Blank Names and future edits will also be public. Others can keep copies.`,
+      message: `${view.table.name} · Published by ${organizationName}. ${disclosure} Blank Names and future edits will also be public. Others can keep copies.`,
     };
   }
 

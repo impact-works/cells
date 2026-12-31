@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { createIdentity, inspectOrganization, Unavailable, type Account, type AccountCells, type DatabasePath } from "@cells/application";
 import { createJoinAccounts, createJoinSessions, listenJoinWeb, openJoinConnection } from "@cells/host";
 import { organizations, type Groups } from "../../host/src/organizations.js";
-import { openMemoryInvitationEmails, openMemoryStore } from "@cells/storage/memory";
+import { openMemorySystemInvitationEmails, openMemoryStore } from "@cells/storage/memory";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { chromium, type Page } from "playwright";
@@ -39,7 +39,7 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
   const cells: AccountCells = (account, current) => service.forAccount(account, async () => "proof", current);
   const now = () => new Date();
   let link = "";
-  const identity = createIdentity({ store: openMemoryStore(), emails: openMemoryInvitationEmails(), administratorDid: matt.did,
+  const identity = createIdentity({ store: openMemoryStore(), emails: openMemorySystemInvitationEmails(), operatorDid: matt.did,
     now, origin: () => "http://127.0.0.1:4175",
     async submit(message) { link = message.text.split("\n")[2]!; return "Sent"; } });
   let person: Person | undefined;
@@ -52,8 +52,8 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
   const setup = {
     async signIn(who: Person) {
       person = who;
-      await identity.forPrincipal(matt).createInvitation(who.toLowerCase() + "@example.test");
-      account = await identity.acceptInvitation(link, people[who].did);
+      await identity.forPrincipal(matt).createSystemInvitation(who.toLowerCase() + "@example.test");
+      account = await identity.acceptSystemInvitation(link, people[who].did);
       return account;
     },
     fail() { failure = true; },

@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 import { mkdir, lstat, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { commandSchema, createCells, organizationStream, querySchema, Unavailable,
-  publicPath, publishingStream, publishViewSchema, readTable, type TablePath, type PublicDestination,
+  createPublicationDelivery, publishingStream, publishViewSchema, readTable, type TablePath, type PublicDestination,
   type Account, type Cells, type NamedEntity, type StreamStore } from "@cells/application";
 import { openAtprotoStreamStore } from "@cells/storage/atproto";
 import { openSetupStore } from "@cells/storage/sqlite";
 import { loadConfig, openGroupHost, saveConfig } from "./group-host.js";
-import { deliverPublication } from "@cells/publishing";
+import { deliverRows } from "@cells/publishing";
 import { publications, collectionFor, grantFile } from "./publications.js";
 import { historyScope, origin, provision, approve, publicationScope, revokeGrant, type ServiceProof } from "./provision.js";
 
@@ -71,19 +71,35 @@ export async function organizations(root: string, groups: Groups = localGroups, 
   }
 
   const network = groups.origin ?? origin;
-  const delivery = await publications(journal, network, (view, destination, signal) =>
-    serial(view.organization, async () => {
-      const { organization: organizationId, databaseId, tableId, account: accountId, did } = view;
-      const path = { organizationId, databaseId, tableId };
+  const delivery = await publications(journal, network, async (view, destination, signal) => {
+    const { organization: organizationId, databaseId, tableId, account: accountId, did } = view;
+    const path = { organizationId, databaseId, tableId };
+    async function privateHistory() {
       const setup = await journal.get(organizationId);
-      if (!setup?.ready || setup.repo !== destination.repo || setup.account !== accountId || !groups.writer) throw new Unavailable();
+      if (!setup?.ready || setup.repo !== destination.repo || setup.account !== accountId) throw new Unavailable();
       const store = await groups.connect(join(root, organizationId + ".json"), destination.repo, did);
-      const decision = (await store.read(view.stream)).events[0];
-      if (decision?.type !== "ViewMadePublic") return false;
-      const writer = await groups.writer(grantFile(root, view.collection), destination, did);
-      await deliverPublication({ store, accountId, publishing: { path, destination }, writeFetch: writer }, signal);
-      return !signal.aborted;
+      return createPublicationDelivery({ store, accountId, publishing: { path, destination } });
+    }
+    const work = await serial(organizationId, async () => (await privateHistory()).outstanding());
+    if (signal.aborted) return false;
+    if (!work) {
+      // A crash between completing the private event and updating the index
+      // can leave a verified View without a readable link.
+      if (view.verified) return true;
+      return serial(organizationId, async () => {
+        const store = await groups.connect(join(root, organizationId + ".json"), destination.repo, did);
+        return (await store.read(view.stream)).events.some(e => e.type === "PublicationCompleted");
+      });
+    }
+    if (!groups.writer) throw new Unavailable();
+    const writer = await groups.writer(grantFile(root, view.collection), destination, did);
+    await deliverRows(path, destination, work.rows, writer, AbortSignal.any([signal, AbortSignal.timeout(15_000)]), work);
+    if (signal.aborted) return false;
+    await serial(organizationId, async () => (await privateHistory()).recordPublication({
+      type: "RecordPublication", revision: work.revision, destination,
     }));
+    return true;
+  });
 
   function forAccount(account: Account, proof?: ServiceProof, current = () => true): Cells {
     function check() { if (!current()) throw new Unavailable(); }
@@ -128,10 +144,16 @@ export async function organizations(root: string, groups: Groups = localGroups, 
         ...store,
         async append(key, version, event) {
           check();
-          if (event.type === "ViewMadePublic" && !delivery.views.some(v => v.stream === key)) {
+          if (event.type === "ViewMadePublic") {
             if (!proof) throw new ProofRequired();
             const { destination, path, address } = event.data;
             const file = grantFile(root, destination.collection);
+            // A new decision always requires fresh consent. A reservation
+            // without its decision can be left by an interrupted append.
+            if (delivery.views.some(v => v.stream === key)) {
+              await delivery.release(key);
+              await groups.discard?.(file);
+            }
             await groups.authorize!(file, destination, account.did, async method => {
               check();
               const token = await proof(method);
@@ -143,12 +165,15 @@ export async function organizations(root: string, groups: Groups = localGroups, 
               await delivery.reserve({ stream: key, organization: id, collection: destination.collection, address,
                 databaseId: path.databaseId, tableId: path.tableId, account: account.id, did: account.did,
                 repo: destination.repo, verified: 0, blocked: 0 });
+              if (!current()) {
+                await delivery.release(key);
+                throw new Unavailable();
+              }
             } catch (error) {
               await groups.discard?.(file);
               throw error;
             }
           }
-          check();
           try { await store.append(key, version, event); }
           finally {
             if (event.type === "ViewMadePublic") delivery.notify(key);

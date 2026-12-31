@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { test, type TestContext } from "node:test";
 import { createIdentity, Unavailable } from "@cells/application";
 import { createJoinHttpServer, loopback } from "@cells/http";
-import { openMemoryInvitationEmails, openMemoryStore } from "@cells/storage/memory";
+import { openMemorySystemInvitationEmails, openMemoryStore } from "@cells/storage/memory";
 import { createJoinAccounts } from "../src/identity.js";
 import { createJoinSessions } from "../src/join-sessions.js";
 
@@ -16,14 +16,14 @@ test("The PDS receives a fresh opaque handle when provisioning a long invited ad
   let link = "";
   const email = "christopher.long-plus-address+fictional-invitation@example.test";
   const identity = createIdentity({
-    administratorDid: matt.did,
+    operatorDid: matt.did,
     origin: () => "http://127.0.0.1:4175",
     now: () => new Date("2026-12-29T20:00:00Z"),
     store: openMemoryStore(),
-    emails: openMemoryInvitationEmails(),
+    emails: openMemorySystemInvitationEmails(),
     async submit({ text }) { link = text.split("\n")[2]!; return "Sent"; },
   });
-  await identity.forPrincipal(matt).createInvitation(email);
+  await identity.forPrincipal(matt).createSystemInvitation(email);
   const handles: string[] = [];
   t.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
     assert.equal(url, "http://127.0.0.1:2583/xrpc/com.atproto.server.createAccount");
@@ -35,10 +35,10 @@ test("The PDS receives a fresh opaque handle when provisioning a long invited ad
       : Response.json({ did: claraDid, handle: payload.handle });
   });
   const accounts = createJoinAccounts(identity);
-  await accounts.inspectInvitation(link);
+  await accounts.inspectSystemInvitation(link);
   assert.deepEqual(handles, []);
-  await assert.rejects(accounts.acceptInvitation(link, password), Unavailable);
-  await accounts.acceptInvitation(link, password);
+  await assert.rejects(accounts.acceptSystemInvitation(link, password), Unavailable);
+  await accounts.acceptSystemInvitation(link, password);
   assert.equal(handles.length, 2);
   for (const handle of handles) assert.match(handle, /^[a-z0-9](?:[a-z0-9-]{0,16}[a-z0-9])?\.test$/);
   assert.notEqual(handles[0], handles[1]);
@@ -52,12 +52,12 @@ async function fixture(t: TestContext, failure?: "provider" | "commit" | "expiry
   const now = () => new Date(time);
   const memory = openMemoryStore();
   const identity = createIdentity({
-    administratorDid: matt.did, origin: () => origin, now, emails: openMemoryInvitationEmails(),
+    operatorDid: matt.did, origin: () => origin, now, emails: openMemorySystemInvitationEmails(),
     store: {
       ...memory,
       async append(stream, version, event) {
         await memory.append(stream, version, event);
-        if (failure === "commit" && event.type === "InvitationAccepted") throw new Error("Lost append reply");
+        if (failure === "commit" && event.type === "SystemInvitationAccepted") throw new Error("Lost append reply");
       },
     },
     async submit({ text }) { link = text.split("\n")[2]!; return "Sent"; },
@@ -102,7 +102,7 @@ async function fixture(t: TestContext, failure?: "provider" | "commit" | "expiry
     return fetchWeb(origin + path, { headers, ...(body && { method: "POST", body: JSON.stringify(body) }) });
   }
   return {
-    issue: () => identity.forPrincipal(matt).createInvitation(email),
+    issue: () => identity.forPrincipal(matt).createSystemInvitation(email),
     send, diagnostics, memory,
     useUnknownDid: () => { signedInDid = "did:plc:fictionalunknown"; },
     accept: () => send("/api/join/accept", { link, password }),
@@ -120,7 +120,7 @@ for (const failure of ["provider", "commit", "expiry"] as const) {
     assert.deepEqual(await response.json(), { error: "Could not join Cells" });
     assert.equal(web.creates(), 1);
     assert.deepEqual(web.diagnostics, failure === "expiry" ? [] : ["/api/join/accept"]);
-    const { version } = await web.memory.read(`Invitation-${invitation.id}`);
+    const { version } = await web.memory.read(`SystemInvitation-${invitation.id}`);
     assert.equal(version, failure === "commit" ? 2n : 1n);
   });
 }

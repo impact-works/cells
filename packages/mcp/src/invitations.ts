@@ -1,20 +1,20 @@
-import { type AccountCells, InvitationDeliveryUnknown, Unavailable, type Identity, type VerifiedPrincipal } from "@cells/application";
+import { type AccountCells, SystemInvitationDeliveryUnknown, Unavailable, type Identity, type VerifiedPrincipal } from "@cells/application";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { createReply, toolInputOptions, type ReportFailure } from "./reply.js";
 import { registerCellsTools } from "./tools.js";
 
-export interface InvitationConnection {
+export interface SystemInvitationConnection {
   startSignIn(path?: "/connect" | "/connect/join"): string;
   principal(): (VerifiedPrincipal & { email?: string }) | undefined;
   signOut(): void;
 }
 
-export function createInvitationMcpServer(identity: Identity, connection: InvitationConnection, reportFailure: ReportFailure, cells?: AccountCells) {
+export function createSystemInvitationMcpServer(identity: Identity, connection: SystemInvitationConnection, reportFailure: ReportFailure, cells?: AccountCells) {
   const server = new McpServer({ name: "cells", version: "0.0.0" });
   const operator = () => identity.forPrincipal(connection.principal());
   const reply = createReply(reportFailure, (error) =>
-    error instanceof InvitationDeliveryUnknown ? error.message : undefined);
+    error instanceof SystemInvitationDeliveryUnknown ? error.message : undefined);
 
   const setupReply = createReply(reportFailure, () => "Couldn’t finish setting up the Organization.");
 
@@ -67,22 +67,22 @@ export function createInvitationMcpServer(identity: Identity, connection: Invita
   server.registerTool("create_system_invitation", {
     description: "As System operator, send a personal System invitation to the recipient’s email address.",
     inputSchema: z.strictObject({ email: z.string() }, toolInputOptions),
-  }, ({ email }) => reply("create_system_invitation", async () => ({ ...await operator().createInvitation(email) })));
+  }, ({ email }) => reply("create_system_invitation", async () => ({ ...await operator().createSystemInvitation(email) })));
   server.registerTool("list_system_invitations", {
     description: "List System invitations and their current email status.",
     inputSchema: z.strictObject({}, toolInputOptions),
-  }, () => reply("list_system_invitations", async () => ({ invitations: await operator().listInvitations() })));
+  }, () => reply("list_system_invitations", async () => ({ invitations: await operator().listSystemInvitations() })));
   server.registerTool("get_system_invitation", {
     description: "Inspect one System invitation and its current email status.",
     inputSchema: z.strictObject({ id: z.string() }, toolInputOptions),
-  }, ({ id }) => reply("get_system_invitation", async () => ({ ...await operator().getInvitation(id) })));
+  }, ({ id }) => reply("get_system_invitation", async () => ({ ...await operator().getSystemInvitation(id) })));
   server.registerTool("reissue_system_invitation", {
     description: "Replace a pending or expired System invitation link and send it to the same recipient.",
     inputSchema: z.strictObject({ id: z.string() }, toolInputOptions),
-  }, ({ id }) => reply("reissue_system_invitation", async () => ({ ...await operator().reissueInvitation(id) })));
+  }, ({ id }) => reply("reissue_system_invitation", async () => ({ ...await operator().reissueSystemInvitation(id) })));
   server.registerTool("revoke_system_invitation", {
     description: "Revoke a pending System invitation so its link can no longer be used.",
     inputSchema: z.strictObject({ id: z.string() }, toolInputOptions),
-  }, ({ id }) => reply("revoke_system_invitation", async () => ({ ...await operator().revokeInvitation(id) })));
+  }, ({ id }) => reply("revoke_system_invitation", async () => ({ ...await operator().revokeSystemInvitation(id) })));
   return server;
 }

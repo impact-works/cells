@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import type { PublicDestination } from "@cells/application";
-import { nclt as organization, roomCollection, roomsPath } from "@cells/publishing/nclt";
+import { nclt as organization, roomCollection, roomsPath } from "./nclt.js";
 export { organization, roomCollection, roomsPath };
 export const schemaCollection = "com.atproto.lexicon.schema";
 
