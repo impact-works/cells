@@ -7,7 +7,7 @@ import { commandSchema, id as idSchema, name, querySchema, type Command, type Qu
 import { databaseStream, organizationStream, VersionConflict, type CellsEvent, type StreamStore } from "./store.js";
 
 export { checkStore, ConflictingId, LegacyOrganizationStream, Unavailable, type OrganizationAccess } from "./organization.js";
-export { createPublicationDelivery, publishingConfigSchema, publishingStream, publishViewSchema,
+export { createPublicationDelivery, publicPath, publishingConfigSchema, publishingStream, publishViewSchema,
   type PublicationStatus, type PublicDestination, type PublishingConfig, type PublishView, type PublishViewResult } from "./publishing.js";
 export type { PublicationPreview } from "./review.js";
 export { readTable, type ReadModel } from "./queries.js";
@@ -111,7 +111,13 @@ export { createIdentity, InvitationDeliveryUnknown, type Account, type Identity,
   type InvitationMessage, type InvitationSummary } from "./identity.js";
 export { inspectOrganization } from "./queries.js";
 
-export type AccountCells = (account: Account, current: () => boolean, session?: object) => {
+export type PublicView = {
+  publisher: string; name: string; uri: string; origin: string; collection: string;
+  rows: { id: string; name: string }[];
+};
+
+export type AccountCells = ((account: Account, current: () => boolean, session?: object) => {
   query: Cells["query"];
   execute(command: Command): Promise<{ id: string } | { authorize: string }>;
-};
+  publishView?(command: PublishView): Promise<PublishViewResult | { authorize: string }>;
+}) & { readPublic?(path: string): Promise<PublicView> };

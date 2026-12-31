@@ -76,7 +76,7 @@ export async function publicRepoFixture() {
       const chunks = [];
       for await (const chunk of request) chunks.push(chunk);
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-      if (body.repo !== repo || (body.collection !== roomCollection && body.collection !== schemaCollection)) {
+      if (body.repo !== repo || (body.collection !== roomCollection && body.collection !== "social.cells.view" && body.collection !== schemaCollection)) {
         return send(403, { error: "ScopeMissing" });
       }
       if (isPut && body.collection !== roomCollection) return send(403, { error: "ScopeMissing" });
@@ -127,7 +127,7 @@ export async function publicRepoFixture() {
       return fetch(`${origin}/xrpc/${nsid}?${new URLSearchParams({ repo, ...params })}`);
     },
     async yaml() {
-      const reader = fileURLToPath(new URL("../../../scripts/rooms-yaml.mjs", import.meta.url));
+      const reader = fileURLToPath(new URL("../../../examples/view-yaml.mjs", import.meta.url));
       return (await promisify(execFile)(process.execPath, [reader, origin, repo, roomCollection], { timeout: 8_000 })).stdout;
     },
     async close() {

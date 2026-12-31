@@ -151,7 +151,7 @@ test("an edit expires the reviewed revision without changing the Room count", as
   const cells = createCells({
     store, accountId: "clara", newId: randomUUID,
     publishing: { path, destination: {
-      origin: "http://127.0.0.1:42600", repo: "did:plc:abcdefghijklmnopqrstuvwx", collection: "test.nclt.room",
+      origin: "http://127.0.0.1:42600", repo: "did:plc:abcdefghijklmnopqrstuvwx", collection: "social.cells.nclt.views.room",
     } },
   });
   const rooms = { ...record, name: "Metal studio" };
@@ -177,7 +177,7 @@ test("publication allows a later edit and an exact retry of the earlier private 
   const options = {
     store, accountId: "clara", newId: randomUUID,
     publishing: { path, destination: {
-      origin: "http://127.0.0.1:42600", repo: "did:plc:abcdefghijklmnopqrstuvwx", collection: "test.nclt.room",
+      origin: "http://127.0.0.1:42600", repo: "did:plc:abcdefghijklmnopqrstuvwx", collection: "social.cells.nclt.views.room",
     } },
   };
   const cells = createCells(options);

@@ -5,7 +5,7 @@ import { setTimeout } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 import { createCells, createPublicationDelivery, publishingStream, Unavailable } from "@cells/application";
 import { openPublicationConsumer } from "../src/delivery.js";
-import { deliverRooms } from "../src/public-repo.js";
+import { deliverRows } from "../src/public-repo.js";
 import { openMemoryStore } from "@cells/storage/memory";
 import { session } from "../../../scripts/test-resources.js";
 import { approve, bindings, rooms, waitFor } from "./rooms.js";
@@ -41,7 +41,7 @@ test("a matching lost-reply retry survives later Rooms; wrong Field, path or Acc
   const unrelated = createCells({ ...f.options, accountId: "clara" });
   await assert.rejects(unrelated.publishView(command), Unavailable);
   await assert.rejects(unrelated.query({ type: "GetPublicationStatus", ...roomsPath }), Unavailable);
-  const otherDestination = { ...f.options.publishing.destination, collection: "test.nclt.wrong" };
+  const otherDestination = { ...f.options.publishing.destination, collection: "social.cells.nclt.views.wrong" };
   const wrongDestination = createCells({ ...f.options, publishing: bindings(otherDestination) });
   await assert.rejects(wrongDestination.publishView(command), Unavailable);
   const streams = await f.store.listStreams("Publishing-");
@@ -120,7 +120,7 @@ test("a Room saved during delivery remains pending until a second revision is ve
 test("a binding changed while Matt reviews a private View requires confirmation of the new destination", async () => {
   const f = await setup();
   const command = approval(await f.preview());
-  const replacement = { ...command.destination, collection: "test.nclt.updated" };
+  const replacement = { ...command.destination, collection: "social.cells.nclt.views.updated" };
   const host = createCells({ ...f.options, publishing: bindings(replacement) });
   const result = await host.publishView(command);
   assert.equal(result.type, "ReviewRequired");
@@ -137,13 +137,13 @@ test("delivery knows Names from the approved revision onward and excludes privat
   await f.edit(id, "Metal fabrication");
 
   const work = await createPublicationDelivery(f.options).outstanding();
-  assert.deepEqual(work?.rooms, [{ id, name: "Metal fabrication", earlierNames: new Set(["Metal studio", "Metal workshop"]) }]);
+  assert.deepEqual(work?.rows, [{ id, name: "Metal fabrication", earlierNames: new Set(["Metal studio", "Metal workshop"]) }]);
 });
 
 test("a lost public correction reply recovers by anonymous reads without repeating the write", async () => {
   await using repo = await session(publicRepoFixture());
-  const deliver = (name: string, earlierNames = new Set<string>()) => deliverRooms(
-    roomsPath, repo.destination, [{ id: "room", name, earlierNames }], repo.writeFetch, AbortSignal.timeout(4_000),
+  const deliver = (name: string, earlierNames = new Set<string>()) => deliverRows(
+    roomsPath, repo.destination, [{ id: "room", name, earlierNames }], repo.writeFetch, AbortSignal.timeout(4_000), { name: "Rooms", publisher: "NCLT" },
   );
   await deliver("Gallery");
   const before = await repo.yaml();
@@ -158,8 +158,8 @@ test("a lost public correction reply recovers by anonymous reads without repeati
 
 test("an older correction cannot overwrite a newer Name committed after its public read", async () => {
   await using repo = await session(publicRepoFixture());
-  const deliver = (name: string, earlierNames = new Set<string>()) => deliverRooms(
-    roomsPath, repo.destination, [{ id: "room", name, earlierNames }], repo.writeFetch, AbortSignal.timeout(4_000),
+  const deliver = (name: string, earlierNames = new Set<string>()) => deliverRows(
+    roomsPath, repo.destination, [{ id: "room", name, earlierNames }], repo.writeFetch, AbortSignal.timeout(4_000), { name: "Rooms", publisher: "NCLT" },
   );
   await deliver("Metal studio");
   const before = await repo.yaml();
@@ -186,7 +186,7 @@ test("only advancing, relevant confirmations at the approved destination append 
     recordPublication({ type: "RecordPublication", destination, revision });
   await assert.rejects(confirm("2"), Unavailable);
   await assert.rejects(confirm("4"), Unavailable);
-  await assert.rejects(confirm("3", { ...approved.destination, collection: "test.nclt.other" }), Unavailable);
+  await assert.rejects(confirm("3", { ...approved.destination, collection: "social.cells.nclt.views.other" }), Unavailable);
   await confirm("3");
   await confirm("3");
   const other = randomUUID();
@@ -213,13 +213,13 @@ test("a lost public reply is recovered by anonymous reads, and confirmed history
     await using delivery = await f.start();
     await delivery.whenCaughtUp();
     assert.equal((await f.status()).phase, "Published");
-    assert.equal(repo.controls.writeRequests, 2, "One create per schema and Room despite the lost reply");
+    assert.equal(repo.controls.writeRequests, 3, "One create per schema, View and Room despite the lost reply");
     assert.match(await repo.yaml(), /Gallery/);
   }
 
   await using reopened = await f.start();
   await reopened.whenCaughtUp();
-  assert.equal(repo.controls.writeRequests, 2);
+  assert.equal(repo.controls.writeRequests, 3);
   assert.equal((await f.store.read(publishingStream(roomsPath))).events.length, 2);
 });
 
@@ -243,7 +243,7 @@ test("restarting after public writes but before verification records one complet
   const history = (await f.store.read(publishingStream(roomsPath))).events;
   assert.deepEqual(history.map(({ type }) => type), ["ViewMadePublic", "PublicationCompleted"]);
   assert.equal((await f.status()).completedRevision, approved.revision);
-  assert.equal(repo.controls.writeRequests, 3);
+  assert.equal(repo.controls.writeRequests, 4);
 });
 
 test("unexpected or partially readable public records cannot advance progress", async () => {
@@ -271,12 +271,12 @@ test("unexpected or partially readable public records cannot advance progress", 
 test("empty and one-Room previews state the count and the effect on future Rooms", async () => {
   const f = await setup();
   const empty = await f.preview();
-  assert.match(empty.message, /no Rooms yet/);
-  assert.match(empty.message, /read and copy the Names of Rooms you add later/);
+  assert.match(empty.message, /no records yet/);
+  assert.match(empty.message, /read and copy the Names of records you add later/);
   await f.add("Gallery");
   const one = await f.preview();
-  assert.match(one.message, /read and copy the Name of the one Room/);
-  assert.match(one.message, /Names of Rooms you add later/);
+  assert.match(one.message, /read and copy the Name of the one record/);
+  assert.match(one.message, /Names of records you add later/);
 });
 
 test("competing confirmations recover a committed approval whose reply was lost", async () => {
@@ -293,4 +293,16 @@ test("competing confirmations recover a committed approval whose reply was lost"
   const confirm = () => f.cells.publishView(command);
   assert.deepEqual(await Promise.all([confirm(), confirm()]), [{ type: "ViewMadePublic" }, { type: "ViewMadePublic" }]);
   assert.deepEqual((await store.read(publishingStream(roomsPath))).events.map(({ type }) => type), ["ViewMadePublic"]);
+});
+
+test("the public View identifies its publisher and Collection without exposing the Database", async () => {
+  await using repo = await session(publicRepoFixture());
+  const f = await withDelivery(repo);
+  await approve(f);
+  await using delivery = await f.start();
+  await delivery.whenCaughtUp();
+  const result = await repo.readEndpoint("com.atproto.repo.listRecords", { collection: "social.cells.view" });
+  const { records } = await result.json();
+  assert.deepEqual(records.map((record: {value: object}) => record.value),
+    [{ $type: "social.cells.view", publisher: "NCLT", name: "Rooms", collection: roomCollection }]);
 });

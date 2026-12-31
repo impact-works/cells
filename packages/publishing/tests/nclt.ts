@@ -5,4 +5,4 @@ export const roomsPath = {
   databaseId: "f2b603e5-6d11-4a01-8c20-380da55af906",
   tableId: "444202f1-9669-4834-af62-25acdc018ab5",
 };
-export const roomCollection = "test.nclt.room";
+export const roomCollection = "social.cells.nclt.views.room";

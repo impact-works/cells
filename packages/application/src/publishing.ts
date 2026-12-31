@@ -12,7 +12,7 @@ const destinationSchema = z.strictObject({
     return url.protocol === "http:" && url.hostname === "127.0.0.1" && value === url.origin;
   }),
   repo: z.string().regex(/^did:plc:[a-z2-7]{24}$/),
-  collection: z.string().regex(/^test\.nclt\.[a-zA-Z][a-zA-Z0-9]*$/),
+  collection: z.string().regex(/^social\.cells\.[a-z][a-z0-9]{0,62}\.views\.[a-z][a-zA-Z0-9]{0,62}$/),
 });
 export const publishingConfigSchema = z.strictObject({ path: tablePathSchema, destination: destinationSchema });
 
@@ -28,6 +28,8 @@ export type PublicationStatus = {
   type: "GetPublicationStatus";
   phase: "Private" | "Publishing" | "Published" | "Update pending";
   canPublish: boolean;
+  url?: string;
+  blocked?: boolean;
   retrying: boolean;
   revision: string;
   initialRevision: string | null;
@@ -39,8 +41,13 @@ export type PublishViewResult =
 
 type Publication = { revision: string; destination: PublicDestination };
 export type PublishingEvent =
-  | { type: "ViewMadePublic"; data: Publication & { path: TablePath; accountId: string; fieldId: string } }
+  | { type: "ViewMadePublic"; data: Publication & { path: TablePath; accountId: string; fieldId: string; publisher: string; name: string; address: string } }
   | { type: "PublicationCompleted"; data: Publication };
+
+export function publicPath(collection: string) {
+  const [, , publisher, , view] = collection.split(".");
+  return `/${publisher}/views/${view!.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}`;
+}
 
 export function publishingStream(path: TablePath) {
   return `Publishing-${path.organizationId}/${path.databaseId}/${path.tableId}`;
@@ -83,11 +90,11 @@ export function createPublishing({ store, accountId, preconfiguredOrganization, 
   function summarize({ path, view, field, revision, organizationName, databaseName, destination }: State): PublicationPreview {
     if (!destination) throw new Unavailable();
     const recordCount = view.records.length;
-    let disclosure = `Anyone will be able to read and copy the Name of all ${recordCount} Rooms, including the Names of Rooms you add later.`;
+    let disclosure = `Anyone will be able to read and copy the Name of all ${recordCount} records, including the Names of records you add later.`;
     if (recordCount === 0) {
-      disclosure = "There are no Rooms yet. Anyone will be able to read and copy the Names of Rooms you add later.";
+      disclosure = "There are no records yet. Anyone will be able to read and copy the Names of records you add later.";
     } else if (recordCount === 1) {
-      disclosure = "Anyone will be able to read and copy the Name of the one Room and the Names of Rooms you add later.";
+      disclosure = "Anyone will be able to read and copy the Name of the one record and the Names of records you add later.";
     }
     return {
       type: "PreviewPublication", path, field, revision: String(revision), recordCount,
@@ -120,14 +127,15 @@ export function createPublishing({ store, accountId, preconfiguredOrganization, 
       const state = await inspect(command);
       const { fieldId, revision, destination } = command;
       if (!state.destination || state.field.id !== fieldId) throw new Unavailable();
-      // A matching approval covers later Rooms, even when the original reply was lost.
+      // A matching approval covers later records, even when the original reply was lost.
       if (!sameDestination(state.destination, destination) || (!state.publicView && String(state.revision) !== revision)) {
         return { type: "ReviewRequired", preview: summarize(state) };
       }
       if (state.publicView) return { type: "ViewMadePublic" };
       try {
         await store.append(state.stream, state.version, {
-          type: "ViewMadePublic", data: { path: state.path, destination, fieldId, revision, accountId },
+          type: "ViewMadePublic", data: { path: state.path, destination, fieldId, revision, accountId,
+            publisher: state.organizationName, name: state.view.table.name, address: publicPath(destination.collection) },
         });
       } catch (error) {
         const committed = await inspect(command).catch(() => undefined);
@@ -145,15 +153,15 @@ export function createPublishing({ store, accountId, preconfiguredOrganization, 
       // A lost reply may leave an intermediate revision public. Only consider
       // values that were current at approval or later.
       const approved = BigInt(publicView.revision);
-      const rooms = view.records.map(({ id, values }) => ({
+      const rows = view.records.map(({ id, values }) => ({
         id, name: values[publicView.fieldId]!, earlierNames: new Set<string>(),
       }));
-      const byId = new Map(rooms.map(room => [room.id, room]));
+      const byId = new Map(rows.map(row => [row.id, row]));
       for (const edit of edits) {
         if (edit.revision > approved) byId.get(edit.recordId)!.earlierNames.add(edit.previous);
       }
       return {
-        revision: String(revision), destination: publicView.destination, rooms,
+        revision: String(revision), destination: publicView.destination, rows, name: publicView.name, publisher: publicView.publisher,
       };
     },
     async recordPublication(command: Publication & { type: "RecordPublication" }) {

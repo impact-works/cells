@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 
 export const schemaCollection = "com.atproto.lexicon.schema";
 
-export function roomsLexicon(collection) {
+export function rowLexicon(collection) {
   return {
     $type: schemaCollection, lexicon: 1, id: collection,
     defs: { main: { type: "record", key: "any", record: {
@@ -47,21 +47,21 @@ export async function readRecord({ origin, repo }, collection, rkey, signal) {
   return body.value;
 }
 
-export async function readRooms({ origin, repo, collection }, signal) {
-  const rooms = new Map();
+export async function readRows({ origin, repo, collection }, signal) {
+  const rows = new Map();
   const seen = new Set();
   let cursor;
   do {
     const response = await fetch(publicEndpoint(origin, "listRecords", { repo, collection, ...(cursor ? { cursor } : {}) }),
       { redirect: "error", signal });
-    if (!response.ok) throw new Error("Could not read all public Rooms");
+    if (!response.ok) throw new Error("Could not read all public rows");
     const body = await response.json();
     if (!object(body) || !Array.isArray(body.records)) throw invalid();
     for (const record of body.records) {
       const id = envelope(record, repo, collection);
       const { name } = record.value;
-      if (rooms.has(id) || typeof name !== "string" || !isDeepStrictEqual(record.value, { $type: collection, name })) throw invalid();
-      rooms.set(id, { cid: record.cid, name });
+      if (rows.has(id) || typeof name !== "string" || !isDeepStrictEqual(record.value, { $type: collection, name })) throw invalid();
+      rows.set(id, { cid: record.cid, name });
     }
     cursor = body.cursor;
     if (cursor !== undefined) {
@@ -69,5 +69,5 @@ export async function readRooms({ origin, repo, collection }, signal) {
       seen.add(cursor);
     }
   } while (cursor);
-  return rooms;
+  return rows;
 }
