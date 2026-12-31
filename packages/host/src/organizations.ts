@@ -19,7 +19,7 @@ export interface Groups {
   origin?: string;
   authorize?(file: string, destination: PublicDestination, did: string, proof: ServiceProof): Promise<void>;
   writer?(file: string, destination: PublicDestination, did: string): Promise<typeof fetch>;
-  discard?(file: string): Promise<void>;
+  discard?(file: string, reserved?: boolean): Promise<void>;
   setup(file: string, name: string, did: string, proof: ServiceProof): Promise<string>;
   connect(file: string, repo: string, did: string): Promise<StreamStore>;
 }
@@ -31,9 +31,19 @@ const localGroups: Groups = {
     try { await saveConfig(file, grant); }
     catch (error) { await revokeGrant(grant); throw error; }
   },
-  async discard(file) {
-    try { await revokeGrant(await loadConfig(file)); }
-    finally { await rm(file, { force: true }); }
+  async discard(file, reserved = false) {
+    // A restart can repeat disposal after removing the file but before
+    // releasing the reservation. Only a reserved grant can be retried.
+    try {
+      const grant = await loadConfig(file).catch(error => {
+        if (error.code !== "ENOENT") throw error;
+      });
+      if (grant) await revokeGrant(grant);
+    } catch (error) {
+      if (!reserved) await rm(file, { force: true });
+      throw error;
+    }
+    await rm(file, { force: true });
   },
   async writer(file, { repo, collection }, did) {
     const grant = await loadConfig(file);
@@ -72,26 +82,34 @@ export async function organizations(root: string, groups: Groups = localGroups, 
   }
 
   const network = groups.origin ?? origin;
-  const delivery = await publications(journal, network, async (view, destination, signal) => {
+  const delivery = await publications(journal, network, async (view, destination, signal): Promise<boolean> => {
     const { organization: organizationId, databaseId, tableId, account: accountId, did } = view;
     const path = { organizationId, databaseId, tableId };
     async function privateHistory() {
       const setup = await journal.get(organizationId);
       if (!setup?.ready || setup.repo !== destination.repo || setup.account !== accountId) throw new Unavailable();
       const store = await groups.connect(join(root, organizationId + ".json"), destination.repo, did);
-      return createPublicationDelivery({ store, accountId, publishing: { path, destination } });
+      return { store, ...createPublicationDelivery({ store, accountId, publishing: { path, destination } }) };
     }
-    const work = await serial(organizationId, async () => (await privateHistory()).outstanding());
-    if (signal.aborted) return false;
-    if (!work) {
-      // A crash between completing the private event and updating the index
-      // can leave a verified View without a readable link.
+    const work = await serial(organizationId, async () => {
+      if (!delivery.views.includes(view)) return false;
+      const history = await privateHistory();
+      const outstanding = await history.outstanding();
+      if (outstanding) return outstanding;
       if (view.verified) return true;
-      return serial(organizationId, async () => {
-        const store = await groups.connect(join(root, organizationId + ".json"), destination.repo, did);
-        return (await store.read(view.stream)).events.some(e => e.type === "PublicationCompleted");
-      });
-    }
+      // A lost reply can hide either a completed publication or an approval
+      // that never committed. Only an empty private stream frees the grant.
+      const { events, version } = await history.store.read(view.stream);
+      if (!events.length && version === 0n) {
+        await serial("publication", async () => {
+          await groups.discard?.(grantFile(root, view.collection), true);
+          await delivery.release(view.stream);
+        });
+      }
+      return events.some(e => e.type === "PublicationCompleted");
+    });
+    if (signal.aborted) return false;
+    if (typeof work === "boolean") return work;
     if (!groups.writer) throw new Unavailable();
     const writer = await groups.writer(grantFile(root, view.collection), destination, did);
     await deliverRows(path, destination, work.rows, writer, AbortSignal.any([signal, AbortSignal.timeout(15_000)]), work);
@@ -101,6 +119,7 @@ export async function organizations(root: string, groups: Groups = localGroups, 
     }));
     return true;
   });
+  for (const view of delivery.views) delivery.notify(view.stream);
 
   function forAccount(account: Account, proof?: ServiceProof, current = () => true): Cells {
     function check() { if (!current()) throw new Unavailable(); }
@@ -151,9 +170,11 @@ export async function organizations(root: string, groups: Groups = localGroups, 
             const file = grantFile(root, destination.collection);
             // A new decision always requires fresh consent. A reservation
             // without its decision can be left by an interrupted append.
-            if (delivery.views.some(v => v.stream === key)) {
+            const prior = delivery.views.find(v => v.stream === key);
+            if (prior) {
+              if (prior.verified || version !== 0n) throw new Unavailable();
+              await groups.discard?.(file, true);
               await delivery.release(key);
-              await groups.discard?.(file);
             }
             await groups.authorize!(file, destination, account.did, async method => {
               check();
