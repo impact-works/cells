@@ -8,7 +8,7 @@ From the repository root, run the full suite with
 npm run verify
 ```
 
-This runs `npm ci` and the checks in [Focused runs](#focused-runs). The [live PDS tests](../iterations/002-emmett-atproto/reproduce.md) and [Group Host demo](../iterations/003-publish-the-rooms-view/reproduce.md) run separately. If Docker is unavailable locally, use [Rooms in CI](#rooms-in-ci).
+This runs `npm ci` and the checks in [Focused runs](#focused-runs). The [live PDS tests](../iterations/002-emmett-atproto/reproduce.md) and [local service checks](#local-services-and-ci) run separately.
 
 ## Focused runs
 
@@ -32,30 +32,11 @@ npm run verify -- browser --archive "git archive from <full commit ID>"
 
 See the [package map](../../packages/README.md) for test ownership. Run a single package’s tests with `npm test --workspace @cells/application`, for example. The [acceptance workspace](../../packages/acceptance/README.md) runs Cucumber from the repository root. Use `npm test -- features/private-table.feature` to run just the [private Table examples](../../features/private-table.feature).
 
-## Rooms in CI
+## Local services and CI
 
-The [Rooms demo workflow](../../.github/workflows/rooms.yml) runs the [live Group Host and Playwright demo checks](../iterations/003-publish-the-rooms-view/reproduce.md) on Ubuntu with Docker Compose. A separate job runs [the Organization restart and independent reader check](../demos/organizations.md#check-the-records-independently) with its own Compose project. Pull requests run both jobs automatically. To test before opening a pull request, use a branch already pushed to GitHub. Local edits are excluded.
+The [Cells workflow](../../.github/workflows/cells.yml) runs on pull requests and pushes to main. It starts root Compose on Ubuntu with an isolated project name, installs dependencies, checks lint, types and units, builds the UI, exercises the live services and runs the shared scenarios and browser tests. It removes the test volumes on exit. Look up a branch with `gh run list --workflow cells.yml --branch BRANCH`.
 
-From the Cells checkout, confirm the remote branch points to the commit you want to test. Then dispatch the workflow with the GitHub CLI.
-
-```sh
-branch=$(git branch --show-current)
-sha=$(git rev-parse HEAD)
-if [ "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$sha" ]; then
-  gh workflow run rooms.yml --ref "$branch"
-else
-  echo "Cannot confirm $branch at $sha on origin. No run started."
-fi
-```
-
-Find the new run by commit and start time. If it has yet to appear, repeat only the lookup.
-
-```sh
-gh run list --workflow rooms.yml --event workflow_dispatch --branch "$branch" --commit "$sha" \
-  --json databaseId,createdAt,headSha,status,conclusion,url
-```
-
-Use `gh run watch RUN_ID --exit-status` with the returned `databaseId`. Record the run URL and commit with the result. Check that `npm run test:group-host`, `npm run test:demo` and `npm run test:organizations` passed. For failures, inspect `gh run view RUN_ID --log-failed`.
+To run `npm run test:services` locally, use a disposable [local service stack](running.md), install Playwright Chromium and build the UI. Leave port 4175 free. The tests use temporary operator directories but create real fictional identities, Groups and mail on these services. CI sets `CELLS_TEST_PROJECT` to restart its own Compose services. Leave this unset locally.
 
 ## Read the evidence
 
@@ -76,3 +57,4 @@ Keep the results in `verification.md` beside the iteration’s design and plan. 
 - [006 · Package boundaries](../iterations/006-package-boundaries/verification.md)
 - [007 · Join Cells locally](../iterations/007-join-cells-locally/verification.md)
 - [008 · Create an Organization locally](../iterations/008-create-an-organization-locally/verification.md)
+- [009 · One Cells application](../iterations/009-one-cells-application/verification.md)

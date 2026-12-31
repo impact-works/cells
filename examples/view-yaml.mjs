@@ -1,19 +1,17 @@
-import { isDeepStrictEqual } from "node:util";
 import { pathToFileURL } from "node:url";
-import { checkedDestination, readRecord, readRows, rowLexicon, schemaCollection } from "@cells/publishing/records";
+import { readView, readRows } from "@cells/publishing/records";
 
 const quote = (value) => JSON.stringify(value).replace(/[\u007f-\u009f\u2028\u2029]/g,
   (character) => "\\u" + character.charCodeAt(0).toString(16).padStart(4, "0"));
 
 async function run() {
-  const [origin, repo, collection, ...extra] = process.argv.slice(2);
-  if (!origin || !repo || !collection || extra.length) throw new Error("Usage: view-yaml.mjs <origin> <did> <collection>");
-  checkedDestination(origin, repo, collection);
-  const destination = { origin, repo, collection };
+  const [origin, uri, ...extra] = process.argv.slice(2);
+  const match = /^at:\/\/([^/]+)\/social\.cells\.view\/([^/]+)$/.exec(uri);
+  if (!origin || !match || extra.length) throw new Error("Usage: view-yaml.mjs <origin> <view-at-uri>");
+  const [, repo, key] = match;
   const signal = AbortSignal.timeout(15_000);
-  const schema = await readRecord(destination, schemaCollection, collection, signal);
-  if (!isDeepStrictEqual(schema, rowLexicon(collection))) throw new Error("Missing or invalid rows Lexicon");
-  const rows = await readRows(destination, signal);
+  const { collection } = await readView({ origin, repo }, key, signal);
+  const rows = await readRows({ origin, repo, collection }, signal);
   const yaml = [...rows.keys()].sort().map((id) => `- id: ${quote(id)}\n  name: ${quote(rows.get(id).name)}\n`).join("");
   process.stdout.write(yaml || "[]\n");
 }

@@ -4,19 +4,17 @@ summary: |-
 
   **Next priority.** Test how Cells Accounts, Organizations and Sharing work with AT Protocol accounts, Groups and Spaces before adding more Fields. An experiment can use a deferred story without committing it to the first release.
 
-  **[007 · Join Cells locally](iterations/007-join-cells-locally/verification.md).** In the [System invitation demo](demos/join-cells.md), Matt invites Clara and Bryan through MCP. Clara creates a local identity. Bryan uses his existing test identity. Both can sign out and return to their own Accounts. The optional Bluesky sign-in still needs a manual check.
+  **[007 · Join Cells locally](iterations/007-join-cells-locally/verification.md).** Matt invites Clara and Bryan through MCP. Clara creates a local identity. Bryan uses his existing test identity. Both can sign out and return to their own Accounts. The optional Bluesky sign-in still needs a manual check.
 
-  **[008 · Create an Organization locally](iterations/008-create-an-organization-locally/verification.md).** In the [Organization demo](demos/organizations.md), Clara creates Wildflower and its first Database from her empty home. A separate reader opens the same Database and identifies its creator from Wildflower’s own records. Bryan can create an Organization with the same name using an existing local identity. The Docker checks passed on Ubuntu. On the Mac, Bryan saw **Database unavailable** when he followed the earlier link. The exact address after restart and real Bluesky consent still need checking. See the [walkthrough feedback](iterations/008-create-an-organization-locally/verification.md#feedback-for-the-next-iteration). Bryan joining Clara’s Wildflower comes later. See the [008 examples](../features/create-organization.feature).
+  **[008 · Create an Organization locally](iterations/008-create-an-organization-locally/verification.md).** Clara creates Wildflower and its first Database from her empty home. A separate reader opens the same Database and identifies its creator from Wildflower’s own records. Bryan can create an Organization with the same name using an existing local identity. The Docker checks passed on Ubuntu. On the Mac, Bryan saw **Database unavailable** when he followed the earlier link. The exact address after restart and real Bluesky consent still need checking. See the [walkthrough feedback](iterations/008-create-an-organization-locally/verification.md#feedback-for-the-next-iteration). Bryan joining Clara’s Wildflower comes later. See the [008 examples](../features/create-organization.feature).
 
-  **009 · One Cells application · Founder direction.** Run one application locally with a root `compose.yaml` and optional development seed data. Retire the separate demo launchers. An Organization administrator can publish the Default View of any Table they create. Anyone can follow its link to a read-only grid in Cells without signing in. Cells can resolve that link for other applications that read the public records directly from AT Protocol. Deployment comes later.
+  **[009 · One Cells application](iterations/009-one-cells-application/verification.md).** Run one application locally with a root `compose.yaml` and optional development seed data. Retire the separate demo launchers. An Organization administrator can publish the Default View of any Table they create. Anyone can follow its link to a read-only grid in Cells without signing in. Cells can resolve that link for other applications that read the public records directly from AT Protocol. Deployment comes later.
 
   **010 · Connect an assistant over HTTP · Founder direction.** Matt manages System invitations and Clara works in Wildflower through Claude Desktop connected to the running Cells application. Work through delegated access and test coverage within each story. Keep the current MCP transport in 009.
 
   **Later · Hosted pilot.** Run the same invite-only journey at `app.cells.social`. Defer hosting, DNS and outbound email delivery. Keep local setup in the public Cells repository. Decide where to maintain deployment infrastructure when planning the hosted pilot.
 
-  **What works today.** In the [private Table demo](demos/private-table.md), Clara can create an Organization, Database and Table, add records and edit their Names. The Table and View demos supply their own Accounts. Name is the only Field. Adding and renaming Fields are still open stories.
-
-  In the [public View demo](demos/public-view.md), Matt can [publish the Rooms Default View](iterations/003-publish-the-rooms-view/design.md) once. New Rooms and [Name edits](iterations/005-edit-a-cell/design.md) then appear automatically under stable public IDs. Tenants stay private. Matt can run the YAML reader to see the changes. An automatic website rebuild is still open.
+  **[What works today](development/running.md).** Clara signs in, creates a Table, adds records and edits their Names. Name is the only Field. She can publish its Default View and share the link. Subsequent additions and edits appear automatically under stable public IDs. The YAML reader follows the public View to its row Lexicon and records. More Fields and automatic website rebuilds remain open.
 
   On each card, `delivered` lists the iterations that made the capability available. The optional `scope` describes any limits. Cards without `delivered` are open.
 
@@ -127,27 +125,34 @@ slices:
       Set up:
         - story: Run Cells locally
           examples: [Wildflower, '606']
+          delivered: ['009']
           scope: Start with or without fictional data. Preserve work across restarts.
         - story: Seed a local development environment
           examples: [Wildflower]
+          delivered: ['009']
           scope: Sign in as Clara to edit existing records and open a published View. Keep local edits when seeding again.
       Shape the Database:
         - story: Edit private Tables after signing in
           examples: [Wildflower, '606']
+          delivered: ['009']
           scope: Create Tables, add records and edit Name in the browser or through MCP.
       Choose who sees what:
         - story: Publish the Default View of any Table
           examples: [Wildflower, '606']
+          delivered: ['009']
           scope: Approve each View separately. Publish its own row Lexicon. Use the Table name. Identify the publishing Organization on every View. Additions and edits publish automatically.
       Use the changes:
         - story: Copy the address of a published View
           examples: [Wildflower, '606']
+          delivered: ['009']
           scope: Copy one human-readable link to the public View in Cells.
         - story: Read a published View from AT Protocol
           examples: [Wildflower, '606']
+          delivered: ['009']
           scope: Follow the link through Cells to the public View record, then read its Lexicon and rows directly from AT Protocol.
         - story: Open a public View in Cells
           examples: [Wildflower, '606']
+          delivered: ['009']
           scope: Follow a link without signing in. Show the published records read-only.
   - title: 010 · Connect an assistant over HTTP
     stories:
@@ -245,7 +250,7 @@ examples: |-
 
   **Data portability · Proposed example.** NCLT chooses a different provider running Cells. After the move, an administrator can open the same Database, follow a Link, inspect an earlier edit and check that the same rules and Permissions still apply. The new provider can do this without reading the old provider’s local files. See the [portability goal](../landing-page/worker/home.html#ownership) and [independent checks in E6](discovery/experiments.md#e6--can-other-tools-and-hosts-honour-the-rules-h11-h12-h17).
 
-  **007 · System invitations · Founder decision.** Matt connects to the Cells administration MCP server as a System operator and asks Cells to invite Clara and Bryan separately. Cells emails each person a System invitation. Matt manages these invitations through MCP only. There is no administration UI or command-line tool. Being an Organization administrator alone does not let someone invite people to the pilot.
+  **007 · System invitations · Founder decision.** Matt connects to the Cells MCP server as a System operator and asks Cells to invite Clara and Bryan separately. Cells emails each person a System invitation. Matt manages these invitations through MCP only. There is no administration UI or command-line tool. Being an Organization administrator alone does not let someone invite people to the pilot.
 
   **010 · System operator HTTP MCP access · Proposed example.** Before anyone joins Cells, Matt connects Claude Desktop to the running development server through ngrok. He authorises Claude to manage System invitations, sends Clara the first one and checks its status. He can reissue or revoke a pending invitation. This authority alone cannot open Wildflower. After Matt disconnects Claude, it can no longer issue System invitations.
 
@@ -277,9 +282,9 @@ examples: |-
 
   **009 · Development seed data · Founder decision.** Clara can sign in by email and open Wildflower’s **Wildflower Ski Days** Database with existing Tables, records and a published View.
 
-  **009 · Proposed starting points for manual testing.** Matt can send System invitations as System operator. Nina has a pending System invitation and can try either signup route in separate runs. Bryan can sign in with his existing identity and create an Organization from an empty home. Clara administers Wildflower. Her **Kids** Table has five fictional records and **Bus stops** has four. Both are private. **Hills** contains **Pine Ridge**, **Cedar Peak** and **Snowcap**. Its Default View is already published on the local Group Host as **Hills**, with **Wildflower** shown as the publisher.
+  **009 · Starting points for manual testing.** Matt can send System invitations as System operator. Nina has a pending System invitation and can try either signup route in separate runs. Bryan can sign in with his existing identity and create an Organization from an empty home. Clara administers Wildflower. Her **Kids** Table has five fictional records and **Bus stops** has four. Both are private. **Hills** contains **Pine Ridge**, **Cedar Peak** and **Snowcap**. Its Default View is already published on the local Group Host as **Hills**, with **Wildflower** shown as the publisher.
 
-  **009 · Proposed repeat seed example.** Clara copies the **Hills** link, changes **Pine Ridge** to **Pine Summit** and adds **Birch Hill**. After the update is published, the developer seeds again and restarts Cells. Nina opens the original link without signing in. She sees four hills, including **Pine Summit** and **Birch Hill** once each. Clara still has one Wildflower and her private Tables are intact.
+  **009 · Repeat seed example.** Clara copies the **Hills** link, changes **Pine Ridge** to **Pine Summit** and adds **Birch Hill**. After the update is published, the developer seeds again and restarts Cells. Nina opens the original link without signing in. She sees four hills, including **Pine Summit** and **Birch Hill** once each. Clara still has one Wildflower and her private Tables are intact.
 
   **008 · Wildflower · Example.** Clara signs in with the Account she created by email. From **No Organizations yet** she chooses **Create Organization** and enters just **Wildflower**. Cells assigns the Group’s handle and sets up its private Space on the local Group Host. Clara sees Wildflower with no Databases. She is its first Organization administrator.
 
@@ -293,21 +298,21 @@ examples: |-
 
   **008 · Agreed interruption.** The Group Host creates the Group but cannot set up the private Space. Clara sees that setup could not finish. Wildflower stays off her home screen. Repeating the same request must never create a second Group. Leave repairing incomplete setup for later.
 
-  **009 · Wildflower · Proposed example.** Clara signs in and creates **Hills**, **Bus stops** and **Kids** in **Wildflower Ski Days**. She previews and publishes **Hills** with the Name **Pine Ridge**. She publishes **Bus stops** separately with **Library**. She then changes **Pine Ridge** to **Pine Summit**. After both Views show **Published**, another application can read **Pine Summit** under the original public record ID from **Hills** and **Library** from **Bus stops**. **Kids** and the private history stay private.
+  **009 · Wildflower · Example.** Clara signs in and creates **Hills**, **Bus stops** and **Kids** in **Wildflower Ski Days**. She previews and publishes **Hills** with the Name **Pine Ridge**. She publishes **Bus stops** separately with **Library**. She then changes **Pine Ridge** to **Pine Summit**. After both Views show **Published**, another application can read **Pine Summit** under the original public record ID from **Hills** and **Library** from **Bus stops**. **Kids** and the private history stay private.
 
-  **009 · Published Lexicon · Proposed example.** Both **Hills** and **Bus stops** have only a **Name** Field. Each has its own row Lexicon with a distinct NSID. A website developer follows the **Hills** View record, finds its Lexicon and reads **Pine Ridge**. Changing **Pine Ridge** to **Pine Summit** updates the same public row. Adding **Birch Hill** creates another row. The **Hills** Lexicon and its NSID stay the same through both changes. The events recording Clara’s changes stay private.
+  **009 · Published Lexicon · Example.** Both **Hills** and **Bus stops** have only a **Name** Field. Each has its own row Lexicon with a distinct NSID. A website developer follows the **Hills** View record, finds its Lexicon and reads **Pine Ridge**. Changing **Pine Ridge** to **Pine Summit** updates the same public row. Adding **Birch Hill** creates another row. The **Hills** Lexicon and its NSID stay the same through both changes. The events recording Clara’s changes stay private.
 
   **009 · One address · Founder decision.** Clara copies a human-readable link to the published **Hills** View, for example `https://cells.social/wildflower/views/hills`. Nina follows it to the read-only grid. A website developer can use Cells to resolve the same link and then read Wildflower’s public AT Protocol records directly. The developer needs no Cells Account or local setup files. The same address still works after Clara edits a Name and Cells delivers the update.
 
-  **009 · Empty View · Proposed example.** Clara publishes **Hills** before adding any records. Nina opens the link and sees an empty grid with a **Name** column. An independent reader finds the public View record, reads the **Hills** Lexicon and lists zero rows. After Clara adds **Pine Ridge** and Cells publishes the update, the same link leads to the same View with one row.
+  **009 · Empty View · Example.** Clara publishes **Hills** before adding any records. Nina opens the link and sees an empty grid with a **Name** column. An independent reader finds the public View record, reads the **Hills** Lexicon and lists zero rows. After Clara adds **Pine Ridge** and Cells publishes the update, the same link leads to the same View with one row.
 
-  **009 · Public name · Proposed example.** Clara previews the Default View of **Hills – planning**. She sees that the full name **Hills – planning** would be public and cancels. The Table stays private.
+  **009 · Public name · Example.** Clara previews the Default View of **Hills – planning**. She sees that the full name **Hills – planning** would be public and cancels. The Table stays private.
 
-  **009 · Publishing permission · Proposed example.** Creating Wildflower and previewing **Hills** require no public write permission. When Clara confirms publication, Cells requests permission from the Group Host to publish **Hills**. Clara later edits **Pine Ridge** and the update publishes automatically. Publishing **Bus stops** requires a separate request. If Clara declines it, **Bus stops** stays private and **Hills** continues to update.
+  **009 · Publishing permission · Example.** Creating Wildflower and previewing **Hills** require no public write permission. When Clara confirms publication, Cells requests permission from the Group Host to publish **Hills**. Clara later edits **Pine Ridge** and the update publishes automatically. Publishing **Bus stops** requires a separate request. If Clara declines it, **Bus stops** stays private and **Hills** continues to update.
 
-  **009 · Publisher · Proposed example.** Clara previews **Hills** in the browser or through MCP. She sees **Published by Wildflower** and cancels. The Organization name stays private. When she approves publication, Nina opens **Hills** without signing in and sees **Published by Wildflower**. An independent reader finds the same publisher in the public View record. Clara later publishes **Bus stops**. It also identifies Wildflower. Neither View reveals Clara’s identity or Wildflower’s membership.
+  **009 · Publisher · Example.** Clara previews **Hills** in the browser or through MCP. She sees **Published by Wildflower** and cancels. The Organization name stays private. When she approves publication, Nina opens **Hills** without signing in and sees **Published by Wildflower**. An independent reader finds the same publisher in the public View record. Clara later publishes **Bus stops**. It also identifies Wildflower. Neither View reveals Clara’s identity or Wildflower’s membership.
 
-  **009 · Automatic handles · Proposed example.** Clara and Bryan each create an Organization named **Wildflower**. Cells gives each a different handle. Both can publish a first View without choosing or confirming a handle.
+  **009 · Automatic handles · Example.** Clara and Bryan each create an Organization named **Wildflower**. Cells gives each a different handle. Both can publish a first View without choosing or confirming a handle.
 
   **009 · Readable namespaces · Example.** Clara’s Wildflower publishes **Hills** first. Its row Lexicon is `social.cells.wildflower.views.hills`. When Bryan’s Wildflower publishes **Hills**, Cells assigns `social.cells.wildflower2.views.hills`. Clara’s original name stays in use for her View.
 
@@ -315,7 +320,7 @@ examples: |-
 
   **Deferred · Naming a public View.** Clara publishes a View called **Ski hills** from **Hills – planning**. Later she renames the View to **Participating ski hills**. Nina’s original link still works. The Table name, View’s AT URI and public record IDs stay the same.
 
-  **009 · Public View · Proposed example.** Nina opens Clara’s link in a signed-out browser and sees **Pine Ridge** in a read-only grid. Clara edits it to **Pine Summit** while public writes are unavailable. On reload Nina still sees **Pine Ridge**. Once the update is published, reloading the same link shows **Pine Summit**. Nina sees no tabs for **Kids** or **Bus stops**. Even Clara gets the read-only grid when she follows the public link while signed in.
+  **009 · Public View · Example.** Nina opens Clara’s link in a signed-out browser and sees **Pine Ridge** in a read-only grid. Clara edits it to **Pine Summit** while public writes are unavailable. On reload Nina still sees **Pine Ridge**. Once the update is published, reloading the same link shows **Pine Summit**. Nina sees no tabs for **Kids** or **Bus stops**. Even Clara gets the read-only grid when she follows the public link while signed in.
 
   **009 · Proposed counterexample.** Clara creates another Table called **Hills** in a different Database. Publishing the first **Hills** never makes the second one public, even if both contain a record named **Pine Ridge**.
 
@@ -363,7 +368,7 @@ rules: |-
   **Pilot · [Identity and Access](lexicon.md#identity-and-access)**
 
   - In 007 each Account has exactly one verified AT Protocol DID. Cells uses that DID to recognise a returning person, even when their handle changes. Matching email addresses never link identities automatically.
-  - Deployment configuration identifies the first System operator by [AT Protocol DID](https://atproto.com/guides/identity). The local demo defaults to a test identity. Matt can configure his existing DID for the optional Bluesky check or the later hosted pilot. Matt can sign in to the administration MCP server before anyone has a System invitation. Cells recognises the System operator only when the [verified identity](https://atproto.com/specs/oauth#identity-authentication) matches the configured DID. This role grants no access to Organization data.
+  - Deployment configuration identifies the first System operator by [AT Protocol DID](https://atproto.com/guides/identity). The local installation defaults to a test identity. Matt can configure his existing DID for the optional Bluesky check or the later hosted pilot. Matt can sign in to the MCP server before anyone has a System invitation. Cells recognises the System operator only when the [verified identity](https://atproto.com/specs/oauth#identity-authentication) matches the configured DID. This role grants no access to Organization data.
   - Cells keeps a private event stream per System invitation in its own application storage. The System invitation can predate both the Account and the Organization. [Sharing](lexicon.md#sharing) handles Organization membership and View permissions separately.
   - A System operator issues a System invitation through MCP (`CreateInvitation` → `InvitationCreated`). It starts **Pending**. Only the current, unexpired link can be accepted (`AcceptInvitation` → `InvitationAccepted`). Opening the link alone changes nothing.
   - After seven days a pending System invitation reads as **Expired** without a scheduled event. A System operator can reissue a pending or expired System invitation (`ReissueInvitation` → `InvitationReissued`), invalidating the previous link and starting a fresh seven days, or revoke a pending System invitation (`RevokeInvitation` → `InvitationRevoked`). **Accepted** and **Revoked** are final.
@@ -398,7 +403,7 @@ rules: |-
   - Cells generates the Organization’s handle automatically. First publication requires no handle choice or confirmation. Viewing and editing the handle in Cells is deferred.
   - Cells generates readable public Lexicon namespaces and adds numeric suffixes to resolve name collisions.
 
-  **009 · Proposed rules**
+  **009 · Rules**
 
   - Assign the readable namespace on first publication. Keep it stable if the Organization’s handle changes later.
   - Keep the Organization name private until first publication. Show it in the preview before approval, then include it in the public View record and read-only grid. Keep the Database name and the rest of the [Group profile](iterations/008-create-an-organization-locally/design.md) private.
@@ -445,7 +450,7 @@ openQuestions: |-
   - **010 · Delegated access (Matt and developers).** How should Cells apply the same command authorisation rules to browser and assistant requests? What, if anything, should OAuth scopes express beyond the existing checks? The earlier pair `cells:organizations:manage` and `cells:system:invitations:manage` is a proposal. The number, names and meaning of scopes remain open.
   - **Wildflower · Organization invitations (Matt).** If Bryan has no Cells Account yet, what should happen when Clara invites him to Wildflower during the invite-only pilot?
   - **Deferred · Multiple administrators.** When Bryan joins Wildflower, where should its private history record the link between each author’s Account and verified DID? Revisit this with Bryan’s first change. Keep the current author attribution in 009.
-  - **AT Protocol names.** The intended domain is `cells.social`. The demo uses `dev.cells.private` and `dev.cells.event`, which correspond to `cells.dev`. Should we move these private names to `social.cells`?
+  - **AT Protocol names.** The intended domain is `cells.social`. 009 uses `social.cells.private` and `social.cells.event`. Confirm domain ownership and Lexicon discovery before hosting.
   - **Private Space.** What should the key within each Group describe? Keep `cells` or consider a name such as `history`? The Group DID already distinguishes the two Wildflowers.
   - **Data portability (Matt).** If Cells disappears, should Wildflower be able to recover its identity and private data without our help? What would Clara need to have arranged in advance for Wildflower and for her own sign-in?
   - **Hosted pilot · Infrastructure.** Should deployment configuration for `app.cells.social` live in a separate private repository?

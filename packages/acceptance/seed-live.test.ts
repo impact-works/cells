@@ -57,7 +57,7 @@ test("seed again after a correction and addition preserves both and the original
   await using reopened = await installation();
   const invitations = await reopened.identity.forPrincipal({ did: reopened.operatorDid }).listSystemInvitations();
   assert.equal(invitations.length, 3);
-  assert.equal(invitations.find(i => i.email === "nina@example.test")?.status, "Pending");
+  assert.equal(invitations.find(i => i.email === "nina-invite@example.test")?.status, "Pending");
   const view = await reopened.workspace.readPublic(path);
   assert.equal(view.uri, uri);
   assert.deepEqual(view.rows.map(r => r.name).sort(), ["Birch Hill", "Cedar Peak", "Pine Summit", "Snowcap"]);

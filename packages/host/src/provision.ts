@@ -1,11 +1,11 @@
+import { groupHost as origin, groupAudience as audience, pds } from "./local.js";
 import { randomBytes } from "node:crypto";
 import { generateKeyPair, exportJWK } from "jose";
 import { z } from "zod";
 import { groupHostProof, tokenHash } from "./group-host-oauth.js";
 import { configSchema, tokenSchema } from "./group-host.js";
 
-export const origin = "http://127.0.0.1:42600";
-export const audience = "did:web:localhost%3A42600#atgrp";
+export { origin, audience };
 export const provisionMethod = "org.atgrp.internal.provisionGroup";
 export const approveMethod = "org.atgrp.internal.approveAuthorization";
 const spaceType = "social.cells.private";
@@ -26,7 +26,7 @@ async function result(response: Response, operation: string) {
 
 export function localProof(jwt: string): ServiceProof {
   return async lxm => {
-    const url = new URL("http://127.0.0.1:2583/xrpc/com.atproto.server.getServiceAuth");
+    const url = new URL("/xrpc/com.atproto.server.getServiceAuth", pds);
     url.search = new URLSearchParams({ aud: audience, lxm }).toString();
     const response = await fetch(url, {
       signal: AbortSignal.timeout(10_000), redirect: "error", headers: { Authorization: "Bearer " + jwt },

@@ -34,7 +34,7 @@ async function seed() {
   if (progress?.step) throw new StartupError(`Seed interrupted while ${progress.step}. Check local data before resetting.`);
   if (!progress) {
     await begin("inviting Nina");
-    if ((await invitations.createSystemInvitation("nina@example.test")).emailStatus !== "Sent") throw new Unavailable();
+    if ((await invitations.createSystemInvitation("nina-invite@example.test")).emailStatus !== "Sent") throw new Unavailable();
     await begin("joining Bryan");
     const bryan = await verifyLocalCredentials("bryan.test", "cells-local-bryan");
     await invitations.createSystemInvitation("bryan@example.test");

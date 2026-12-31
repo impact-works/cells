@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { publishingStream, type PublicView, type PublicDestination, type TablePath } from "@cells/application";
-import { publicEndpoint, readRecord, readRows, rowLexicon, schemaCollection } from "./records.mjs";
+import { readView, viewCollection, viewKey, publicEndpoint, readRecord, readRows, rowLexicon, schemaCollection } from "./records.mjs";
 
 export class PublicWriteDenied extends Error {}
 
@@ -63,20 +63,11 @@ export async function deliverRows(
   }
 }
 
-const viewCollection = "social.cells.view";
-const viewKey = (collection: string) => createHash("sha256").update(collection).digest("hex");
-
 export async function readPublicView(destination: PublicDestination): Promise<PublicView> {
   const { collection, origin, repo } = destination;
   const key = viewKey(collection);
   const signal = AbortSignal.timeout(15_000);
-  const record = await readRecord(destination, viewCollection, key, signal);
-  const { name, publisher } = record ?? {};
-  if (typeof name !== "string" || typeof publisher !== "string" ||
-    !isDeepStrictEqual(record, { $type: viewCollection, name, publisher, collection }) ||
-    !isDeepStrictEqual(await readRecord(destination, schemaCollection, collection, signal), rowLexicon(collection))) {
-    throw new Error("Invalid public View");
-  }
+  const { name, publisher } = await readView(destination, key, signal);
   const records = await readRows(destination, signal);
   return { name, publisher, origin, collection, uri: `at://${repo}/${viewCollection}/${key}`,
     rows: [...records].map(([id, { name }]) => ({ id, name })) };

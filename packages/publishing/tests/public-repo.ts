@@ -126,9 +126,14 @@ export async function publicRepoFixture() {
     readEndpoint(nsid: string, params: Record<string, string> = {}) {
       return fetch(`${origin}/xrpc/${nsid}?${new URLSearchParams({ repo, ...params })}`);
     },
+    putView() {
+      put("social.cells.view", createHash("sha256").update(roomCollection).digest("hex"),
+        { $type: "social.cells.view", name: "Rooms", publisher: "NCLT", collection: roomCollection });
+    },
     async yaml() {
       const reader = fileURLToPath(new URL("../../../examples/view-yaml.mjs", import.meta.url));
-      return (await promisify(execFile)(process.execPath, [reader, origin, repo, roomCollection], { timeout: 8_000 })).stdout;
+      return (await promisify(execFile)(process.execPath, [reader, origin,
+        `at://${repo}/social.cells.view/${createHash("sha256").update(roomCollection).digest("hex")}`], { timeout: 8_000 })).stdout;
     },
     async close() {
       await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

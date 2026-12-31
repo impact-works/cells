@@ -1,3 +1,4 @@
+import { pds, webOrigin, operatorHandle } from "./local.js";
 import { constants } from "node:fs";
 import { mkdir, lstat, open, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -9,11 +10,11 @@ import { submitToLocalInbox } from "./identity.js";
 import { organizations } from "./organizations.js";
 
 export const defaultDirectory = join(homedir(), ".cells", "development");
-export const webOrigin = "http://127.0.0.1:4175";
+export { webOrigin };
 
 async function operator() {
   if (process.env.CELLS_SYSTEM_OPERATOR_DID) return process.env.CELLS_SYSTEM_OPERATOR_DID;
-  const response = await fetch("http://127.0.0.1:2583/xrpc/com.atproto.identity.resolveHandle?handle=matt.test",
+  const response = await fetch(`${pds}/xrpc/com.atproto.identity.resolveHandle?handle=${operatorHandle}`,
     { redirect: "error", signal: AbortSignal.timeout(5000) }).catch(() => undefined);
   const did = response?.ok && (await response.json()).did;
   if (!/^did:plc:[a-z2-7]{24}$/.test(did)) throw new StartupError("Start local services with docker compose up -d --wait.");

@@ -1,5 +1,6 @@
 import { approval } from "@cells/application/review";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
@@ -67,6 +68,8 @@ test("the independent reader preserves string Names and sorts by stable keys ove
   repo.put(schemaCollection, roomCollection, roomSchema);
   repo.put(roomCollection, "b07", { $type: roomCollection, name: "Studio: North" });
   repo.put(roomCollection, "a77", { $type: roomCollection, name: "007" });
+  await assert.rejects(repo.yaml(), /Invalid public View/);
+  repo.putView();
   const yaml = '- id: "a77"\n  name: "007"\n- id: "b07"\n  name: "Studio: North"\n';
   assert.equal(await repo.yaml(), yaml);
   repo.controls.incomplete = true;
@@ -76,6 +79,7 @@ test("the independent reader preserves string Names and sorts by stable keys ove
 test("the independent reader rejects a malformed schema and incompatible records", async () => {
   await using repo = await session(publicRepoFixture());
   await assert.rejects(repo.yaml());
+  repo.putView();
   repo.put(schemaCollection, roomCollection, { ...roomSchema, lexicon: 2 });
   await assert.rejects(repo.yaml());
   repo.put(schemaCollection, roomCollection, roomSchema);
@@ -303,6 +307,12 @@ test("the public View identifies its publisher and Collection without exposing t
   await delivery.whenCaughtUp();
   const result = await repo.readEndpoint("com.atproto.repo.listRecords", { collection: "social.cells.view" });
   const { records } = await result.json();
+  const lexicon = JSON.parse(await readFile(new URL("../../../lexicons/social.cells.view.json", import.meta.url), "utf8"));
+  const { $type, ...fields } = records[0].value;
+  assert.equal($type, lexicon.id);
+  const { required, properties } = lexicon.defs.main.record;
+  assert.deepEqual(Object.keys(fields).sort(), required.slice().sort());
+  for (const key of required) assert.equal(typeof records[0].value[key], properties[key].type);
   assert.deepEqual(records.map((record: {value: object}) => record.value),
     [{ $type: "social.cells.view", publisher: "NCLT", name: "Rooms", collection: roomCollection }]);
 });

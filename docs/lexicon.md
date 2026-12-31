@@ -1,4 +1,4 @@
-See the [executable examples](../features) for current behaviour and the [story map](story-map.yaml) for proposals. *Planned* means beyond the local demos. Add a term when an example needs it or people use the same word differently.
+See the [executable examples](../features) for current behaviour and the [story map](story-map.yaml) for proposals. *Planned* means beyond the local application. Add a term when an example needs it or people use the same word differently.
 
 # Data
 
@@ -15,14 +15,14 @@ Within a Database, [Table, Field and record IDs must be distinct](../packages/ap
 - **Field** — A named part of a Table that defines the type of value each record can hold there.
 - **Cell** — Where a record meets a Field.
 - **View** — A selection of records and Fields, potentially including values calculated across Tables.
-- **Default View** — The built-in View of every record and Field in a Table.
+- **Default View** — The built-in View of every record and Field in a Table. It takes the full Table name.
 - **Primary field** — The Text Field that labels a record, currently **Name**.
 - **Link** (planned) — A relationship between records, editable and navigable from either end through a linked record Field.
 - **Unlink** (planned) — Remove a Link and keep both records.
 
 # Identity and Access
 
-Identity and Access covers joining Cells and signing in. In the [Join demo](demos/join-cells.md), people accept a System invitation to create an Account. The private Table and Rooms demos supply the Account. [Sharing](#sharing) determines what that Account can do in each Organization.
+Identity and Access covers joining Cells and signing in. People accept a System invitation to create an Account. [Sharing](#sharing) determines what that Account can do in each Organization.
 
 - **Account** — The identity Cells checks for access to Organizations, tied to one verified AT Protocol DID in [007](story-map.yaml).
 - **System operator** — Someone authorised to run a Cells installation and manage System invitations, with no automatic access to any Organization’s private data.
@@ -30,7 +30,7 @@ Identity and Access covers joining Cells and signing in. In the [Join demo](demo
 
 # Sharing
 
-In the [Organization demo](demos/organizations.md), the creator becomes the first administrator of a private Group. The [private Table demo](iterations/001-first-private-table/design.md) makes the creator administrator. The [Rooms demo](iterations/003-publish-the-rooms-view/design.md) supplies both Organization and administrator.
+The creator of an Organization becomes its first administrator. Cells creates a private Group for the Organization.
 
 - **Organization** — Owns Databases independently of who administers it.
 - **Organization administrator** — Someone authorised to manage all of an Organization’s Databases and decide who can access them.
@@ -40,7 +40,7 @@ In the [Organization demo](demos/organizations.md), the creator becomes the firs
 
 # Publishing
 
-Sharing determines who may publish a View. Anyone can read published Rooms without an Account.
+Sharing determines who may publish a View. Anyone can open a published View without an Account. Each published View has a [public record](../lexicons/social.cells.view.json) identifying its publisher and its own row Collection and Lexicon.
 
 - **Preview** — See what publishing a View would make public without making it public.
 - **Publish** — Make a View available as public AT Protocol records that other applications can read independently of Cells.
@@ -48,7 +48,7 @@ Sharing determines who may publish a View. Anyone can read published Rooms witho
 
 # AT Protocol
 
-These terms come from [AT Protocol](https://atproto.com/guides/overview) and [Atmosphere Groups](https://atmospheregroups.org/spec/). The default demo stores history locally. The [002 adapter](iterations/002-emmett-atproto/design.md) stores private events in a Space.
+These terms come from [AT Protocol](https://atproto.com/guides/overview) and [Atmosphere Groups](https://atmospheregroups.org/spec/). Cells stores private events in the Organization’s Space.
 
 - **DID (Decentralized Identifier)** — A [persistent identifier](https://atproto.com/specs/did) for a person’s or Organization’s AT Protocol account that stays the same when they change handles or hosting providers.
 - **PLC (Public Ledger of Credentials)** — A [directory](https://web.plc.directory/) that resolves `did:plc` identifiers to their current public keys and service addresses.

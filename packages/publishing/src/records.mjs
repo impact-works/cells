@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
 export const schemaCollection = "com.atproto.lexicon.schema";
@@ -70,4 +71,22 @@ export async function readRows({ origin, repo, collection }, signal) {
     }
   } while (cursor);
   return rows;
+}
+
+export const viewCollection = "social.cells.view";
+export const viewKey = (collection) => createHash("sha256").update(collection).digest("hex");
+
+export async function readView({ origin, repo }, key, signal) {
+  checkedDestination(origin, repo, viewCollection);
+  if (!/^[0-9a-f]{64}$/.test(key)) throw invalid();
+  const record = await readRecord({ origin, repo }, viewCollection, key, signal);
+  const { name, publisher, collection } = record ?? {};
+  if (typeof name !== "string" || typeof publisher !== "string" || typeof collection !== "string" ||
+      !isDeepStrictEqual(record, { $type: viewCollection, name, publisher, collection }) || viewKey(collection) !== key) {
+    throw new Error("Invalid public View");
+  }
+  checkedDestination(origin, repo, collection);
+  const schema = await readRecord({ origin, repo }, schemaCollection, collection, signal);
+  if (!isDeepStrictEqual(schema, rowLexicon(collection))) throw new Error("Missing or invalid rows Lexicon");
+  return { name, publisher, collection };
 }

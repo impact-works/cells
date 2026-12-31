@@ -147,7 +147,23 @@ test("each View needs its own approval and restart resumes a private edit withou
   await assert.rejects(service.forAccount(bryan).publishView(old), Unavailable);
   assert.equal(grants.length, 0);
   const command = await review(hills);
+  const writing = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  repo.controls.beforeWrite = () => {
+    writing.resolve();
+    return resume.promise;
+  };
   await cells.publishView(command);
+  await writing.promise;
+  // A public write can hang without holding up private work.
+  try {
+    await Promise.race([
+      cells.execute({ type: "AddRecord", ...stops, id: randomUUID(), name: "Library" }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Private edit stalled")), 2000).unref()),
+    ]);
+  } finally {
+    resume.resolve();
+  }
   await cells.publishView(command);
   refused = true;
   await assert.rejects(cells.publishView(await review(stops)), Unavailable);

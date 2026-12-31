@@ -1,5 +1,5 @@
 # Publishing
 
-The [application](../application/src/publishing.ts) decides what a person has approved. The [delivery worker](src/delivery.ts) reads committed history, writes the Rooms schema and records to the [public repository](src/public-repo.ts), then verifies what an anonymous reader can see. After an interrupted write it checks the public records before trying again.
+The [application](../application/src/publishing.ts) records approval for a particular Default View. The [host](../host/src/publications.ts) resumes pending work. The [public repository adapter](src/public-repo.ts) checks existing data, writes the row Lexicon, rows and View metadata, then verifies what an anonymous reader sees.
 
-The [Rooms demo](../../docs/demos/public-view.md) shows how another tool reads the published Names.
+[Read a published View](../../docs/development/running.md#read-a-view-from-at-protocol) with the example YAML reader.

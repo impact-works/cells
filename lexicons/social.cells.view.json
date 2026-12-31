@@ -1,0 +1,19 @@
+{
+  "lexicon": 1,
+  "id": "social.cells.view",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": ["name", "publisher", "collection"],
+        "properties": {
+          "name": { "type": "string" },
+          "publisher": { "type": "string" },
+          "collection": { "type": "string", "format": "nsid" }
+        }
+      }
+    }
+  }
+}

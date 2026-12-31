@@ -1,3 +1,4 @@
+import { webOrigin as localOrigin } from "./local.js";
 import { randomUUID } from "node:crypto";
 import { mkdir, lstat, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -55,7 +56,7 @@ const localGroups: Groups = {
   },
 };
 
-export async function organizations(root: string, groups: Groups = localGroups, webOrigin = "http://127.0.0.1:4175") {
+export async function organizations(root: string, groups: Groups = localGroups, webOrigin: string = localOrigin) {
   await mkdir(root, { recursive: true, mode: 0o700 });
   const info = await lstat(root);
   if (!info.isDirectory() || info.uid !== process.getuid?.() || (info.mode & 0o077)) throw Error("Expected a private Cells directory");

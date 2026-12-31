@@ -13,12 +13,18 @@ We’re building Cells so you can
 
 ## Try it
 
-Cells is in early development. Four local demos show what’s working today. **Use fictional data only.**
+Use Node 24 and Docker Compose. **Use fictional data only.** From the repository root run
 
-- **[Join Cells](docs/demos/join-cells.md)** — Invite people through MCP. Join by email or with an existing AT Protocol identity and return to the same Account.
-- **[Create an Organization](docs/demos/organizations.md)** — Join as Clara, create Wildflower and reopen its first private Database after a restart.
-- **[A private table](docs/demos/private-table.md)** — Create a database and edit cells through a browser or MCP.
-- **[A public view](docs/demos/public-view.md)** — Publish records on AT Protocol and read them independently of Cells. Edit a cell and see the change in another tool.
+```sh
+npm ci
+docker compose up -d --wait
+npm run seed
+npm run dev
+```
+
+Open [Cells](http://127.0.0.1:4175) as `clara@example.test` with `cells-local-clara`. Go to **Wildflower → Wildflower Ski Days → Hills**. Copy the link and open it signed out. Edit a Name as Clara and reload the public page once the change is published.
+
+Skip the seed to start empty. [Running Cells](docs/development/running.md) covers first invitations, stdio MCP, reading public records, restarting and resetting.
 
 ## Explore the project
 
@@ -29,4 +35,4 @@ Cells is in early development. Four local demos show what’s working today. **U
 
 ## Licence
 
-Cells uses the [MIT License](LICENSE). DM Sans uses the SIL Open Font License, bundled with the [demo UI](packages/ui/src/fonts/OFL.txt) and [landing page](landing-page/worker/OFL.txt).
+Cells uses the [MIT License](LICENSE). DM Sans uses the SIL Open Font License, bundled with the [UI](packages/ui/src/fonts/OFL.txt) and [landing page](landing-page/worker/OFL.txt).

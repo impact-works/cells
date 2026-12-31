@@ -1,0 +1,8 @@
+// Match the loopback network in compose.yaml. The optional development
+// identities are provisioned on the PDS independently of Cells startup.
+export const webOrigin = "http://127.0.0.1:4175";
+export const pds = "http://127.0.0.1:2583";
+export const inbox = "http://127.0.0.1:8025/api/v1/send";
+export const groupHost = "http://127.0.0.1:42600";
+export const groupAudience = "did:web:localhost%3A42600#atgrp";
+export const operatorHandle = "matt.test";

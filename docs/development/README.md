@@ -1,5 +1,6 @@
 # Developing Cells
 
+- [Run Cells locally](running.md) with or without seed data.
 - Find where to change a rule or add a test in the [package map](../../packages/README.md). The [architecture decisions](../adrs/README.md) explain why the packages fit together this way.
 - Use the [verification guide](verification.md) to run the tests and read the results. For UI changes, [review the screenshots](visual-review.md) at desktop and narrow widths.
 - Browse the [iteration ledger](../iterations/README.md) to see what changed in each iteration.

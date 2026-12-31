@@ -1,3 +1,4 @@
+import { pds, inbox } from "./local.js";
 import { withProof } from "./personal-proof.js";
 import { localProof } from "./provision.js";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -6,8 +7,6 @@ import type { ExistingIdentityAttempts, IdentityPurpose, JoinPrincipal } from "@
 import { z } from "zod";
 import type { LocalIdentity, VerifyCredentials } from "./join-sessions.js";
 
-const pds = "http://127.0.0.1:2583";
-const inbox = "http://127.0.0.1:8025/api/v1/send";
 const session = z.object({ did: z.string().regex(/^did:[a-z0-9]+:\S+$/), handle: z.string().min(1) });
 const atHandle = z.string().max(253).regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i);
 const emailAddress = z.email().max(254);
