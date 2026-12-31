@@ -118,7 +118,7 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
         } else {
           await page.getByText("Continue with an existing AT Protocol account").click();
           await page.getByLabel("Handle", { exact: true }).fill(identifier);
-          await page.getByLabel("Demo password").fill(password);
+          await page.getByLabel("Local password").fill(password);
           await page.getByRole("button", { name: "Sign in" }).click();
           await page.getByText(identifier, { exact: true }).waitFor();
         }

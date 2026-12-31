@@ -6,13 +6,13 @@ import { Grid, type GridHandle } from "./Grid.js";
 import { Notice } from "./Notice.js";
 import { applicationLink, databaseHref, isUnavailable, query, tableHref, useLoad } from "./client.js";
 
-type Props = { emptyOnly?: boolean; path: DatabasePath; tableId?: string; navigate(path: string): void };
+type Props = { path: DatabasePath; tableId?: string; navigate(path: string): void };
 
 function revealActiveTab(tab: HTMLAnchorElement | null) {
   tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
-export function Database({ path, tableId, navigate, emptyOnly }: Props) {
+export function Database({ path, tableId, navigate }: Props) {
   const [creating, setCreating] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const grid = useRef<GridHandle>(null);
@@ -66,16 +66,16 @@ export function Database({ path, tableId, navigate, emptyOnly }: Props) {
             </a>
           ))}
         </div>
-        {!emptyOnly && <button className="table-add" onClick={createTable}>
+        <button className="table-add" onClick={createTable}>
           <span aria-hidden="true">+</span> Create Table
-        </button>}
+        </button>
       </nav>
       {table && tableId ? <Grid ref={grid} path={{ ...path, tableId }} initialTable={table}
         onUnavailable={hideUnavailable} /> : (
         <main className="database-blank">
           <span className="grid-icon empty-icon" aria-hidden="true" />
           <h2>{tables.length ? "Choose a Table" : "No Tables yet"}</h2>
-          {!emptyOnly && <p>{tables.length ? "Open a Table from the tabs above." : "Create a Table to start adding records."}</p>}
+          <p>{tables.length ? "Open a Table from the tabs above." : "Create a Table to start adding records."}</p>
         </main>
       )}
       {creating && <CreateDialog entity="Table"

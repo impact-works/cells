@@ -10,6 +10,24 @@ function needsPolling(status: PublicationStatus) {
   return status.canPublish || status.phase !== "Private";
 }
 
+function CopyLink({ url }: { url: string }) {
+  const [outcome, setOutcome] = useState<"copied" | "failed">();
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setOutcome("copied");
+    } catch {
+      setOutcome("failed");
+    }
+  }
+  return <>
+    <button className="secondary-button" onClick={copy} onBlur={() => {
+      if (outcome === "copied") setOutcome(undefined);
+    }}>{outcome === "copied" ? "Copied" : "Copy link"}</button>
+    {outcome === "failed" && <a href={url} target="_blank" rel="noreferrer">Open public View</a>}
+  </>;
+}
+
 export function PublicationControl({ path, disabled, onUnavailable }: {
   path: TablePath;
   disabled: boolean;
@@ -74,9 +92,11 @@ export function PublicationControl({ path, disabled, onUnavailable }: {
       <span className="publication-public">Public</span>
       {check === "current" && publicStatus ? <>
         <span>{publicStatus.phase === "Publishing" ? "Publishing…" : publicStatus.phase}</span>
-        <span className="publication-hint">{publicStatus.retrying
-          ? "Cells will retry automatically."
-          : "New Rooms and edits appear automatically."}</span>
+        {publicStatus.url && publicStatus.completedRevision && <CopyLink url={publicStatus.url} />}
+        <span className="publication-hint">{publicStatus.blocked
+          ? "Publishing blocked. Cells no longer has permission to write to this View."
+          : publicStatus.retrying ? "Cells will retry automatically."
+          : "New records and edits appear automatically."}</span>
       </> : <span className="publication-hint">{checkMessage}</span>}
     </div>;
   }
@@ -107,6 +127,7 @@ function PublicationReview({ preview, reviewAgain, close, onUnavailable }: {
 
   async function confirm() {
     const result = await publishView(approval(preview));
+    if ("authorize" in result) return location.assign(result.authorize);
     if (result.type === "ReviewRequired") {
       reviewAgain(result.preview);
       return "stale" as const;
@@ -118,7 +139,7 @@ function PublicationReview({ preview, reviewAgain, close, onUnavailable }: {
     <h2 id="publication-title">Publish the {preview.tableName} Default View?</h2>
     <p className="publication-context">{preview.organizationName} · {preview.databaseName}</p>
     <p>{preview.message}</p>
-    {state === "stale" && <p role="status">Rooms changed. Review this updated summary.</p>}
+    {state === "stale" && <p role="status">The View changed. Review this updated summary.</p>}
     {state === "failed" && <p role="alert">Couldn’t confirm publication. Try again.</p>}
     <div className="dialog-actions">
       <button ref={cancel} type="button" autoFocus className="secondary-button" disabled={state === "pending"} onClick={dismiss}>Cancel</button>

@@ -19,9 +19,11 @@ export const accountChanges = document.querySelector('meta[name="cells-organizat
 export function displayAccount(id?: string) { displayedAccount = id; }
 
 export async function request<Result>(endpoint: string, body?: object, signal?: AbortSignal): Promise<Result> {
+  const anonymous = endpoint === "public-view";
   const response = await fetch("/api/" + endpoint, {
+    credentials: anonymous ? "omit" : "same-origin",
     ...(body && { method: "POST", headers: { "Content-Type": "application/json",
-      ...(displayedAccount && { "X-Cells-Account": displayedAccount }) }, body: JSON.stringify(body) }),
+      ...(!anonymous && displayedAccount && { "X-Cells-Account": displayedAccount }) }, body: JSON.stringify(body) }),
     signal,
   });
   if (!response.ok) throw new RequestError(response.status);
@@ -32,7 +34,7 @@ export async function request<Result>(endpoint: string, body?: object, signal?: 
 }
 
 export const execute = (command: Command) => request<{ id: string }>("execute", command);
-export const publishView = (command: PublishView) => request<PublishViewResult>("execute", command);
+export const publishView = (command: PublishView) => request<PublishViewResult | { authorize: string }>("execute", command);
 export const query = <Q extends Query>(input: Q, signal?: AbortSignal) =>
   request<Extract<ReadModel, { type: Q["type"] }>>("query", input, signal);
 

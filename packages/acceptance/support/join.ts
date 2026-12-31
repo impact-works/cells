@@ -281,7 +281,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             const challenge = connection.hash.slice(1);
             const approval = await adminWeb.post("/api/session/verify", { challenge, identifier: matt.handle, password });
             assert.deepEqual(approval, { ...matt, review: approval.review });
-            assert.equal((await adminMcp.tool("list_invitations")).isError, true);
+            assert.equal((await adminMcp.tool("list_system_invitations")).isError, true);
             const { review } = approval;
             await adminWeb.post("/api/session/confirm", { challenge, review });
           } else {
@@ -304,7 +304,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             } else {
               await capture(page, "join-connection");
             }
-            assert.equal((await adminMcp.tool("list_invitations")).isError, true);
+            assert.equal((await adminMcp.tool("list_system_invitations")).isError, true);
             await page.getByRole("button", { name: "Approve connection" }).click();
             await page.getByRole("heading", { name: "Connection approved" }).waitFor();
           }
@@ -334,7 +334,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           await page.getByRole("heading", { name: "Sign in with an existing account" }).waitFor();
           await capture(page, "existing-account");
           await page.getByLabel("Handle", { exact: true }).fill(bryan.handle);
-          await page.getByLabel("Demo password", { exact: true }).fill(bryanPassword);
+          await page.getByLabel("Local password", { exact: true }).fill(bryanPassword);
           await page.getByRole("button", { name: "Sign in" }).click();
           await page.getByText(bryan.handle, { exact: true }).waitFor();
           await page.getByText(bryan.did, { exact: true }).waitFor();
@@ -350,8 +350,8 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
 
         async function openAssistantInvitation(page: Page, connection: URL, link: string) {
           await page.goto(connection.href);
-          await page.getByLabel("Invitation link").fill(link);
-          await page.getByRole("button", { name: "Open Invitation" }).click();
+          await page.getByLabel("System invitation link").fill(link);
+          await page.getByRole("button", { name: "Open System invitation" }).click();
         }
 
         async function bryanSignOut() {
@@ -372,11 +372,11 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           passSevenDays,
           async reissueBryanInvitation() {
             await signInAdmin();
-            return await adminMcp.call("reissue_invitation", { id: bryanInvitation.id }) as unknown as InvitationSummary;
+            return await adminMcp.call("reissue_system_invitation", { id: bryanInvitation.id }) as unknown as InvitationSummary;
           },
           async revokeBryanInvitation() {
             await signInAdmin();
-            await adminMcp.call("revoke_invitation", { id: bryanInvitation.id });
+            await adminMcp.call("revoke_system_invitation", { id: bryanInvitation.id });
           },
           async rejectOriginalBryanLink() {
             const link = personalLink(bryanEmail, "original");
@@ -389,7 +389,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             }
             const page = bryanPage ??= await newPage();
             await openPersonalInvitation(page, link);
-            await page.getByRole("heading", { name: "Invitation unavailable" }).waitFor();
+            await page.getByRole("heading", { name: "System invitation unavailable" }).waitFor();
             await capture(page, "invalid-invitation");
           },
           bryanSignOut,
@@ -428,7 +428,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           },
           async bryanInvitationStatus() {
             await signInAdmin();
-            return (await adminMcp.call("get_invitation", { id: bryanInvitation.id })).status as string;
+            return (await adminMcp.call("get_system_invitation", { id: bryanInvitation.id })).status as string;
           },
           async bryanAccount() {
             if (profile === "mcp") {
@@ -487,8 +487,8 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             await page.getByLabel("Password").fill(password);
             await page.getByRole("button", { name: "Sign in" }).click();
           },
-          async invite(email) { await signInAdmin(); await adminMcp.call("create_invitation", { email }); },
-          async invitations() { return (await adminMcp.call("list_invitations")).invitations as InvitationSummary[]; },
+          async invite(email) { await signInAdmin(); await adminMcp.call("create_system_invitation", { email }); },
+          async invitations() { return (await adminMcp.call("list_system_invitations")).invitations as InvitationSummary[]; },
           async acceptClaraInvitation() {
             const link = claraLink();
             claraMcp = await connect();
@@ -537,7 +537,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           },
           async claraInvitationStatus() {
             await signInAdmin();
-            return (await adminMcp.call("get_invitation", { id: claraInvitationId() })).status as string;
+            return (await adminMcp.call("get_system_invitation", { id: claraInvitationId() })).status as string;
           },
           async rejectUsedClaraLink() {
             if (profile === "mcp") {
@@ -546,7 +546,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
               return;
             }
             await openPersonalInvitation(claraPage!, claraLink());
-            await claraPage!.getByRole("heading", { name: "Invitation unavailable" }).waitFor();
+            await claraPage!.getByRole("heading", { name: "System invitation unavailable" }).waitFor();
           },
         };
       },
