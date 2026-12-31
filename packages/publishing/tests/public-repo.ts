@@ -76,10 +76,10 @@ export async function publicRepoFixture() {
       const chunks = [];
       for await (const chunk of request) chunks.push(chunk);
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-      if (body.repo !== repo || (body.collection !== roomCollection && body.collection !== "social.cells.view" && body.collection !== schemaCollection)) {
+      if (body.repo !== repo || (!body.collection.startsWith("social.cells.") && body.collection !== schemaCollection)) {
         return send(403, { error: "ScopeMissing" });
       }
-      if (isPut && body.collection !== roomCollection) return send(403, { error: "ScopeMissing" });
+      if (isPut && !body.collection.includes(".views.")) return send(403, { error: "ScopeMissing" });
       if (controls.blocked) return send(503, { error: "Unavailable" });
       await controls.beforeWrite?.();
       const current = records.get(`${body.collection}/${body.rkey}`);

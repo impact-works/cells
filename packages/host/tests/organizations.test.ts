@@ -102,3 +102,71 @@ test("one unreachable Group leaves the healthy Organization available and marks 
     type: "ListOrganizations", organizations: [{ id: other.id, name: other.name }], incomplete: true,
   });
 });
+
+import { approval } from "@cells/application/review";
+import { publicRepoFixture } from "@cells/publishing/testing";
+import { waitFor } from "@cells/publishing/testing/rooms";
+
+test("each View needs its own approval and restart resumes a private edit without a session", async t => {
+  const root = await directory(t);
+  const repo = await publicRepoFixture();
+  t.after(repo.close);
+  const store = openMemoryStore();
+  const grants: string[] = [];
+  let refused = false;
+  const open = () => organizations(root, {
+    origin: repo.destination.origin,
+    async setup() { return repo.destination.repo; },
+    async connect() { return store; },
+    async authorize(_, destination) {
+      grants.push(destination.collection);
+      if (refused) throw new Unavailable();
+    },
+    async writer() { return repo.writeFetch; },
+  });
+  const service = await open();
+  t.after(service.close);
+  const cells = service.forAccount(clara, async () => "proof");
+  await cells.execute(create);
+  await cells.execute(database);
+  const base = { organizationId: create.id, databaseId: database.id };
+  async function table(name: string) {
+    const { id: tableId } = await cells.execute({ type: "CreateTable", ...base, id: randomUUID(), name });
+    return { ...base, tableId };
+  }
+  const hills = await table("Hills");
+  const stops = await table("Bus stops");
+  async function review(path: typeof hills) {
+    const preview = await cells.query({ type: "PreviewPublication", ...path });
+    assert.equal(preview.type, "PreviewPublication");
+    return approval(preview);
+  }
+  const old = await review(hills);
+  const { id: recordId } = await cells.execute({ type: "AddRecord", ...hills, id: randomUUID(), name: "Pine Ridge" });
+  assert.equal((await cells.publishView(old)).type, "ReviewRequired");
+  await assert.rejects(service.forAccount(bryan).publishView(old), Unavailable);
+  assert.equal(grants.length, 0);
+  const command = await review(hills);
+  await cells.publishView(command);
+  await cells.publishView(command);
+  refused = true;
+  await assert.rejects(cells.publishView(await review(stops)), Unavailable);
+  const status = await cells.query({ type: "GetPublicationStatus", ...stops });
+  assert.equal(status.type === "GetPublicationStatus" && status.phase, "Private");
+  assert.deepEqual(grants, ["social.cells.wildflower.views.hills", "social.cells.wildflower.views.busStops"]);
+  await waitFor(async () => {
+    const result = await cells.query({ type: "GetPublicationStatus", ...hills });
+    return result.type === "GetPublicationStatus" && !!result.url;
+  });
+  const path = "/wildflower/views/hills";
+  const first = await service.readPublic(path);
+  assert.equal(first.rows[0]?.name, "Pine Ridge");
+  repo.controls.blocked = true;
+  await cells.execute({ type: "EditCell", ...hills, recordId, id: randomUUID(), fieldId: command.fieldId, value: "Pine Summit" });
+  assert.deepEqual(await service.readPublic(path), first);
+  await service.close();
+  repo.controls.blocked = false;
+  await using restarted = await open();
+  await waitFor(async () => (await restarted.readPublic(path)).rows[0]?.name === "Pine Summit");
+  assert.equal((await restarted.readPublic(path)).rows[0]?.id, first.rows[0]?.id);
+});

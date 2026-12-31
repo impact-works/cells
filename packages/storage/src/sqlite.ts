@@ -82,6 +82,11 @@ export async function openSQLiteJoinStore(file: string): Promise<SQLiteStore & {
   };
 }
 
+export type ViewSetup = {
+  stream: string; organization: string; collection: string; address: string;
+  databaseId: string; tableId: string; account: string; did: string; repo: string; verified: number; blocked: number;
+};
+
 // Setup is local to this operator. No Organization or Database event goes here.
 export async function openSetupStore(file: string) {
   const pool = sqlite3EventStoreDriver.dumboDriver.createPool({ fileName: file });
@@ -89,8 +94,29 @@ export async function openSetupStore(file: string) {
     await pool.execute.command(SQL`CREATE TABLE IF NOT EXISTS organization_setup (
       id TEXT PRIMARY KEY, account TEXT NOT NULL, name TEXT NOT NULL, repo TEXT, ready INTEGER NOT NULL DEFAULT 0
     )`);
+    await pool.execute.command(SQL`CREATE TABLE IF NOT EXISTS published_views (
+      stream TEXT PRIMARY KEY, organization TEXT NOT NULL, collection TEXT UNIQUE NOT NULL,
+      address TEXT UNIQUE NOT NULL, databaseId TEXT NOT NULL, tableId TEXT NOT NULL,
+      account TEXT NOT NULL, did TEXT NOT NULL, repo TEXT NOT NULL,
+      verified INTEGER NOT NULL DEFAULT 0, blocked INTEGER NOT NULL DEFAULT 0
+    )`);
     return {
       close: () => pool.close(),
+      async views() {
+        return (await pool.execute.query<ViewSetup>(SQL`SELECT * FROM published_views`)).rows;
+      },
+      async reserveView(v: ViewSetup) {
+        await pool.execute.command(SQL`INSERT INTO published_views
+          (stream, organization, collection, address, databaseId, tableId, account, did, repo)
+          VALUES (${v.stream}, ${v.organization}, ${v.collection}, ${v.address}, ${v.databaseId},
+            ${v.tableId}, ${v.account}, ${v.did}, ${v.repo})`);
+      },
+      async markVerified(stream: string) {
+        await pool.execute.command(SQL`UPDATE published_views SET verified = 1 WHERE stream = ${stream}`);
+      },
+      async block(stream: string) {
+        await pool.execute.command(SQL`UPDATE published_views SET blocked = 1 WHERE stream = ${stream}`);
+      },
       async get(id: string) {
         return (await pool.execute.query<{ account: string; name: string; repo: string | null; ready: number }>(
           SQL`SELECT account, name, repo, ready FROM organization_setup WHERE id = ${id}`)).rows[0];

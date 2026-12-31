@@ -77,7 +77,7 @@ test("additional provider consent belongs to one creation, one session and one i
     const result = await cells(account, () => current).execute(command);
     assert.ok("authorize" in result);
     const challenge = new URL(result.authorize).hash.slice(1);
-    assert.equal(cells.consent.review(challenge), "Wildflower");
+    assert.equal(cells.consent.review(challenge), "Create Wildflower");
     await cells.consent.start(challenge, "browser");
   }
   await start();
