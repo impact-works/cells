@@ -22,11 +22,11 @@ Within a Database, [Table, Field and record IDs must be distinct](../packages/ap
 
 # Identity and Access
 
-Identity and Access covers joining Cells and signing in. In the [Join demo](demos/join-cells.md), people accept an Invitation to create an Account. The private Table and Rooms demos supply the Account. [Sharing](#sharing) determines what that Account can do in each Organization.
+Identity and Access covers joining Cells and signing in. In the [Join demo](demos/join-cells.md), people accept a System invitation to create an Account. The private Table and Rooms demos supply the Account. [Sharing](#sharing) determines what that Account can do in each Organization.
 
 - **Account** — The identity Cells checks for access to Organizations, tied to one verified AT Protocol DID in [007](story-map.yaml).
-- **System administrator** — Someone authorised to administer Cells itself, including inviting people to the pilot through MCP.
-- **Invitation** — A personal offer to join Cells that grants no access to any Organization.
+- **System operator** — Someone authorised to run a Cells installation and manage System invitations, with no automatic access to any Organization’s private data.
+- **System invitation** — A personal offer to create an Account on a Cells installation without granting membership in any Organization.
 
 # Sharing
 
@@ -34,6 +34,7 @@ In the [Organization demo](demos/organizations.md), the creator becomes the firs
 
 - **Organization** — Owns Databases independently of who administers it.
 - **Organization administrator** — Someone authorised to manage all of an Organization’s Databases and decide who can access them.
+- **Organization invitation** (planned) — A personal offer to become a member of a particular Organization.
 - **Permission** — What someone may see or change.
 - **Share** (planned) — Let a person, Organization or group read or edit selected data, down to one cell.
 
@@ -49,8 +50,14 @@ Sharing determines who may publish a View. Anyone can read published Rooms witho
 
 These terms come from [AT Protocol](https://atproto.com/guides/overview) and [Atmosphere Groups](https://atmospheregroups.org/spec/). The default demo stores history locally. The [002 adapter](iterations/002-emmett-atproto/design.md) stores private events in a Space.
 
+- **DID (Decentralized Identifier)** — A [persistent identifier](https://atproto.com/specs/did) for a person’s or Organization’s AT Protocol account that stays the same when they change handles or hosting providers.
+- **PLC (Public Ledger of Credentials)** — A [directory](https://web.plc.directory/) that resolves `did:plc` identifiers to their current public keys and service addresses.
+- **PDS (Personal Data Server)** — A [server](https://atproto.com/guides/glossary) that hosts an AT Protocol account and its repository.
+- **Repository** — An account’s [store of records](https://atproto.com/specs/repository), identified by the account’s DID and organised into Collections.
+- **Collection** — A [group of records](https://atproto.com/guides/glossary#collection) of the same type in one Repository, named by the NSID of that record type.
 - **Record** — A typed document in an account’s repository.
 - **Lexicon** — The [schema language](https://atproto.com/specs/lexicon) for records and messages.
+- **NSID (Namespaced Identifier)** — A [name](https://atproto.com/specs/nsid) for a record type or other Lexicon definition, formed from a reversed domain name and a local name such as `post` in `app.bsky.feed.post`.
 - **Space** — Records under [common access rules](https://atproto.com/guides/spaces), potentially spanning several accounts’ repositories.
 - **Group** — A community with its own identity and membership. Roles can grant access to different Spaces.
 - **Group Host** — The service that hosts a Group’s repository, checks membership and enforces the rules for each Space.

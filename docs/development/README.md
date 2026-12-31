@@ -7,9 +7,9 @@
 
 ## Backwards compatibility
 
-Cells has no deployed clients. Until we deploy the first one, make breaking changes freely. Update callers, tests and examples together and remove support for obsolete interfaces. Revisit this policy before the first deployment.
+Cells is in development. Until the first deployment, treat local development data as disposable. Make breaking changes to interfaces, storage and event formats freely. Update callers, tests and examples together. Remove obsolete interfaces and readers for discarded formats. Start fresh with seed data when a format changes. Revisit this policy before the first deployment.
 
-We still need to be able to interpret stored events, as [ADR 0003](../adrs/0003-use-emmett.md) requires.
+The [event replay requirement](../adrs/0003-use-emmett.md) applies to history we retain. Cells must reopen its own data after a restart and rebuild projections without repeating external effects. Earlier development iterations need no migration or compatibility layer.
 
 ## When would we revisit Dynamic Consistency Boundaries?
 

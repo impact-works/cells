@@ -10,3 +10,4 @@
 | [006 · Package boundaries](006-package-boundaries/) | We split the host and adapters into separate packages and moved the shared scenarios to the repository root. |
 | [007 · Join Cells locally](007-join-cells-locally/verification.md) | Matt managed Invitations through MCP. Clara and Bryan joined with new and existing local identities and returned to their own Accounts. |
 | [008 · Create an Organization locally](008-create-an-organization-locally/verification.md) | Clara created Wildflower and its first Database on local services. A fresh reader opened both from Wildflower’s private Space. Docker Compose passed on Ubuntu. Mac and real Bluesky trials remain open. |
+| [009 · One Cells application](009-one-cells-application/design.md) | Approved design. Run one application with optional development data, edit private Tables and publish any Default View. |
