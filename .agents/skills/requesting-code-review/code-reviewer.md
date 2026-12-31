@@ -85,7 +85,11 @@ Subagent (general-purpose):
     - Clean separation of concerns?
     - Proper error handling?
     - Type safety where applicable?
-    - DRY without premature abstraction?
+    - Apply /simplify across the changes. Look for tasks that introduced
+      parallel paths for the same behaviour. For each finding, cite the code,
+      suggest what to remove or reuse, and explain what that preserves.
+      If a proposal changes an agreed commitment, present the options and
+      your recommendation for Matt’s decision.
     - Edge cases handled?
 
     **Architecture:**

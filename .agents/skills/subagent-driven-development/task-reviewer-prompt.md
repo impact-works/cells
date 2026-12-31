@@ -132,7 +132,10 @@ Subagent (general-purpose):
     **Code quality:**
     - Clean separation of concerns?
     - Proper error handling?
-    - DRY without premature abstraction?
+    - Apply /simplify to the task diff. Cite any unnecessary state, duplicate
+      logic or abstraction and explain what the simpler version preserves.
+      If it would change an agreed commitment, give the controller the options
+      and your recommendation for Matt’s decision.
     - Edge cases handled?
 
     **Tests:**

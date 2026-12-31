@@ -67,6 +67,11 @@ Subagent (general-purpose):
 
     If a finding concerns a changed Cells rule or contract, use “Reviewing a changed rule” in .agents/skills/writing-plans/iteration-delivery.md to verify that specific finding.
 
+    Apply /simplify to the fix diff within this scope. Check that the fix
+    preserves the agreed behaviour and report any complexity it introduced.
+    Surface material trade-offs to the controller before recommending a fix
+    as settled.
+
     ## Tests
 
     The implementer re-ran the tests covering the amended code and appended

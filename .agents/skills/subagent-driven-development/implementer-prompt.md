@@ -111,7 +111,9 @@ Subagent (general-purpose):
     - Are there edge cases I didn't handle?
 
     **Quality:**
-    - Is this my best work?
+    - Apply /simplify to your changes. What can you remove or reuse while
+      preserving the agreed outcomes? Raise any material trade-off with the
+      controller before acting on it.
     - Are names clear and accurate (match what things do, not how they work)?
     - Is the code clean and maintainable?
 
