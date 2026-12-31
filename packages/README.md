@@ -34,10 +34,10 @@ Solid arrows show the path of a request. Dotted arrows show the three ways the a
 | [ui](ui/README.md) | Display the React grid and handle editing, navigation and review. |
 | [http](http/README.md) | Serve the built UI and translate browser requests into application calls. |
 | [mcp](mcp/README.md) | Expose the same operations as Model Context Protocol tools. |
-| [host](host/README.md) | Start a server, select the Account and connect storage and delivery. |
+| [host](host/README.md) | Serve browser and stdio sessions and connect storage and delivery. |
 | [storage](storage/README.md) | Store Cells events in memory, SQLite or an AT Protocol Space. |
 | [emmett-atproto](emmett-atproto/README.md) | Read and append Emmett events in a Space, independently of Cells. |
-| [publishing](publishing/README.md) | Write approved Rooms data and verify it through public reads. |
+| [publishing](publishing/README.md) | Write each approved View, its Lexicon and its rows and verify it through public reads. |
 | [acceptance](acceptance/README.md) | Exercise shared examples and journeys across packages. |
 
 ## Where to put a test

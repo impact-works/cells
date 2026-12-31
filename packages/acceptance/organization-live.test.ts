@@ -284,6 +284,14 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   assert.equal(await page.locator("nav a").count(), 1);
   await opened.getByRole("cell", { name: "Pine Summit" }).waitFor({ state: "detached", timeout: 3000 });
   assert.ok(!(await opened.locator("body").innerText()).includes(database));
+  await create("Database", database);
+  await page.getByRole("link", { name: database }).click();
+  await create("Table", "Hills");
+  await add("Bryan’s lookout");
+  const otherLink = await publish();
+  assert.equal(otherLink, link.replace("/views/", "2/views/"));
+  await read(nina, otherLink, "Hills", ["Bryan’s lookout"]);
+  await read(nina, link, "Hills", ["Pine Summit"]);
   await tool("list_databases", { organizationId: bryanId }, true);
   assert.deepEqual((await tool("list_organizations")).organizations, [{ id: organizationId, name }]);
   assert.equal((await tool("list_tables", path)).databaseName, database);
