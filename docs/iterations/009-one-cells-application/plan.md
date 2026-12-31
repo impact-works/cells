@@ -30,10 +30,10 @@ Cross-Account access and stale tabs, provider callbacks, two independent grants,
 
 **Interfaces** — The host supplies AccountCells extended with optional publishView(command: PublishView): Promise<PublishViewResult | {authorize:string}> on the returned app and optional readPublic(path: string): Promise<PublicView> on the function object. PublicView exported by @cells/application is {name:string,publisher:string,uri:string,origin:string,collection:string,rows:{id:string,name:string}[]}. PublicationStatus gains optional url:string and blocked:boolean. POST /api/public-view with {path} is anonymous. Register read_public_view even when disconnected. Publish via existing /api/execute. Consent review returns the string describing the action. The callback returns an Organization id for creation or the full root-relative Table path for publication. Keep the existing test-only standalone grid and identity fixtures working. Development serves the same HTML including host-injected meta tags.
 
-- [ ] Extend the signed-in journey one example at a time. Assert the Database allows creation and editing, stale tabs fail, link visibility follows verification and public pages have zero editable inputs. Check MCP uses the connected Account and can read a public View without one.
-- [ ] Run focused adapter tests before each change. Expect missing tools, unavailable Table controls or an inaccessible link.
-- [ ] Wire signed-in grid navigation, confirmation and provider consent, public route and anonymous reader, and reuse the Table tools through AccountCells. Keep the UI usable at narrow widths.
-- [ ] Run npm run build, relevant node --import tsx --test checks and npm run test:browser:scenarios. Verify the service journey with Task 4. Commit the signed-in adapters.
+- [x] Extend the signed-in journey one example at a time. Assert the Database allows creation and editing, stale tabs fail, link visibility follows verification and public pages have zero editable inputs. Check MCP uses the connected Account and can read a public View without one.
+- [x] Run focused adapter tests before each change. Expect missing tools, unavailable Table controls or an inaccessible link.
+- [x] Wire signed-in grid navigation, confirmation and provider consent, public route and anonymous reader, and reuse the Table tools through AccountCells. Keep the UI usable at narrow widths.
+- [x] Run npm run build, relevant node --import tsx --test checks and npm run test:browser:scenarios. Verify the service journey with Task 4. Commit the signed-in adapters.
 
 ### Task 2: Publish and read an independent Collection
 
@@ -43,9 +43,9 @@ Cross-Account access and stale tabs, provider callbacks, two independent grants,
 
 **Interfaces** — A per-request PublishingConfig carries the path and destination. A delivery pass consumes that same binding and a scoped fetch. readPublicView(destination: PublicDestination) returns Promise<PublicView>.
 
-- [ ] Run the publishing tests with assertions on social.cells.view and anonymous records. Expect missing metadata.
-- [ ] Generalise disclosure, bind approved names and address to the event, verify schema and rows before creating metadata. Validate anonymous responses.
-- [ ] Run node --import tsx --test packages/publishing/tests/*.test.ts and the publishing feature. Commit the protocol changes.
+- [x] Run the publishing tests with assertions on social.cells.view and anonymous records. Expect missing metadata.
+- [x] Generalise disclosure, bind approved names and address to the event, verify schema and rows before creating metadata. Validate anonymous responses.
+- [x] Run node --import tsx --test packages/publishing/tests/*.test.ts and the publishing feature. Commit the protocol changes.
 
 ### Task 3: Obtain and recover per-View permission
 
@@ -55,9 +55,9 @@ Cross-Account access and stale tabs, provider callbacks, two independent grants,
 
 **Interfaces** — organizations(root, groups) supplies forAccount, readPublic and close. Store protected grant references and unique namespace allocations locally. Use Task 2 inside the Organization queue and expose Task 1’s AccountCells.
 
-- [ ] Exercise real private commands with fake Group connections and assert approval count, suffixes, refusal, stale preview, retry and restart using node --import tsx --test packages/host/tests/organizations.test.ts. Expect Table access denied initially.
-- [ ] Derive bindings server-side, check identity and scope, journal reservations, request proof only on first approval and resume delivery per View. Enforce current Account before writes.
-- [ ] Run host tests and the two-grant check against Group Host. Commit protected publishing.
+- [x] Exercise real private commands with fake Group connections and assert approval count, suffixes, refusal, stale preview, retry and restart using node --import tsx --test packages/host/tests/organizations.test.ts. Expect Table access denied initially.
+- [x] Derive bindings server-side, check identity and scope, journal reservations, request proof only on first approval and resume delivery per View. Enforce current Account before writes.
+- [x] Run host tests and the two-grant check against Group Host. Commit protected publishing.
 
 ### Task 4: Start one installation with or without development data
 
@@ -67,7 +67,7 @@ Cross-Account access and stale tabs, provider callbacks, two independent grants,
 
 **Interfaces** — npm run dev and npm start serve the same host on 127.0.0.1:4175. npm run mcp adds stdio. npm run seed takes exclusive access to the same development store.
 
-- [ ] Exercise the clean workflow and repeat seed checks. Expect missing commands and root Compose.
-- [ ] Move supporting services to root Compose, consolidate startup and private storage, add explicit seed and reset, remove demo launchers and fixture paths, update terminology, CI and guidance.
-- [ ] Run npm ci, lint, typecheck, unit, build, direct, file, MCP, browser and service checks. Inspect screenshots and public records. Commit setup and documentation.
-- [ ] Review the branch, explore a failure case, record evidence in [verification](verification.md), update story cards, rerun CI and merge only when reviewed and green.
+- [x] Exercise the clean workflow and repeat seed checks. Expect missing commands and root Compose.
+- [x] Move supporting services to root Compose, consolidate startup and private storage, add explicit seed and reset, remove demo launchers and fixture paths, update terminology, CI and guidance.
+- [x] Run npm ci, lint, typecheck, unit, build, direct, file, MCP, browser and service checks. Inspect screenshots and public records. Commit setup and documentation.
+- [x] Review the branch, explore a failure case, record evidence in [verification](verification.md), update story cards, rerun CI and merge only when reviewed and green.
