@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { createPublicationDelivery, databaseStream, publishingStream,
   type CellsEvent, type OrganizationAccess, type PublishingConfig, type StreamStore } from "@cells/application";
-import { deliverRooms, PublicWriteDenied } from "./public-repo.js";
+import { deliverRows, PublicWriteDenied } from "./public-repo.js";
 
 type ConsumerOptions = {
   store: StreamStore;
@@ -11,9 +11,20 @@ type ConsumerOptions = {
   writeFetch: typeof fetch;
 };
 
-export function openPublicationConsumer(options: ConsumerOptions) {
-  const { publishing: { path }, writeFetch } = options;
+export { deliverRows, readPublicView, PublicWriteDenied } from "./public-repo.js";
+
+export async function deliverPublication(options: ConsumerOptions, signal: AbortSignal) {
   const publication = createPublicationDelivery(options);
+  const work = await publication.outstanding();
+  if (!work || signal.aborted) return;
+  const { revision, destination, rows } = work;
+  await deliverRows(options.publishing.path, destination, rows, options.writeFetch,
+    AbortSignal.any([signal, AbortSignal.timeout(15_000)]), work);
+  if (!signal.aborted) await publication.recordPublication({ type: "RecordPublication", revision, destination });
+}
+
+export function openPublicationConsumer(options: ConsumerOptions) {
+  const { publishing: { path } } = options;
   const database = databaseStream(path);
   const publishing = publishingStream(path);
   const stop = new AbortController();
@@ -21,21 +32,13 @@ export function openPublicationConsumer(options: ConsumerOptions) {
   let running: Promise<void> | undefined;
   let retrying = false;
 
-  async function deliver() {
-    const work = await publication.outstanding();
-    if (!work || stop.signal.aborted) return;
-    const { revision, destination, rooms } = work;
-    await deliverRooms(path, destination, rooms, writeFetch, AbortSignal.any([stop.signal, AbortSignal.timeout(15_000)]));
-    if (!stop.signal.aborted) await publication.recordPublication({ type: "RecordPublication", revision, destination });
-  }
-
   async function run() {
     let interval = 50;
     let grantReported = false;
     while (dirty && !stop.signal.aborted) {
       dirty = false;
       try {
-        await deliver();
+        await deliverPublication(options, stop.signal);
         retrying = false;
         interval = 50;
         grantReported = false;

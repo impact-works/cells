@@ -66,7 +66,7 @@ Then("the Database history identifies Clara’s original Account as the one that
 Then("Wildflower’s private history links that Account to the identity Clara used", function () {
   assert.equal(this.discovered.databases[0]?.did, this.created.author.did);
 });
-Given("Matt is a System administrator with his own Account and no Organizations", async function () {
+Given("Matt is a System operator with his own Account and no Organizations", async function () {
   await this.setup.signIn("Matt");
 });
 When("Matt tries to open {string} directly", async function (name: string) {

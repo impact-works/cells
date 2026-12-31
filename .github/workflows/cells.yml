@@ -1,0 +1,36 @@
+name: Cells
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  application:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CELLS_TEST_PROJECT: cells-009-test-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - run: docker compose -p "$CELLS_TEST_PROJECT" up -d --wait
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run unit
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run test:services
+      - run: npm run verify -- scenarios
+      - run: npm run verify -- browser
+      - if: always()
+        run: docker compose -p "$CELLS_TEST_PROJECT" down -v

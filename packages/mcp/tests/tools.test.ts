@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test, type TestContext } from "node:test";
-import { createIdentity, type VerifiedPrincipal } from "@cells/application";
+import { createCells, createIdentity, Unavailable, type VerifiedPrincipal } from "@cells/application";
 import { createTestCells, openMemoryStore } from "@cells/application/testing";
-import { createInvitationMcpServer, createMcpServer } from "@cells/mcp";
+import { createSystemInvitationMcpServer, createMcpServer } from "@cells/mcp";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -83,8 +83,8 @@ test("MCP publication accepts only the full View path", async (t) => {
   assert.equal(publish.inputSchema.additionalProperties, false);
 });
 
-test("Invitation management requires the connection's confirmed administrator DID", async (t) => {
-  const administratorDid = "did:plc:fictionalmatt";
+test("System invitations require the connected System operator", async (t) => {
+  const operatorDid = "did:plc:fictionalmatt";
   const email = "clara@example.test";
   const store = openMemoryStore();
   const diagnostic: unknown[][] = [];
@@ -99,70 +99,121 @@ test("Invitation management requires the connection's confirmed administrator DI
         if (storeUnavailable) throw outage;
         return store.listStreams(prefix);
       },
-    }, administratorDid,
+    }, operatorDid,
     now: () => new Date("2026-12-29T20:00:00Z"), origin: () => "http://127.0.0.1:4175",
     emails: { async read() { return "Sent"; }, async record() {} },
     async submit({ text }) { personalLink = text.split("\n")[2]!; return "Sent"; },
   });
-  const client = await connectServer(t, createInvitationMcpServer(identity, {
+  const client = await connectServer(t, createSystemInvitationMcpServer(identity, {
     startSignIn: () => "http://127.0.0.1:4175/connect",
     principal: () => principal,
     signOut() { principal = undefined; },
   }, (...args) => diagnostic.push(args)));
   const call = (name: string, args?: Record<string, string>) => client.callTool({ name, arguments: args });
-  assert.ok((await client.listTools()).tools.some(({ name }) => name === "list_invitations"));
+  assert.ok((await client.listTools()).tools.some(({ name }) => name === "list_system_invitations"));
   for (const did of [undefined, "did:plc:fictionalbryan"]) {
     principal = did ? { did } : undefined;
     for (const [name, args] of [
-      ["create_invitation", { email }], ["list_invitations", {}], ["get_invitation", { id: randomUUID() }],
+      ["create_system_invitation", { email }], ["list_system_invitations", {}], ["get_system_invitation", { id: randomUUID() }],
     ] as const) {
       assert.equal((await call(name, args)).isError, true, name);
     }
   }
-  principal = { did: administratorDid };
-  const forged = await call("create_invitation", { email, [administratorDid]: administratorDid });
+  principal = { did: operatorDid };
+  const forged = await call("create_system_invitation", { email, [operatorDid]: operatorDid });
   assert.equal(forged.isError, true);
-  assert.ok(!JSON.stringify(forged).includes(administratorDid));
-  const created = await call("create_invitation", { email });
+  assert.ok(!JSON.stringify(forged).includes(operatorDid));
+  const created = await call("create_system_invitation", { email });
   assert.equal(created.isError, undefined);
   const summary = created.structuredContent;
   assert.ok(summary && typeof summary === "object" && "id" in summary);
   const { id } = summary;
   assert.ok(typeof id === "string");
-  const listed = await call("list_invitations");
-  const detail = await call("get_invitation", { id });
+  const listed = await call("list_system_invitations");
+  const detail = await call("get_system_invitation", { id });
   assert.deepEqual(listed.structuredContent, { invitations: [detail.structuredContent] });
   assert.deepEqual(detail.structuredContent, {
     id, email, status: "Pending", expiresAt: "2027-01-05T20:00:00.000Z", emailStatus: "Sent",
   });
   const secret = new URL(personalLink).hash.slice(1);
-  const [event] = (await store.read(`Invitation-${id}`)).events;
-  assert.equal(event?.type, "InvitationCreated");
+  const [event] = (await store.read(`SystemInvitation-${id}`)).events;
+  assert.equal(event?.type, "SystemInvitationCreated");
   assert.ok(secret && !JSON.stringify(event).includes(secret));
   const reply = JSON.stringify([created, listed, detail]);
-  for (const privateValue of [personalLink, secret, event.data.verifier, administratorDid]) {
-    assert.ok(!reply.includes(privateValue), "An Invitation reply exposed a private value");
+  for (const privateValue of [personalLink, secret, event.data.verifier, operatorDid]) {
+    assert.ok(!reply.includes(privateValue), "A System invitation reply exposed a private value");
   }
   principal = { did: "did:plc:fictionalbryan" };
-  for (const name of ["reissue_invitation", "revoke_invitation"]) {
+  for (const name of ["reissue_system_invitation", "revoke_system_invitation"]) {
     assert.deepEqual(await call(name, { id }), {
       isError: true, content: [{ type: "text", text: "Unavailable" }],
     });
   }
-  principal = { did: administratorDid };
+  principal = { did: operatorDid };
   assert.deepEqual(diagnostic, []);
   storeUnavailable = true;
-  assert.deepEqual(await call("list_invitations"), {
+  assert.deepEqual(await call("list_system_invitations"), {
     isError: true, content: [{ type: "text", text: "Cells request failed" }],
   });
-  assert.deepEqual(diagnostic, [["MCP", "list_invitations", outage]]);
+  assert.deepEqual(diagnostic, [["MCP", "list_system_invitations", outage]]);
   storeUnavailable = false;
   principal = { did: "did:plc:fictionalclara", email };
-  const account = await identity.acceptInvitation(personalLink, principal.did);
+  const account = await identity.acceptSystemInvitation(personalLink, principal.did);
   const view = { id: account.id, email, organizations: [] };
   const shown = await call("get_account");
   assert.deepEqual(shown.structuredContent, view);
   assert.deepEqual(shown.content, [{ type: "text", text: JSON.stringify(view) }]);
   assert.deepEqual((await call("sign_out")).structuredContent, { signedOut: true });
   assert.equal((await call("get_account")).isError, true);
+});
+
+test("the connected Account controls Table access while public Views need no connection", async t => {
+  let principal: VerifiedPrincipal | undefined;
+  const operatorDid = "did:plc:matt";
+  const identityStore = openMemoryStore();
+  let link = "";
+  const identity = createIdentity({
+    store: identityStore, operatorDid, now: () => new Date(), origin: () => "http://127.0.0.1:4175",
+    emails: { async read() { return "Sent"; }, async record() {} },
+    async submit(message) { link = message.text.split("\n")[2]!; return "Sent"; },
+  });
+  async function join(name: string) {
+    await identity.forPrincipal({ did: operatorDid }).createSystemInvitation(name + "@example.test");
+    return identity.acceptSystemInvitation(link, "did:plc:" + name);
+  }
+  const clara = await join("clara");
+  const bryan = await join("bryan");
+  const store = openMemoryStore();
+  const path = { organizationId: randomUUID(), databaseId: randomUUID() };
+  const app = createCells({ accountId: clara.id, store, newId: randomUUID });
+  await app.execute({ type: "CreateOrganization", id: path.organizationId, name: "Wildflower" });
+  await app.execute({ type: "CreateDatabase", id: path.databaseId, organizationId: path.organizationId, name: "Ski Days" });
+  const view = {
+    name: "Hills", publisher: "Wildflower", uri: "at://did:plc:group/social.cells.view/hills",
+    origin: "http://127.0.0.1:2584", collection: "social.cells.wildflower.views.hills",
+    rows: [{ id: "abc", name: "Pine Ridge" }],
+  };
+  const cells = Object.assign(({ id }: { id: string }) => createCells({ accountId: id, store, newId: randomUUID }), {
+    async readPublic(path: string) {
+      if (path !== "/wildflower/views/hills") throw new Unavailable();
+      return view;
+    },
+  });
+  const client = await connectServer(t, createSystemInvitationMcpServer(identity, {
+    startSignIn: () => assert.fail(), principal: () => principal, signOut() { principal = undefined; },
+  }, () => assert.fail(), cells));
+  const call = (name: string, args: Record<string, string>) => client.callTool({ name, arguments: args });
+  const table = { ...path, tableId: randomUUID() };
+  principal = clara;
+  assert.deepEqual((await call("create_table", { ...path, id: table.tableId, name: "Kids" })).structuredContent,
+    { id: table.tableId });
+  const id = randomUUID();
+  assert.deepEqual((await call("add_record", { ...table, id, name: "Sam" })).structuredContent, { id });
+  assert.match(JSON.stringify((await call("open_table", table)).structuredContent), /Sam/);
+  principal = bryan;
+  assert.equal((await call("open_table", table)).isError, true);
+  assert.equal((await call("add_record", { ...table, id: randomUUID(), name: "Taylor" })).isError, true);
+  await call("sign_out", {});
+  assert.equal((await call("open_table", table)).isError, true);
+  assert.deepEqual((await call("read_public_view", { path: "/wildflower/views/hills" })).structuredContent, view);
 });

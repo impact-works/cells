@@ -117,8 +117,9 @@ Then("the summary shows {int} records in Rooms and the Name Field", function (co
 });
 
 Then("it explains that anyone can copy the Names and future additions will be public", function () {
+  assert.match(this.preview.message, /Rooms · Published by NCLT/);
   assert.match(this.preview.message, /Anyone.*read and copy/);
-  assert.match(this.preview.message, /Rooms you add later/);
+  assert.match(this.preview.message, /records you add later/);
 });
 
 When("Matt decides not to publish it", async function () {
@@ -214,7 +215,7 @@ Then("anyone can read the Rooms Lexicon and exactly those three Room Names", asy
 
 async function checkPublicCollections(world: CellsWorld) {
   const publicRepo = await world.repo.readEndpoint("com.atproto.repo.describeRepo");
-  assert.deepEqual((await publicRepo.json()).collections, [schemaCollection, roomCollection]);
+  assert.deepEqual((await publicRepo.json()).collections, [schemaCollection, roomCollection, "social.cells.view"]);
 }
 
 Then("the Tenants and private history remain inaccessible to the public", async function () {

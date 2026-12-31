@@ -29,7 +29,7 @@ export async function openMcpClient(file: string, accountId: TestAccount, {
   const client = new Client({ name: "cells-test", version: "0.0.0" },
     elicit ? { capabilities: { elicitation: { form: {} } } } : undefined);
   if (elicit) client.setRequestHandler(ElicitRequestSchema, ({ params }) => elicit(params));
-  const launcher = repo ? "./publishing-host.ts" : "@cells/host/stdio";
+  const launcher = "./publishing-host.ts";
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: ["--import", "tsx", fileURLToPath(import.meta.resolve(launcher)), file, accountId],
@@ -98,7 +98,7 @@ export async function mcpDriver(file: string, repo?: PublicRepoFixture): Promise
     assert.equal(params.mode, "form");
     assert.equal(params.message, [
       `Publish the ${preview.tableName} Default View?`,
-      `${preview.organizationName} · ${preview.databaseName}`, preview.message,
+      `Private Database — ${preview.databaseName}`, preview.message,
     ].join("\n\n"));
     return preview;
   }

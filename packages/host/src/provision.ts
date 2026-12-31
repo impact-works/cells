@@ -1,15 +1,15 @@
+import { groupHost as origin, groupAudience as audience, pds } from "./local.js";
 import { randomBytes } from "node:crypto";
 import { generateKeyPair, exportJWK } from "jose";
 import { z } from "zod";
 import { groupHostProof, tokenHash } from "./group-host-oauth.js";
 import { configSchema, tokenSchema } from "./group-host.js";
 
-export const origin = "http://127.0.0.1:42600";
-export const audience = "did:web:localhost%3A42600#atgrp";
+export { origin, audience };
 export const provisionMethod = "org.atgrp.internal.provisionGroup";
 export const approveMethod = "org.atgrp.internal.approveAuthorization";
-const spaceType = "dev.cells.private";
-const collection = "dev.cells.event";
+const spaceType = "social.cells.private";
+const collection = "social.cells.event";
 const skey = "cells";
 const setup = `atproto space:${spaceType}?manage=create`;
 const redirect = "http://127.0.0.1/callback";
@@ -26,7 +26,7 @@ async function result(response: Response, operation: string) {
 
 export function localProof(jwt: string): ServiceProof {
   return async lxm => {
-    const url = new URL("http://127.0.0.1:2583/xrpc/com.atproto.server.getServiceAuth");
+    const url = new URL("/xrpc/com.atproto.server.getServiceAuth", pds);
     url.search = new URLSearchParams({ aud: audience, lxm }).toString();
     const response = await fetch(url, {
       signal: AbortSignal.timeout(10_000), redirect: "error", headers: { Authorization: "Bearer " + jwt },
@@ -65,8 +65,11 @@ export function historyScope(readOnly: boolean) {
   return `atproto ${readOnly ? permission : write}&authority=self`;
 }
 
-export async function approve(repo: string, space: string, member: string, proof: ServiceProof, readOnly: boolean): Promise<Connection> {
-  const scope = historyScope(readOnly);
+export function publicationScope(rows: string) {
+  return `atproto repo:com.atproto.lexicon.schema?action=create repo:social.cells.view?action=create repo:${rows}?action=create&action=update`;
+}
+
+export async function approve(repo: string, space: string, member: string, proof: ServiceProof, readOnly: boolean, scope = historyScope(readOnly)): Promise<Connection> {
   const { clientId, form, key } = await client(scope);
   const verifier = randomBytes(32).toString("base64url");
   const state = randomBytes(32).toString("base64url");
@@ -111,4 +114,17 @@ export async function provision(name: string, member: string, proof: ServiceProo
   }
   if (!revoked) throw new Error("Could not end setup grant");
   return approve(repo, space, member, proof, false);
+}
+
+export async function revokeGrant(grant: Connection) {
+  const { importJWK } = await import("jose");
+  const { d, ...publicKey } = grant.key;
+  const key = await importJWK(grant.key, "ES256");
+  if (!(key instanceof CryptoKey)) throw new Error("Expected a proof key");
+  const revoke = groupHostProof(key, publicKey);
+  const response = await revoke(post("/oauth/revoke", new URLSearchParams({
+    client_id: grant.clientId, token: grant.refreshToken,
+  })));
+  await response.body?.cancel();
+  if (!response.ok) throw Error("Could not end unused grant");
 }

@@ -7,8 +7,8 @@ import type { ExistingOAuth } from "./identity.js";
 type Provider = AsyncDisposable & { oauth: ExistingOAuth };
 const lifetime = 600_000;
 
-export function signedInCells(workspace: Awaited<ReturnType<typeof organizations>>, origin: () => string, provider?: () => Provider) {
-  type Intent = { name: string; handle: string; did: string; check(): void; finish(person: object): Promise<string> };
+export function signedInCells(workspace: Awaited<ReturnType<typeof organizations>>, origin: () => string, provider?: (purpose: "creation" | "publication") => Provider) {
+  type Intent = { purpose: "creation" | "publication"; name: string; handle: string; did: string; check(): void; finish(person: object): Promise<string> };
   const requests = new Map<string, Intent>();
   const attempts = new Map<string, { intent: Intent; client: Provider; state: string; issuer: string }>();
 
@@ -24,7 +24,7 @@ export function signedInCells(workspace: Awaited<ReturnType<typeof organizations
       if (!provider) throw new Unavailable();
       const intent = review(challenge);
       requests.delete(challenge);
-      const client = provider();
+      const client = provider(intent.purpose);
       try {
         const { url, state, issuer, did } = await client.oauth.start(intent.handle);
         intent.check();
@@ -58,28 +58,44 @@ export function signedInCells(workspace: Awaited<ReturnType<typeof organizations
   const bind: AccountCells = (account, current, principal = account) => {
     const proof = proofOf(principal);
     const app = workspace.forAccount(account, proof, current);
+    function request(purpose: Intent["purpose"], name: string, finish: Intent["finish"]) {
+      if (!current() || !("handle" in principal) || typeof principal.handle !== "string") throw new Unavailable();
+      const challenge = randomUUID();
+      const expires = Date.now() + lifetime;
+      requests.set(challenge, {
+        purpose, name, handle: principal.handle, did: account.did,
+        check() { if (!current() || Date.now() >= expires) throw new Unavailable(); },
+        finish,
+      });
+      setTimeout(() => requests.delete(challenge), lifetime).unref();
+      return { authorize: origin() + "/authorize#" + challenge };
+    }
     return {
       query: app.query,
       async execute(command) {
         try { return await app.execute(command); }
         catch (error) {
           if (!(error instanceof ProofRequired) || !provider || proof || command.type !== "CreateOrganization") throw error;
+          return request("creation", "Create " + command.name, async person =>
+            (await workspace.forAccount(account, proofOf(person), current).execute(command)).id);
         }
-        if (!current() || !("handle" in principal) || typeof principal.handle !== "string") throw new Unavailable();
-        const challenge = randomUUID();
-        const expires = Date.now() + lifetime;
-        requests.set(challenge, {
-          name: command.name, handle: principal.handle, did: account.did,
-          check() { if (!current() || Date.now() >= expires) throw new Unavailable(); },
-          async finish(person) {
-            const result = await workspace.forAccount(account, proofOf(person), current).execute(command);
-            return result.id;
-          },
-        });
-        setTimeout(() => requests.delete(challenge), lifetime).unref();
-        return { authorize: origin() + "/authorize#" + challenge };
+      },
+      async publishView(command) {
+        try { return await app.publishView(command); }
+        catch (error) {
+          if (!(error instanceof ProofRequired) || !provider || proof) throw error;
+          const { organizationId, databaseId, tableId } = command;
+          const preview = await app.query({ type: "PreviewPublication", organizationId, databaseId, tableId });
+          if (preview.type !== "PreviewPublication") throw new Unavailable();
+          return request("publication", `Publish ${preview.organizationName} → ${preview.databaseName} → ${preview.tableName}. ${preview.message}`,
+            async person => {
+              const result = await workspace.forAccount(account, proofOf(person), current).publishView(command);
+              const review = result.type === "ReviewRequired" ? "?review=publication" : "";
+              return `/organizations/${organizationId}/databases/${databaseId}/tables/${tableId}${review}`;
+            });
+        }
       },
     };
   };
-  return Object.assign(bind, { consent });
+  return Object.assign(bind, { consent, readPublic: workspace.readPublic });
 }

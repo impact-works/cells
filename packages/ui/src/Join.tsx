@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { accountChanges, displayAccount, request } from "./client.js";
-import { Database } from "./Database.js";
-import { Home, EmptyOrganizations } from "./Home.js";
+import { Workspace } from "./Workspace.js";
+import { EmptyOrganizations } from "./Home.js";
 import mark from "./icon.svg";
 
 type ProviderIdentity = { handle: string; did: string };
@@ -80,7 +80,7 @@ export function Join() {
     {path === "/authorize" && <Panel><Authorize key={route} challenge={challenge} /></Panel>}
     {approved ? <Panel><Approved offerHome={joining} /></Panel> : (path === "/connect" || joining) && <Connection key={route}
       route={route} challenge={challenge} joining={joining} approved={connectionApproved} />}
-    {path?.startsWith("/join/") && <Panel><InvitationJoin key={route} link={location.origin + route}
+    {path?.startsWith("/join/") && <Panel><SystemInvitationJoin key={route} link={location.origin + route}
       joined={() => { if (currentRoute() === route) location.replace("/"); }} /></Panel>}
     {path === "/identity" && <Panel><IdentityReview /></Panel>}
     {path === "/" && <AccountHome />}
@@ -88,19 +88,20 @@ export function Join() {
 }
 
 function Authorize({ challenge }: { challenge: string }) {
-  const [name, setName] = useState("");
-  const failed = "Couldn’t finish setting up the Organization. Check your Organizations before trying again.";
+  const [action, setAction] = useState("");
+  const failed = "Couldn’t confirm permission. Check the status in Cells before trying again.";
   const { run, error, busy } = useJoinAction(challenge ? "" : failed);
   useEffect(() => {
-    if (challenge) void run(failed, async () => setName((await request<{ name: string }>("group/review", { challenge })).name));
+    if (challenge) void run(failed, async () => setAction((await request<{ action: string }>("group/review", { challenge })).action));
   }, [challenge]);
   return <>
     <Heading>Confirm with your provider</Heading>
     {error && <p role="alert">{error}</p>}
-    {name && <button className="primary-button" disabled={busy} onClick={() => void run(failed, async () => {
+    {action && <p>{action}</p>}
+    {action && <button className="primary-button" disabled={busy} onClick={() => void run(failed, async () => {
       const next = await request<{ location: string }>("group/start", { challenge });
       location.replace(next.location);
-    })}>Create {name}</button>}
+    })}>Continue to provider</button>}
     <a href="/">Back to Cells</a>
   </>;
 }
@@ -141,7 +142,7 @@ function Connection({ route, challenge, joining, approved }: {
       <Heading>Connect your assistant</Heading>
       <p>Start sign-in from your assistant to connect it to Cells.</p>
     </> : review ? <ConnectionApproval review={review} busy={busy} approve={() => void approve(review)} />
-      : joining ? <InvitationJoin challenge={challenge}
+      : joining ? <SystemInvitationJoin challenge={challenge}
       joined={() => prepare(() => request("session/review-account", { challenge }))}
     /> : existing ? <ExistingSignIn purpose={{ kind: "connection", challenge }} back={() => setExisting(false)} />
       : <>
@@ -170,7 +171,7 @@ function Credentials({ label, email, busy, submit, children }: {
   }
   return <>
     <Heading>Sign in to Cells</Heading>
-    <p>Use fictional credentials for this local demo.</p>
+    <p>Use fictional credentials for this local installation.</p>
     {children}
     <form className="join-form" onSubmit={signIn}>
       <label>{label}<input name="identifier" type={email ? "email" : "text"} autoComplete="username" autoCapitalize="none" required /></label>
@@ -180,7 +181,7 @@ function Credentials({ label, email, busy, submit, children }: {
   </>;
 }
 
-function InvitationJoin({ link: initialLink, challenge, joined }: { link?: string; challenge?: string; joined(): void | Promise<void> }) {
+function SystemInvitationJoin({ link: initialLink, challenge, joined }: { link?: string; challenge?: string; joined(): void | Promise<void> }) {
   const [link, setLink] = useState<string>();
   const [email, setEmail] = useState<string>();
   const [existing, setExisting] = useState(false);
@@ -189,7 +190,7 @@ function InvitationJoin({ link: initialLink, challenge, joined }: { link?: strin
   const unusable = Boolean(initialLink && !link && error);
 
   const inspect = useCallback((link: string, signal?: AbortSignal) =>
-    run("This Invitation is unavailable.", async () => {
+    run("This System invitation is unavailable.", async () => {
       await request("join/inspect", { link }, signal);
       if (!signal?.aborted) setLink(link);
     }, signal), [run]);
@@ -202,7 +203,7 @@ function InvitationJoin({ link: initialLink, challenge, joined }: { link?: strin
   }, [initialLink, inspect]);
 
   function chooseEmail(link: string) {
-    return run("This Invitation is unavailable.", async () => {
+    return run("This System invitation is unavailable.", async () => {
       const { email } = await request<{ email: string }>("join/email", { link });
       setEmail(email);
     });
@@ -214,7 +215,7 @@ function InvitationJoin({ link: initialLink, challenge, joined }: { link?: strin
     const form = event.currentTarget;
     const password = new FormData(form).get("password");
     form.reset();
-    return run("Couldn’t join Cells. Check your Invitation and password.", async () => {
+    return run("Couldn’t join Cells. Check your System invitation and password.", async () => {
       await request("join/accept", { link, password });
       if (currentRoute() === route) {
         setAccepted(true);
@@ -229,9 +230,9 @@ function InvitationJoin({ link: initialLink, challenge, joined }: { link?: strin
   }
 
   return <>
-    <Heading>{unusable ? "Invitation unavailable" : "Join Cells"}</Heading>
+    <Heading>{unusable ? "System invitation unavailable" : "Join Cells"}</Heading>
     {!initialLink && !link && <>
-      <p>Paste the personal link from your Invitation email here.</p>
+      <p>Paste the personal link from your System invitation email here.</p>
       <form className="join-form" onSubmit={(event) => {
         event.preventDefault();
         const form = event.currentTarget;
@@ -239,14 +240,14 @@ function InvitationJoin({ link: initialLink, challenge, joined }: { link?: strin
         form.reset();
         void inspect(value);
       }}>
-        <label>Invitation link<input name="link" type="url" autoComplete="off" required /></label>
-        <button className="primary-button" disabled={busy}>Open Invitation</button>
+        <label>System invitation link<input name="link" type="url" autoComplete="off" required /></label>
+        <button className="primary-button" disabled={busy}>Open System invitation</button>
       </form>
     </>}
     {link && <>
       {email ? <>
         <div className="join-identity"><span>Invited email</span><strong>{email}</strong></div>
-        <p>Choose a fictional password for this local demo.</p>
+        <p>Choose a fictional password for this local installation.</p>
         <form className="join-form" onSubmit={accept}>
           <label>Password<input name="password" type="password" autoComplete="new-password" required /></label>
           <button className="primary-button" disabled={busy}>Join Cells</button>
@@ -276,7 +277,7 @@ function ExistingSignIn({ purpose, back }: { purpose: IdentityRequest; back?(): 
     {live ? <>
       <p>Sign in with your provider to verify your AT Protocol account.</p>
       <button className="primary-button" disabled={busy} onClick={() => void start({})}>Continue with Bluesky</button>
-    </> : <p>Use only the seeded demo handle and its fictional password.</p>}
+    </> : <p>Use a local handle and its fictional password.</p>}
     <form className="join-form" onSubmit={(event) => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -287,7 +288,7 @@ function ExistingSignIn({ purpose, back }: { purpose: IdentityRequest; back?(): 
       void start({ handle, password });
     }}>
       <label>Handle<input name="handle" autoComplete="off" autoCapitalize="none" required /></label>
-      {!live && <label>Demo password<input name="password" type="password" autoComplete="off" required /></label>}
+      {!live && <label>Local password<input name="password" type="password" autoComplete="off" required /></label>}
       <button className={live ? "secondary-button" : "primary-button"} disabled={busy}>{live ? "Continue with handle" : "Sign in"}</button>
     </form>
     {back && <button className="secondary-button" disabled={busy} onClick={back}>Back</button>}
@@ -317,7 +318,7 @@ function IdentityReview() {
   if (step.kind === "approved") return <Approved offerHome={step.offerHome} />;
 
   const finish = (action: "confirm" | "cancel") =>
-    run("Couldn’t complete this sign-in. Open your Invitation or start sign-in again.", async () => {
+    run("Couldn’t complete this sign-in. Open your System invitation or start sign-in again.", async () => {
       if (step.kind === "join-approval") {
         await request("session/confirm", { challenge: step.challenge, review: step.review });
         setStep({ kind: "approved", offerHome: true });
@@ -410,10 +411,7 @@ function AccountHome({ connected = false }: { connected?: boolean }) {
   </Panel>;
 
   if (connected) {
-    const navigate = (path: string) => location.assign(path);
-    const [, organizationId, databaseId] = /^\/organizations\/([^/]+)(?:\/databases\/([^/]+))?$/.exec(location.pathname) ?? [];
-    if (organizationId && databaseId) return <Database path={{ organizationId, databaseId }} navigate={navigate} emptyOnly />;
-    return <Home organizationId={organizationId} navigate={navigate} account={
+    return <Workspace account={
       <div className="signed-in">
         <span>{"email" in account ? account.email : account.handle}</span>
         {error && <span role="alert">{error}</span>}

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { Unavailable, commandSchema, querySchema, type AccountCells } from "@cells/application";
+import { Unavailable, commandSchema, publishViewSchema, querySchema, type AccountCells } from "@cells/application";
 import { createLoopbackServer, InvalidRequest, json, postJson, type Frontend, type ReportFailure } from "./server.js";
 
 export interface ConnectionSessions {
@@ -33,8 +33,8 @@ export interface ExistingIdentityAttempts {
 
 export interface JoinAccounts {
   existing?: ExistingIdentityAttempts;
-  inspectInvitation(link: string): Promise<{ email: string }>;
-  acceptInvitation(link: string, password: string): Promise<JoinAccount>;
+  inspectSystemInvitation(link: string): Promise<{ email: string }>;
+  acceptSystemInvitation(link: string, password: string): Promise<JoinAccount>;
   signIn(email: string, password: string): Promise<JoinAccount>;
 }
 
@@ -118,8 +118,8 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
     if (cells?.consent && request.method === "GET" && path.split("?")[0] === "/api/group/callback") {
       let location = "/authorize?failed";
       try {
-        const id = await cells.consent.complete(browserToken(request, "cells_creation"), new URL(path, "http://127.0.0.1").searchParams);
-        location = "/organizations/" + id;
+        const result = await cells.consent.complete(browserToken(request, "cells_creation"), new URL(path, "http://127.0.0.1").searchParams);
+        location = result.startsWith("/organizations/") ? result : "/organizations/" + result;
       } catch { /* Keep provider details out of responses. */ }
       response.writeHead(303, { Location: location }).end();
       return true;
@@ -130,9 +130,13 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
       json(response, 200, { account: signedIn ? browserAccount(signedIn, Boolean(cells)) : null });
       return true;
     }
-    if (cells && (path === "/api/execute" || path === "/api/query")) {
+    if (cells && (path === "/api/execute" || path === "/api/query" || path === "/api/public-view")) {
       try {
         await postJson(request, response, async body => {
+          if (path === "/api/public-view") {
+            if (!cells.readPublic) throw new Unavailable();
+            return cells.readPublic(fields(body, ["path"]).path);
+          }
           const principal = account();
           if (!principal || request.headers["x-cells-account"] !== principal.id) throw new Unavailable();
           const app = cells(principal, () => account() === principal);
@@ -140,6 +144,11 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
             const parsed = querySchema.safeParse(body);
             if (!parsed.success) throw new InvalidRequest();
             return app.query(parsed.data);
+          }
+          const publication = publishViewSchema.safeParse(body);
+          if (publication.success) {
+            if (!app.publishView) throw new Unavailable();
+            return app.publishView(publication.data);
           }
           const parsed = commandSchema.safeParse(body);
           if (!parsed.success) throw new InvalidRequest();
@@ -157,7 +166,7 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
     const operations = {
       "/api/group/review": (body: unknown) => {
         if (!cells?.consent) throw new Unavailable();
-        return { name: cells.consent.review(fields(body, ["challenge"]).challenge) };
+        return { action: cells.consent.review(fields(body, ["challenge"]).challenge) };
       },
       "/api/group/start": async (body: unknown) => {
         if (!cells?.consent) throw new Unavailable();
@@ -193,13 +202,13 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
         return { signedOut: true };
       },
       "/api/join/inspect": async (body: unknown) => {
-        await accounts.inspectInvitation(fields(body, ["link"]).link);
+        await accounts.inspectSystemInvitation(fields(body, ["link"]).link);
         return { available: true };
       },
-      "/api/join/email": (body: unknown) => accounts.inspectInvitation(fields(body, ["link"]).link),
+      "/api/join/email": (body: unknown) => accounts.inspectSystemInvitation(fields(body, ["link"]).link),
       "/api/join/accept": async (body: unknown) => {
         const { link, password } = fields(body, ["link", "password"]);
-        return startSession(request, response, await accounts.acceptInvitation(link, password));
+        return startSession(request, response, await accounts.acceptSystemInvitation(link, password));
       },
       "/api/identity/start": async (body: unknown) => {
         if (!existing || (existing.oauth && !request.headers.host?.startsWith("127.0.0.1:"))) throw new Unavailable();
@@ -245,5 +254,9 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
       json(response, denied ? 403 : 500, { error: message });
     }
     return true;
-  }, (pathname) => (Boolean(cells) && (pathname.startsWith("/organizations/") || pathname === "/authorize")) || ["/", "/identity", "/connect", "/connect/join"].includes(pathname) || /^\/join\/[^/]+$/.test(pathname));
+  }, (pathname) => {
+    if (cells && (pathname.startsWith("/organizations/") || pathname === "/authorize" ||
+      /^\/[^/]+\/views\/[^/]+$/.test(pathname))) return true;
+    return ["/", "/identity", "/connect", "/connect/join"].includes(pathname) || /^\/join\/[^/]+$/.test(pathname);
+  });
 }

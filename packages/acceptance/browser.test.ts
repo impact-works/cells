@@ -1,10 +1,13 @@
+import { createJoinSessions, listenJoinWeb } from "@cells/host";
+import { openMemoryStore } from "@cells/storage/memory";
+import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createConnection } from "node:net";
 import { test, type TestContext } from "node:test";
 import type { Page, Route, ViewportSize } from "playwright";
-import type { Command } from "@cells/application";
+import { createCells, Unavailable, type Command, type PublishView, type Query } from "@cells/application";
 import { assertAbsent, beginDraft, button, createNamed, editorFor, nameCellsFor, openBrowser, screenshot, tablePath } from "./support/browser.js";
 import { publicRepoFixture, roomsPath, type PublicRepoFixture } from "@cells/publishing/testing";
 import { joinFixture } from "./support/join.js";
@@ -716,7 +719,7 @@ test("Rooms review closes when another tab makes the View public", async (t) => 
   const { page } = app;
   await button(page, "Publish").click();
   const review = roomReview(page);
-  await review.getByText(/Name of the one Room/).waitFor();
+  await review.getByText(/Name of the one record/).waitFor();
 
   const tab = await otherRoomsTab(page);
   await publishRooms(tab);
@@ -732,7 +735,7 @@ for (const outcome of ["failed write", "changed preview"] as const) {
     const { page } = app;
     await button(page, "Publish").click();
     const review = roomReview(page);
-    await review.getByText(/Name of the one Room/).waitFor();
+    await review.getByText(/Name of the one record/).waitFor();
 
     if (outcome === "changed preview") {
       const tab = await otherRoomsTab(page);
@@ -771,7 +774,7 @@ for (const outcome of ["failed write", "changed preview"] as const) {
       assert.ok(await button(page, "Add record").isEnabled());
       await page.unroute("**/api/query", refusePublicationStatus);
     } else {
-      await review.getByText(/Name of all 2 Rooms/).waitFor({ timeout: 3_000 });
+      await review.getByText(/Name of all 2 records/).waitFor({ timeout: 3_000 });
       await button(review, "Publish").click();
     }
     await status.getByText("Published", { exact: true }).waitFor();
@@ -864,11 +867,11 @@ test("Bryan signs out without ending Clara’s browser session or Matt’s MCP a
   await fixture.setup.inviteBryan();
   const driver = await fixture.start();
 
-  assert.equal(await driver.claraInvitationStatus(), "Pending");
-  await driver.acceptClaraInvitation();
+  assert.equal(await driver.claraSystemInvitationStatus(), "Pending");
+  await driver.acceptClaraSystemInvitation();
   const clara = await driver.claraAccount();
   assert.ok(clara);
-  await driver.acceptBryanInvitation();
+  await driver.acceptBryanSystemInvitation();
   const bryan = await driver.bryanAccount();
   assert.ok(bryan);
   assert.notEqual(bryan.id, clara.id);
@@ -889,4 +892,177 @@ test("Clara can sign in to her assistant with email in OAuth mode", async (t) =>
 
   await driver.claraSignIn();
   assert.equal((await driver.claraAccount())?.id, original);
+});
+
+test("a signed-in Database lets Clara edit a Table and sign-out invalidates the old tab", async t => {
+  const clara = { id: randomUUID(), did: "did:plc:clara", email: "clara@example.test", organizations: [] as [] };
+  const app = createCells({ accountId: clara.id, newId: randomUUID, store: openMemoryStore() });
+  const organizationId = randomUUID();
+  await app.execute({ type: "CreateOrganization", id: organizationId, name: "Wildflower" });
+  await app.execute({ type: "CreateDatabase", organizationId, id: randomUUID(), name: "Ski Days" });
+  const web = await listenJoinWeb(createJoinSessions(async () => clara, () => new Date()), {
+    async signIn() { return clara; },
+    async acceptSystemInvitation() { throw new Unavailable(); },
+    async inspectSystemInvitation() { throw new Unavailable(); },
+  }, 0, undefined, () => app);
+  t.after(web.close);
+  const browser = await chromium.launch({ executablePath: process.env.CELLS_CHROMIUM_EXECUTABLE });
+  t.after(() => browser.close());
+  const page = await (await browser.newContext()).newPage();
+  page.setDefaultTimeout(3000);
+  await page.goto(web.origin);
+  await page.getByLabel("Email").fill(clara.email);
+  await page.getByLabel("Password").fill("fictional");
+  await button(page, "Sign in").click();
+  await page.getByRole("link", { name: "Ski Days" }).click();
+  await page.getByText("No Tables yet").waitFor();
+  await createNamed(page, "Table", "Hills");
+  await (await beginDraft(page, "Pine Ridge")).press("Enter");
+  await page.getByRole("cell", { name: "Pine Ridge" }).waitFor();
+  await page.reload();
+  await page.getByRole("cell", { name: "Pine Ridge" }).waitFor();
+
+  const signOut = await page.context().newPage();
+  await signOut.goto(web.origin);
+  await button(signOut, "Sign out").click();
+  await page.getByLabel("Email").waitFor();
+  await assertAbsent(page, "Hills", "Ski Days", "Pine Ridge");
+});
+
+test("an anonymous public View shows only published records even with a session cookie", async t => {
+  const path = "/wildflower/views/hills";
+  const view = {
+    name: "Hills", publisher: "Wildflower", uri: "at://did:plc:group/social.cells.view/hills",
+    origin: "http://127.0.0.1:2584", collection: "social.cells.wildflower.views.hills",
+    rows: [{ id: "a", name: "Pine Ridge" }, { id: "b", name: "" }],
+  };
+  const unavailable = async (): Promise<never> => { throw new Unavailable(); };
+  const cells = Object.assign(() => assert.fail("No private requests on a public page"), {
+    async readPublic(requested: string) {
+      if (requested !== path) throw new Unavailable();
+      return view;
+    },
+  });
+  const web = await listenJoinWeb(createJoinSessions(unavailable, () => new Date()), {
+    signIn: unavailable, acceptSystemInvitation: unavailable, inspectSystemInvitation: unavailable,
+  }, 0, undefined, cells);
+  t.after(web.close);
+  const browser = await chromium.launch({ executablePath: process.env.CELLS_CHROMIUM_EXECUTABLE });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 320, height: 620 } });
+  page.setDefaultTimeout(3000);
+  await page.context().addCookies([{ name: "cells_join_session", value: "private", url: web.origin }]);
+  const api: string[] = [];
+  page.on("request", request => { if (request.url().includes("/api/")) api.push(request.url()); });
+  const read = page.waitForResponse(web.origin + "/api/public-view");
+  const response = await page.goto(web.origin + path);
+  assert.equal(response?.status(), 200);
+  assert.equal(await (await read).request().headerValue("cookie"), null);
+  await page.getByRole("heading", { name: "Hills" }).waitFor();
+  await page.getByText("Published by Wildflower", { exact: true }).waitFor();
+  assert.deepEqual(await page.getByRole("cell").allTextContents(), ["Pine Ridge", ""]);
+  assert.deepEqual(api, [web.origin + "/api/public-view"]);
+  assert.equal(await page.locator("input, textarea, button, nav, [contenteditable]").count(), 0);
+  await page.getByText("AT Protocol", { exact: true }).click();
+  for (const value of [view.uri, view.origin, view.collection]) await page.getByText(value, { exact: true }).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await screenshot(page, "narrow-public-view");
+  view.rows = [];
+  await page.reload();
+  await page.getByRole("columnheader", { name: "Name" }).waitFor();
+  assert.equal(await page.getByRole("cell").count(), 0);
+  await page.goto(web.origin + "/wildflower/views/kids");
+  await page.getByText("View unavailable").waitFor();
+  await assertAbsent(page, "Wildflower", "Hills", "Kids");
+});
+
+test("provider consent returns to the Table and Copy link waits for verification", async t => {
+  const path = { organizationId: randomUUID(), databaseId: randomUUID(), tableId: randomUUID() };
+  const clara = { id: randomUUID(), did: "did:plc:clara", email: "clara@example.test", organizations: [] as [] };
+  const destination = {
+    repo: "did:plc:abcdefghijklmnopqrstuvwx", origin: "http://127.0.0.1:2584", collection: "social.cells.wildflower.views.hills",
+  };
+  const app = createCells({
+    accountId: clara.id, newId: randomUUID, store: openMemoryStore(), publishing: { path, destination },
+  });
+  const { organizationId, databaseId, tableId } = path;
+  await app.execute({ type: "CreateOrganization", id: organizationId, name: "Wildflower" });
+  await app.execute({ type: "CreateDatabase", organizationId, id: databaseId, name: "Ski Days" });
+  await app.execute({ type: "CreateTable", organizationId, databaseId, id: tableId, name: "Hills" });
+  let approval: PublishView | undefined;
+  let firstAttempt = true;
+  let verified: string | undefined = undefined;
+  let blocked = false;
+  const cells = Object.assign(() => ({
+    ...app,
+    async query(query: Query) {
+      const status = await app.query(query);
+      if (status.type !== "GetPublicationStatus" || !verified) return status;
+      return { ...status, phase: blocked ? "Update pending" as const : "Published" as const, blocked,
+        completedRevision: status.revision, url: verified };
+    },
+    async publishView(command: PublishView) {
+      approval = command;
+      return { authorize: "/authorize#publish" };
+    },
+  }), {
+    consent: {
+      review() { return "Publish Hills"; },
+      async start() { return "/api/group/callback"; },
+      async complete() {
+        if (!approval) throw new Unavailable();
+        if (firstAttempt) {
+          firstAttempt = false;
+          await app.execute({ type: "AddRecord", ...path, name: "Birch Hill", id: randomUUID() });
+        }
+        const result = await app.publishView(approval);
+        if (result.type === "ReviewRequired") return tablePath(path) + "?review=publication";
+        return tablePath(path);
+      },
+    },
+  });
+  const web = await listenJoinWeb(createJoinSessions(async () => clara, () => new Date()), {
+    async signIn() { return clara; },
+    async acceptSystemInvitation() { throw new Unavailable(); },
+    async inspectSystemInvitation() { throw new Unavailable(); },
+  }, 0, undefined, cells);
+  t.after(web.close);
+  const browser = await chromium.launch({ executablePath: process.env.CELLS_CHROMIUM_EXECUTABLE });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 320, height: 620 }, permissions: ["clipboard-read", "clipboard-write"] });
+  page.setDefaultTimeout(3000);
+  const url = web.origin + tablePath(path);
+  await page.goto(url);
+  await page.getByLabel("Email").fill(clara.email);
+  await page.getByLabel("Password").fill("fictional");
+  await button(page, "Sign in").click();
+  await button(page, "Publish").click();
+  const review = page.getByRole("dialog", { name: "Publish the Hills Default View?" });
+  await review.getByText("Private Database — Ski Days").waitFor();
+  await review.getByText(/Hills · Published by Wildflower/).waitFor();
+  await button(review, "Publish").click();
+  await page.getByText("Publish Hills", { exact: true }).waitFor();
+  await button(page, "Continue to provider").click();
+  await review.getByText(/Name of the one record/).waitFor();
+  await review.getByText(/View changed/).waitFor();
+  await button(review, "Cancel").click();
+  await review.waitFor({ state: "detached" });
+  await page.reload();
+  await page.getByRole("cell", { name: "Birch Hill" }).waitFor();
+  await button(page, "Publish").click();
+  await button(review, "Publish").click();
+  await button(page, "Continue to provider").click();
+  await page.getByText("Publishing…").waitFor();
+  assert.equal(page.url(), url);
+  assert.equal(await button(page, "Copy link").count(), 0);
+  verified = web.origin + "/wildflower/views/hills";
+  await button(page, "Copy link").click();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), verified);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await screenshot(page, "narrow-sharing");
+  blocked = true;
+  await page.getByText(/Publishing blocked/).waitFor();
+  assert.equal(await page.getByText(/retry automatically/).count(), 0);
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await screenshot(page, "desktop-sharing-blocked");
 });

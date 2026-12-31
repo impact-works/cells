@@ -5,60 +5,60 @@ import type { CellsEvent } from "./store.js";
 
 type Issue = { issue: number; issuedAt: string; verifier: string };
 type Created = Issue & { id: string; email: string };
-type CreateInvitation = Created & { type: "CreateInvitation" };
-type ReissueInvitation = Omit<Issue, "issue"> & { type: "ReissueInvitation" };
-type RevokeInvitation = { type: "RevokeInvitation"; revokedAt: Date };
-type AcceptInvitation = { type: "AcceptInvitation"; verifier: string; acceptedAt: Date; account: Account };
-export type InvitationEvent = { type: "InvitationCreated"; data: Created }
-  | { type: "InvitationReissued"; data: Issue }
-  | { type: "InvitationRevoked"; data: { revokedAt: string } }
-  | { type: "InvitationAccepted"; data: Account };
+type CreateSystemInvitation = Created & { type: "CreateSystemInvitation" };
+type ReissueSystemInvitation = Omit<Issue, "issue"> & { type: "ReissueSystemInvitation" };
+type RevokeSystemInvitation = { type: "RevokeSystemInvitation"; revokedAt: Date };
+type AcceptSystemInvitation = { type: "AcceptSystemInvitation"; verifier: string; acceptedAt: Date; account: Account };
+export type SystemInvitationEvent = { type: "SystemInvitationCreated"; data: Created }
+  | { type: "SystemInvitationReissued"; data: Issue }
+  | { type: "SystemInvitationRevoked"; data: { revokedAt: string } }
+  | { type: "SystemInvitationAccepted"; data: Account };
 
-export const invitationStreamPrefix = "Invitation-";
+export const invitationStreamPrefix = "SystemInvitation-";
 export const invitationStream = (id: string) => invitationStreamPrefix + id;
 
-export function readInvitation(events: CellsEvent[]) {
-  const created = events.find((event) => event.type === "InvitationCreated")?.data;
+export function readSystemInvitation(events: CellsEvent[]) {
+  const created = events.find((event) => event.type === "SystemInvitationCreated")?.data;
   if (!created) return undefined;
-  const issue = events.findLast((event) => event.type === "InvitationReissued")?.data ?? created;
-  const account = events.find((event) => event.type === "InvitationAccepted")?.data;
-  const revoked = events.some((event) => event.type === "InvitationRevoked");
+  const issue = events.findLast((event) => event.type === "SystemInvitationReissued")?.data ?? created;
+  const account = events.find((event) => event.type === "SystemInvitationAccepted")?.data;
+  const revoked = events.some((event) => event.type === "SystemInvitationRevoked");
   return { ...created, ...issue, account, revoked, expiresAt: new Date(Date.parse(issue.issuedAt) + 7 * 24 * 60 * 60 * 1000) };
 }
 
-type Invitation = ReturnType<typeof readInvitation>;
+type SystemInvitation = ReturnType<typeof readSystemInvitation>;
 
-export function invitationStatus(invitation: NonNullable<Invitation>, now: Date) {
+export function invitationStatus(invitation: NonNullable<SystemInvitation>, now: Date) {
   if (invitation.account) return "Accepted";
   if (invitation.revoked) return "Revoked";
   return now >= invitation.expiresAt ? "Expired" : "Pending";
 }
 
-export function requirePendingInvitation(invitation: Invitation, verifier: string, now: Date) {
+export function requirePendingSystemInvitation(invitation: SystemInvitation, verifier: string, now: Date) {
   if (!invitation || invitationStatus(invitation, now) !== "Pending" ||
       !timingSafeEqual(Buffer.from(invitation.verifier, "hex"), Buffer.from(verifier, "hex"))) throw new Unavailable();
   return invitation;
 }
 
-type InvitationCommand = CreateInvitation | ReissueInvitation | RevokeInvitation | AcceptInvitation;
+type SystemInvitationCommand = CreateSystemInvitation | ReissueSystemInvitation | RevokeSystemInvitation | AcceptSystemInvitation;
 
-export function decideInvitation(invitation: Invitation, command: ReissueInvitation): Extract<InvitationEvent, { type: "InvitationReissued" }>;
-export function decideInvitation(invitation: Invitation, command: InvitationCommand): InvitationEvent;
-export function decideInvitation(invitation: Invitation, command: InvitationCommand): InvitationEvent {
-  if (command.type === "AcceptInvitation") {
-    requirePendingInvitation(invitation, command.verifier, command.acceptedAt);
-    return { type: "InvitationAccepted", data: command.account };
+export function decideSystemInvitation(invitation: SystemInvitation, command: ReissueSystemInvitation): Extract<SystemInvitationEvent, { type: "SystemInvitationReissued" }>;
+export function decideSystemInvitation(invitation: SystemInvitation, command: SystemInvitationCommand): SystemInvitationEvent;
+export function decideSystemInvitation(invitation: SystemInvitation, command: SystemInvitationCommand): SystemInvitationEvent {
+  if (command.type === "AcceptSystemInvitation") {
+    requirePendingSystemInvitation(invitation, command.verifier, command.acceptedAt);
+    return { type: "SystemInvitationAccepted", data: command.account };
   }
-  if (command.type === "CreateInvitation") {
+  if (command.type === "CreateSystemInvitation") {
     if (invitation) throw new ConflictingId();
     const { type, ...data } = command;
-    return { type: "InvitationCreated", data };
+    return { type: "SystemInvitationCreated", data };
   }
   if (!invitation || invitation.account || invitation.revoked) throw new Unavailable();
-  if (command.type === "RevokeInvitation") {
+  if (command.type === "RevokeSystemInvitation") {
     if (invitationStatus(invitation, command.revokedAt) !== "Pending") throw new Unavailable();
-    return { type: "InvitationRevoked", data: { revokedAt: command.revokedAt.toISOString() } };
+    return { type: "SystemInvitationRevoked", data: { revokedAt: command.revokedAt.toISOString() } };
   }
   const { type, ...data } = command;
-  return { type: "InvitationReissued", data: { ...data, issue: invitation.issue + 1 } };
+  return { type: "SystemInvitationReissued", data: { ...data, issue: invitation.issue + 1 } };
 }

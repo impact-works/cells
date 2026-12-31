@@ -6,8 +6,6 @@
   "scripts": {
     "test": "cd ../.. && cucumber-js --config packages/acceptance/cucumber.mjs",
     "test:browser": "node --import tsx --test browser.test.ts",
-    "test:group-host": "node --import tsx --test group-host-live.test.ts",
-    "test:demo": "node --import tsx --test demo-live.test.ts",
     "test:atproto": "node --import tsx --test atproto-live.test.ts"
   },
   "devDependencies": {

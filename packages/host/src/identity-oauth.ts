@@ -15,7 +15,7 @@ import type { ExistingOAuth } from "./identity.js";
 const target = new URLSearchParams({ aud: audience });
 export const creationScope = `atproto rpc:${provisionMethod}?${target} rpc:${approveMethod}?${target}`;
 
-export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`, group = false) {
+export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`, group?: "creation" | "publication") {
   const safeFetch = createSafeFetch();
   // The OAuth client supplies a Request with no separate redirect option.
   const fetch: typeof globalThis.fetch = (input, init) => safeFetch(input, { redirect: "manual", ...init });
@@ -36,7 +36,7 @@ export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`, grou
   };
   const states = new MemoryStore<string, StoredState>({ ttl: 10 * 60 * 1000, ttlAutopurge: true });
   const sessions = new MemoryStore<string, StoredSession>({ ttl: 600_000, ttlAutopurge: true });
-  const scope = group ? creationScope : "atproto";
+  const scope = group === "publication" ? `atproto rpc:${approveMethod}?${target}` : group ? creationScope : "atproto";
   const client = new OAuthClient({
     metadata: { redirect_uris: [redirect], scope },
     fetch,

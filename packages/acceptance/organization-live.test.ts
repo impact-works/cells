@@ -10,7 +10,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { chromium } from "playwright";
+import { chromium, type Page } from "playwright";
 import { loadConfig, saveConfig } from "../host/src/group-host.js";
 import { importJWK } from "jose";
 import { groupHostProof } from "../host/src/group-host-oauth.js";
@@ -21,7 +21,7 @@ test("a founder can create and read private history on the local Group Host", as
   t.after(() => rm(directory, { recursive: true, force: true }));
   const response = await fetch("http://127.0.0.1:2583/xrpc/com.atproto.server.createSession", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ identifier: "bryan.test", password: "cells-demo-bryan" }),
+    body: JSON.stringify({ identifier: "bryan.test", password: "cells-local-bryan" }),
   });
   assert.equal(response.status, 200);
   const { did, accessJwt } = await response.json();
@@ -33,7 +33,7 @@ test("a founder can create and read private history on the local Group Host", as
   const { atproto } = await openGroupHost(file);
   const store = openAtprotoStreamStore(atproto);
   const id = randomUUID();
-  const event = { type: "OrganizationCreated" as const, data: { id, name: "Wildflower", accountId: randomUUID() } };
+  const event = { type: "OrganizationCreated" as const, data: { id, name: "Wildflower", accountId: randomUUID(), creatorDid: did } };
   await store.append("Organization-" + id, 0n, event);
   assert.deepEqual((await store.read("Organization-" + id)).events, [event]);
   const { repo, collection, space, origin } = connection;
@@ -53,9 +53,9 @@ test("a founder can create and read private history on the local Group Host", as
     assert.doesNotMatch(body, /Wildflower/);
     assert.ok(!body.includes(did));
   }
-  const legacy = await independent(repo, space, did, accessJwt);
-  assert.deepEqual(legacy.databases, [{ id: databaseId, name: "Early", accountId: event.data.accountId, tables: [] }]);
-  assert.deepEqual(legacy.organization, { id, name: "Wildflower" });
+  const history = await independent(repo, space, did, accessJwt);
+  assert.deepEqual(history.databases, [{ id: databaseId, name: "Early", accountId: event.data.accountId, did, tables: [] }]);
+  assert.deepEqual(history.organization, { id, name: "Wildflower" });
 });
 
 const run = promisify(execFile);
@@ -66,7 +66,7 @@ async function invitation(address: string) {
   const response = await fetch(inbox + "messages");
   const { messages } = await response.json();
   const message = messages.find((m: { To: { Address: string }[] }) => m.To[0]?.Address === address);
-  assert.ok(message, "Missing Invitation");
+  assert.ok(message, "Missing System invitation");
   const { Text } = await (await fetch(inbox + "message/" + message.ID)).json();
   return Text.split("\n")[2].trim();
 }
@@ -94,8 +94,8 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   async function start() {
     const client = new Client({ name: "test", version: "1" });
     await client.connect(new StdioClientTransport({
-      command: process.execPath, args: ["--import", "tsx", "scripts/organizations.mjs", "serve-test"],
-      env: { PATH: process.env.PATH!, HOME: root, CELLS_TEST_EMAIL: email, CELLS_SYSTEM_ADMIN_DID: admin },
+      command: process.execPath, args: ["--import", "tsx", "packages/host/src/join.ts", "--mcp"],
+      env: { PATH: process.env.PATH!, HOME: root, CELLS_DATA_DIR: root, CELLS_SYSTEM_OPERATOR_DID: operator },
     }));
     t.after(() => client.close());
     return client;
@@ -108,13 +108,13 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
     assert.equal(response.status, 200);
     return response.json();
   }
-  const admin = (await login("matt.test", "cells-demo-matt")).did;
+  const operator = (await login("matt.test", "cells-local-matt")).did;
   let client = await start();
   const browser = await chromium.launch({ executablePath: process.env.CELLS_CHROMIUM_EXECUTABLE });
   t.after(() => browser.close());
-  const context = await browser.newContext();
+  const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   const page = await context.newPage();
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(20_000);
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
   async function create(entity: string, name: string) {
     await page.getByRole("button", { name: "Create " + entity }).click();
@@ -127,6 +127,46 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
     return result.structuredContent as Record<string, unknown>;
   }
 
+  async function connect(identifier: string, password: string) {
+    await page.goto(String((await tool("sign_in")).url));
+    await page.getByLabel("Handle or email").fill(identifier);
+    await page.getByLabel("Password").fill(password);
+    await click("Sign in");
+    await click("Approve connection");
+    await page.getByText("Connection approved").waitFor();
+  }
+  async function publish() {
+    await click("Publish");
+    const review = page.getByRole("dialog");
+    await review.getByText("Private Database — " + database, { exact: true }).waitFor();
+    await review.getByText("Published by " + name, { exact: false }).waitFor();
+    await review.getByRole("button", { name: "Publish" }).click();
+    await click("Copy link");
+    await page.getByRole("button", { name: "Copied" }).waitFor();
+    return page.evaluate(() => navigator.clipboard.readText());
+  }
+  async function add(value: string) {
+    await click("Add record");
+    const draft = page.getByLabel("Record name");
+    await draft.fill(value);
+    await draft.press("Enter");
+    await page.getByRole("cell", { name: value, exact: true }).waitFor();
+  }
+  async function read(tab: Page, link: string, title: string, rows: string[]) {
+    await tab.goto(link);
+    await tab.getByRole("heading", { name: title, exact: true }).waitFor();
+    await tab.getByText("Published by " + name, { exact: true }).waitFor();
+    await tab.getByRole("columnheader", { name: "Name" }).waitFor();
+    assert.deepEqual(await tab.getByRole("cell").allTextContents(), rows);
+    assert.equal(await tab.locator("button, input, textarea, nav, [contenteditable]").count(), 0);
+    assert.ok(!(await tab.locator("body").innerText()).includes(database));
+  }
+  await connect("matt.test", "cells-local-matt");
+  assert.deepEqual((await tool("list_system_invitations")).invitations, []);
+  await tool("create_system_invitation", { email });
+  const bryanEmail = "bryan-" + randomUUID() + "@example.test";
+  await tool("create_system_invitation", { email: bryanEmail });
+  await tool("sign_out");
   await page.goto(await invitation(email));
   await click("Continue with email");
   await page.getByLabel("Password").fill(password);
@@ -142,6 +182,35 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   await page.getByText("No Tables yet").waitFor();
   const url = page.url();
   const databaseId = new URL(url).pathname.split("/")[4]!;
+  const path = { organizationId, databaseId };
+  await create("Table", "Hills");
+  await add("Pine Ridge");
+  const bookmark = page.url();
+  const hills = { ...path, tableId: new URL(bookmark).pathname.split("/")[6]! };
+  const link = await publish();
+  assert.ok(link.startsWith(home + "/") && link.endsWith("/views/hills"));
+  const nina = await browser.newPage();
+  await read(nina, link, "Hills", ["Pine Ridge"]);
+  const clara = await context.newPage();
+  await read(clara, link, "Hills", ["Pine Ridge"]);
+  await clara.close();
+  await create("Table", "Bus stops");
+  const stopsLink = await publish();
+  assert.notEqual(stopsLink, link);
+  await read(nina, stopsLink, "Bus stops", []);
+  await add("Library");
+  await page.reload();
+  await page.getByText("Published", { exact: true }).waitFor();
+  await read(nina, stopsLink, "Bus stops", ["Library"]);
+  const stops = { ...path, tableId: new URL(page.url()).pathname.split("/")[6]! };
+  await page.getByRole("link", { name: "Hills" }).click();
+  await page.getByRole("cell", { name: "Pine Ridge" }).dblclick();
+  await page.getByLabel("Record name").fill("Pine Summit");
+  await page.getByLabel("Record name").press("Enter");
+  await page.getByRole("cell", { name: "Pine Summit" }).waitFor();
+  await page.reload();
+  await page.getByText("Published", { exact: true }).waitFor();
+  await read(nina, link, "Hills", ["Pine Summit"]);
   await page.goto(home);
   await click("Sign out");
   await page.getByLabel("Email").waitFor();
@@ -149,48 +218,52 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
 
   const project = process.env.CELLS_TEST_PROJECT;
   if (project) {
-    assert.match(project, /^cells-008-test-[0-9a-f-]+$/);
-    const compose = ["compose", "-p", project, "-f", "demo/organizations.compose.yaml"];
+    assert.match(project, /^cells-009-test-[0-9a-f-]+$/);
+    const compose = ["compose", "-p", project, "-f", "compose.yaml"];
     await run("docker", [...compose, "down"]);
     await run("docker", [...compose, "up", "--wait", "--wait-timeout", "90"]);
   }
   const { did, accessJwt } = await login(email, password);
-  const grantFile = root + "/.cells/organizations/join.sqlite.organizations/" + organizationId + ".json";
+  const grantFile = root + "/join.sqlite.organizations/" + organizationId + ".json";
   const grant = await loadConfig(grantFile);
   const discovered = await independent(grant.repo, grant.space, did, accessJwt);
+  const tables = [{ id: hills.tableId, name: "Hills" }, { id: stops.tableId, name: "Bus stops" }];
   assert.deepEqual(discovered, {
     organization: { id: organizationId, name },
-    databases: [{ id: databaseId, name: database, accountId: account.id, did, tables: [] }],
+    databases: [{ id: databaseId, name: database, accountId: account.id, did, tables }],
   });
 
   client = await start();
+  await read(nina, link, "Hills", ["Pine Summit"]);
+  const published = await tool("read_public_view", { path: new URL(link).pathname });
+  const otherView = await tool("read_public_view", { path: new URL(stopsLink).pathname });
+  assert.notEqual(published.collection, otherView.collection);
+  assert.notEqual(published.uri, otherView.uri);
+  assert.deepEqual((published.rows as { name: string }[]).map(row => row.name), ["Pine Summit"]);
+  await tool("open_table", hills, true);
   await page.goto(home);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await click("Sign in");
   await page.getByRole("link", { name: database }).click();
-  await page.getByText("No Tables yet").waitFor();
+  await page.getByRole("link", { name: "Hills" }).waitFor();
   assert.equal(page.url(), url);
   const opened = await context.newPage();
-  await opened.goto(url);
-  await opened.getByText("No Tables yet").waitFor();
+  await opened.goto(bookmark);
+  await opened.getByRole("cell", { name: "Pine Summit" }).waitFor();
   const draft = await context.newPage();
   await draft.goto(home);
   await draft.getByRole("button", { name: "Create Organization" }).click();
   await draft.getByLabel("Name", { exact: true }).fill("Clara’s unfinished form");
 
-  await page.goto(String((await tool("sign_in")).url));
-  await page.getByLabel("Handle or email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await click("Sign in");
-  await click("Approve connection");
-  await page.getByText("Connection approved").waitFor();
-  const path = { organizationId, databaseId };
-  assert.deepEqual(await tool("list_tables", path), { type: "ListTables", databaseName: database, tables: [] });
-  await page.goto(await invitation("bryan@example.test"));
+  await connect(email, password);
+  assert.deepEqual(await tool("list_tables", path), { type: "ListTables", databaseName: database, tables });
+  assert.equal((await tool("get_publication_status", hills)).url, link);
+  assert.match(JSON.stringify(await tool("open_table", hills)), /Pine Summit/);
+  await page.goto(await invitation(bryanEmail));
   await click("Continue with an existing AT Protocol account");
   await page.getByLabel("Handle", { exact: true }).fill("bryan.test");
-  await page.getByLabel("Demo password").fill("cells-demo-bryan");
+  await page.getByLabel("Local password").fill("cells-local-bryan");
   await click("Sign in");
   await click("Join Cells");
   await page.getByText("No Organizations yet").waitFor();
@@ -201,18 +274,36 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   await page.getByText("No Organizations yet").waitFor();
   await page.goto(url);
   await page.getByText("Database unavailable").waitFor();
+  await page.goto(bookmark);
+  await page.getByText("Table unavailable").waitFor();
   await page.goto(home);
   await create("Organization", name);
   await page.getByText("No Databases yet").waitFor();
   const bryanId = new URL(page.url()).pathname.split("/")[2]!;
   assert.notEqual(bryanId, organizationId);
   assert.equal(await page.locator("nav a").count(), 1);
-  await opened.getByText("No Tables yet").waitFor({ state: "detached", timeout: 3000 });
+  await opened.getByRole("cell", { name: "Pine Summit" }).waitFor({ state: "detached", timeout: 3000 });
   assert.ok(!(await opened.locator("body").innerText()).includes(database));
+  await create("Database", database);
+  await page.getByRole("link", { name: database }).click();
+  await create("Table", "Hills");
+  await add("Bryan’s lookout");
+  const otherLink = await publish();
+  assert.equal(otherLink, link.replace("/views/", "2/views/"));
+  await read(nina, otherLink, "Hills", ["Bryan’s lookout"]);
+  await read(nina, link, "Hills", ["Pine Summit"]);
   await tool("list_databases", { organizationId: bryanId }, true);
   assert.deepEqual((await tool("list_organizations")).organizations, [{ id: organizationId, name }]);
   assert.equal((await tool("list_tables", path)).databaseName, database);
 
+  await tool("sign_out");
+  await connect("bryan.test", "cells-local-bryan");
+  await tool("open_table", hills, true);
+  await tool("add_record", { ...hills, id: randomUUID(), name: "Unauthorized" }, true);
+
+  await tool("sign_out");
+  await connect(email, password);
+  assert.doesNotMatch(JSON.stringify(await tool("open_table", hills)), /Unauthorized/);
   const current = await loadConfig(grantFile);
   const key = await importJWK(current.key, "ES256");
   assert.ok(key instanceof CryptoKey);
@@ -232,7 +323,6 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   assert.deepEqual((await tool("get_account")).organizations, [other]);
   await tool("sign_out");
   await tool("list_tables", path, true);
-
   await page.route("**/api/query", route => route.fulfill({ status: 503 }));
   await page.goto(home);
   await page.getByText("Couldn’t open Cells").waitFor();

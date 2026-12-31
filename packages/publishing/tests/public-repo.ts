@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import type { PublicDestination } from "@cells/application";
-import { nclt as organization, roomCollection, roomsPath } from "@cells/publishing/nclt";
+import { nclt as organization, roomCollection, roomsPath } from "./nclt.js";
 export { organization, roomCollection, roomsPath };
 export const schemaCollection = "com.atproto.lexicon.schema";
 
@@ -76,10 +76,10 @@ export async function publicRepoFixture() {
       const chunks = [];
       for await (const chunk of request) chunks.push(chunk);
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-      if (body.repo !== repo || (body.collection !== roomCollection && body.collection !== schemaCollection)) {
+      if (body.repo !== repo || (!body.collection.startsWith("social.cells.") && body.collection !== schemaCollection)) {
         return send(403, { error: "ScopeMissing" });
       }
-      if (isPut && body.collection !== roomCollection) return send(403, { error: "ScopeMissing" });
+      if (isPut && !body.collection.includes(".views.")) return send(403, { error: "ScopeMissing" });
       if (controls.blocked) return send(503, { error: "Unavailable" });
       await controls.beforeWrite?.();
       const current = records.get(`${body.collection}/${body.rkey}`);
@@ -126,9 +126,14 @@ export async function publicRepoFixture() {
     readEndpoint(nsid: string, params: Record<string, string> = {}) {
       return fetch(`${origin}/xrpc/${nsid}?${new URLSearchParams({ repo, ...params })}`);
     },
+    putView() {
+      put("social.cells.view", createHash("sha256").update(roomCollection).digest("hex"),
+        { $type: "social.cells.view", name: "Rooms", publisher: "NCLT", collection: roomCollection });
+    },
     async yaml() {
-      const reader = fileURLToPath(new URL("../../../scripts/rooms-yaml.mjs", import.meta.url));
-      return (await promisify(execFile)(process.execPath, [reader, origin, repo, roomCollection], { timeout: 8_000 })).stdout;
+      const reader = fileURLToPath(new URL("../../../examples/view-yaml.mjs", import.meta.url));
+      return (await promisify(execFile)(process.execPath, [reader, origin,
+        `at://${repo}/social.cells.view/${createHash("sha256").update(roomCollection).digest("hex")}`], { timeout: 8_000 })).stdout;
     },
     async close() {
       await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

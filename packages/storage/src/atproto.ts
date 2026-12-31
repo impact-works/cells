@@ -4,7 +4,7 @@ import { emmettStreams } from "./emmett.js";
 
 export function atprotoConfigFromEnv(env: NodeJS.ProcessEnv = process.env): AtprotoEventStoreOptions {
   const { CELLS_ATPROTO_PDS: pds, CELLS_ATPROTO_SPACE: space, CELLS_ATPROTO_REPO: repo,
-    CELLS_ATPROTO_ACCESS_TOKEN: token, CELLS_ATPROTO_COLLECTION: collection = "dev.cells.event" } = env;
+    CELLS_ATPROTO_ACCESS_TOKEN: token, CELLS_ATPROTO_COLLECTION: collection = "social.cells.event" } = env;
   if (!pds || !space || !repo || !token) throw new Error("Incomplete Cells AT Protocol connection");
   return {
     pds, space, repo, collection,

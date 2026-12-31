@@ -5,8 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/delivery.ts",
-    "./rooms": "./src/rooms.mjs",
-    "./nclt": "./src/nclt.ts",
+    "./records": "./src/records.mjs",
     "./testing": "./tests/public-repo.ts",
     "./testing/rooms": "./tests/rooms.ts"
   },

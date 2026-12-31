@@ -18,7 +18,7 @@ export class ConflictingId extends Error {
 
 export class LegacyOrganizationStream extends Error {
   constructor() {
-    super("This Cells store contains legacy mixed Organization history. Start Cells with a fresh demo store.");
+    super("This Cells store contains legacy mixed Organization history. Start Cells with a fresh store.");
   }
 }
 

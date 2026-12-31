@@ -24,7 +24,7 @@ async function within<T>(work: Promise<T>, milliseconds: number, action: string)
 }
 
 async function startHost(file: string, account: TestAccount, port = "0", repo?: PublicRepoFixture) {
-  const entry = repo ? "./publishing-host.ts" : "@cells/host/http";
+  const entry = "./publishing-host.ts";
   const launcher = fileURLToPath(import.meta.resolve(entry));
   const child = spawn(process.execPath, ["--import", "tsx", launcher, file, account, port], {
     env: { ...process.env, CELLS_STORAGE: "sqlite", ...repo?.env },
@@ -263,7 +263,7 @@ export async function openBrowser(viewport: ViewportSize = { width: 1440, height
 
   async function assertSummary(preview: PublicationPreview) {
     await review().getByRole("heading", { name: `Publish the ${preview.tableName} Default View?` }).waitFor();
-    await review().getByText(`${preview.organizationName} · ${preview.databaseName}`, { exact: true }).waitFor();
+    await review().getByText(`Private Database — ${preview.databaseName}`, { exact: true }).waitFor();
     await review().getByText(preview.message, { exact: true }).waitFor();
   }
 
