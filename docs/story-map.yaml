@@ -192,7 +192,7 @@ slices:
           scope: Use app.cells.social and a real inbox.
         - story: View and edit an Organization’s handle
           examples: [Wildflower, '606']
-          scope: An Organization administrator can see the handle Cells generated and change it to an available one.
+          scope: An Organization administrator can view the generated handle on the Organization settings page and change it to an available one.
         - story: Invite an Organization administrator
           examples: [Wildflower]
           scope: Send an Organization invitation through the UI or MCP under the same rules.
@@ -236,6 +236,13 @@ slices:
           examples: [Wildflower, '606']
   - title: Unassigned
     stories:
+      Set up:
+        - story: Open an Organization at a readable address
+          examples: [Wildflower]
+          scope: Cells generates a readable AT Protocol handle from the Organization name at creation. An administrator can bookmark the Organization using the same readable name.
+        - story: Return from a Database to its Organization
+          examples: [Wildflower]
+          scope: An administrator can follow the Organization name in the Database header to see its other Databases, even after opening a bookmarked Table.
       Choose who sees what:
         - story: Inspect an Organization’s AT Protocol records and Permissions
           examples: [Wildflower]
@@ -324,7 +331,13 @@ examples: |-
 
   **009 · Readable namespaces · Example.** Clara’s Wildflower publishes **Hills** first. Its row Lexicon is `social.cells.wildflower.views.hills`. When Bryan’s Wildflower publishes **Hills**, Cells assigns `social.cells.wildflower2.views.hills`. Clara’s original name stays in use for her View.
 
-  **Deferred · View and edit an Organization’s handle · Proposed example.** Clara looks up the handle Cells generated for her Wildflower. She tries a handle already in use by Bryan’s Wildflower. Her original handle stays in place until she chooses an available one. Nina can still open the original **Hills** link after the change.
+  **Readable Organization addresses · Founder decision.** Clara enters only **Wildflower**. Cells generates a readable handle automatically, with no extra step. The handle may reveal the Organization’s name before first publication. Membership and Database contents remain private by default. An Organization administrator can change the handle later in Organization settings.
+
+  **Wildflower · Proposed addresses.** Clara’s Organization gets `wildflower.cells.social` and opens at `https://cells.social/wildflower`. Bryan creates another Wildflower and gets `wildflower2.cells.social` and `https://cells.social/wildflower2`. Opening Clara’s address as Bryan gives him no access to her Databases.
+
+  **Database navigation · Founder decision.** Clara opens **Hills** from a bookmark. On desktop the header shows **Wildflower › Wildflower Ski Days** as a breadcrumb. On a phone, **← Wildflower** sits above **Wildflower Ski Days**. In both layouts, following **Wildflower** opens the dashboard with Wildflower selected.
+
+  **Deferred · View and edit an Organization’s handle · Proposed example.** Clara opens Wildflower’s settings to see the handle Cells generated. She tries a handle already in use by Bryan’s Wildflower. Her original handle stays in place until she chooses an available one. Nina can still open the original **Hills** link after the change.
 
   **Deferred · Naming a public View.** Clara publishes a View called **Ski hills** from **Hills – planning**. Later she renames the View to **Participating ski hills**. Nina’s original link still works. The Table name, View’s AT URI and public record IDs stay the same.
 
@@ -411,6 +424,8 @@ rules: |-
   - Cells generates the Organization’s handle automatically. First publication requires no handle choice or confirmation. Viewing and editing the handle in Cells is deferred.
   - Cells generates readable public Lexicon namespaces and adds numeric suffixes to resolve name collisions.
 
+  **Readable addresses · Future behaviour.** Generate the readable Organization handle at creation. This changes the opaque Group handle used in 008 and the name privacy rule in 009. Personal handles remain opaque.
+
   **009 · Rules**
 
   - Assign the readable namespace on first publication. Keep it stable if the Organization’s handle changes later.
@@ -455,6 +470,7 @@ rules: |-
   - The design assumes Cells runs its own PDS and Group Host. Cells handles hosting and private Spaces behind the scenes. People can sign up and accept invitations by email. Use fictional data until the [independent checks in E6](discovery/experiments.md#e6--can-other-tools-and-hosts-honour-the-rules-h11-h12-h17) pass. Only then can a trial with real private records begin.
 
 openQuestions: |-
+  - **Readable addresses.** If Bryan publishes before Clara, should his View use the name `wildflower2` already assigned at creation? When a handle changes in settings, which addresses should follow it and which must stay stable?
   - **010 · Delegated access (Matt and developers).** How should Cells apply the same command authorisation rules to browser and assistant requests? What, if anything, should OAuth scopes express beyond the existing checks? The earlier pair `cells:organizations:manage` and `cells:system:invitations:manage` is a proposal. The number, names and meaning of scopes remain open.
   - **Wildflower · Organization invitations (Matt).** If Bryan has no Cells Account yet, what should happen when Clara invites him to Wildflower during the invite-only pilot?
   - **Deferred · Multiple administrators.** When Bryan joins Wildflower, where should its private history record the link between each author’s Account and verified DID? Revisit this with Bryan’s first change. Keep the current author attribution in 009.
