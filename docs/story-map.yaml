@@ -10,7 +10,7 @@ summary: |-
 
   **[009 · One Cells application](iterations/009-one-cells-application/verification.md).** One local application has replaced the separate demos. Docker Compose runs the supporting services. Developers can start with an empty installation or seed Wildflower. Ubuntu checks covered restarts and repeat seeding. Matt tried the application on his Mac. The [Mac walkthrough](iterations/009-one-cells-application/verification.md#mac-walkthrough-and-limits) still needs the restart and grant checks.
 
-  **010 · Connect an assistant over HTTP · Founder direction.** Today an MCP client starts Cells over stdio. The next goal is for Claude Desktop to connect to an already running Cells application. Matt should be able to manage System invitations and Clara should be able to work in Wildflower, each with their own Permissions.
+  **[010 · Connect an assistant over HTTP](iterations/010-connect-an-assistant-over-http/design.md) · Approved.** Connect Claude Desktop to a running Cells application. Matt can manage System invitations and create NCLT. Clara can work in Wildflower. Each assistant works with the Permissions of the person who connected it. This iteration replaces stdio for both roles.
 
   **Later · Hosted pilot.** Run the same invite-only journey at `app.cells.social`. Defer hosting, DNS and outbound email delivery. Keep local setup in the public Cells repository. Decide where to maintain deployment infrastructure when planning the hosted pilot.
 
@@ -157,13 +157,16 @@ slices:
   - title: 010 · Connect an assistant over HTTP
     stories:
       Set up:
-        - story: System operator HTTP MCP access
+        - story: Sign in as the first System operator
+          examples: ['606']
+          scope: Get an Account without a System invitation and create my own Organization.
+        - story: Manage System invitations through my assistant
           examples: [Wildflower]
           scope: Connect Claude Desktop to the running Cells server to issue the first System invitation, check status, reissue and revoke.
       Use the changes:
-        - story: Organization administrator HTTP MCP access
+        - story: Work in my Organization through my assistant
           examples: [Wildflower]
-          scope: Connect Claude Desktop to work with my Organization’s Databases and Tables within my Permissions.
+          scope: Work with my Databases and Tables over HTTP. Disconnect the assistant and keep working in the browser.
   - title: Proposed follow-ons
     stories:
       Bring in records:
@@ -265,11 +268,17 @@ examples: |-
 
   **007 · System invitations · Founder decision.** Matt connects to the Cells MCP server as a System operator and asks Cells to invite Clara and Bryan separately. Cells emails each person a System invitation. Matt manages these invitations through MCP only. There is no administration UI or command-line tool. Being an Organization administrator alone does not let someone invite people to the pilot.
 
-  **010 · System operator HTTP MCP access · Proposed example.** Before anyone joins Cells, Matt connects Claude Desktop to the running development server through ngrok. He authorises Claude to manage System invitations, sends Clara the first one and checks its status. He can reissue or revoke a pending invitation. This authority alone cannot open Wildflower. After Matt disconnects Claude, it can no longer issue System invitations.
+  **010 · First sign-in · Founder decision and fictional example.** An empty installation identifies Matt as its System operator by DID. Matt signs in with his existing AT Protocol identity, gets an Account without an invitation and creates NCLT. When he returns through the other interface he sees the same Account and NCLT. Bryan has a valid AT Protocol identity but no Account or invitation. He cannot join this way.
+
+  **010 · System invitations · Proposed example.** Starting empty, Matt connects Claude Desktop to the running development server through ngrok. He asks Claude to send Clara the first System invitation and check its status. He can reissue or revoke a pending invitation. After Matt disconnects Claude, it can no longer issue System invitations.
+
+  **Proposed counterexample.** Clara administers Wildflower. She connects her assistant and asks it to invite Nina to join Cells. Cells refuses. Matt sees no new System invitation and Nina receives no new email, even if she already has a pending invitation.
 
   **Verification for the System operator story.** Compare the [System invitation scenarios](../features/join-cells.feature) with the existing [in-memory signup connection](../packages/acceptance/support/join.ts) and [live stdio test](../packages/acceptance/organization-live.test.ts). Check the first invitation, the boundary on private access and revocation through the running HTTP server.
 
-  **010 · Organization administrator HTTP MCP access · Proposed example.** Clara connects Claude Desktop to the same running Cells server. She can edit a Name in Wildflower’s **Hills** Table in her browser and authorise Claude to make the same edit. Bryan tries the same command with his own Account in the browser and through his assistant. Both attempts leave Clara’s data unchanged. Clara’s role alone cannot issue System invitations. After she disconnects Claude, its next request for her private data fails. Clara can still open **Hills** in her browser.
+  **010 · Organization administrator · Proposed example.** In seeded Wildflower, Clara asks Claude to change Pine Ridge to Pine Hill in **Hills** and sees the edit in her browser. Bryan can read the published View. His browser and his assistant cannot edit that same record or open **Kids**. Matt cannot open **Kids** either.
+
+  **010 · Assistant connection · Founder decision and fictional example.** Clara signs out of her browser and Cells restarts. Claude can still open **Kids**. Clara signs back in and disconnects Claude. Its next private request fails. Clara can still open **Kids** in her browser. If the connection expires first, Claude also loses access.
 
   **Verification for the Organization administrator story.** Compare the [Organization](../features/create-organization.feature) and [private Table](../features/private-table.feature) scenarios across the browser and MCP. Check the [in-memory Organization connection](../packages/acceptance/support/organization-fixture.ts), [stdio driver](../packages/acceptance/support/mcp.ts) and [live stdio test](../packages/acceptance/organization-live.test.ts) for coverage affected by the change. Verify allowed and refused commands through the running HTTP server.
 
@@ -395,11 +404,14 @@ rules: |-
   - After seven days a pending System invitation reads as **Expired** without a scheduled event. A System operator can reissue a pending or expired System invitation (`ReissueSystemInvitation` → `SystemInvitationReissued`), invalidating the previous link and starting a fresh seven days, or revoke a pending System invitation (`RevokeSystemInvitation` → `SystemInvitationRevoked`). **Accepted** and **Revoked** are final.
   - A System operator can list System invitations or inspect one through MCP. Show the current email submission separately. **Sent** means the email provider accepted it. **Failed** means submission failed. Neither confirms inbox delivery. Defer delivery and bounce notifications, automatic reminders and bulk invitations. Avoid tracking opens and clicks.
 
-  **010 · Both HTTP MCP stories · Founder direction**
+  **010 · Accounts and HTTP MCP · Founder direction**
 
   - For each story, assess the [shared scenarios](adrs/0005-share-cucumber-features.md) after 009 and decide which checks need HTTP and which can stay independent of transport.
-  - Use one Cells connector. Explain what an assistant can do before asking for consent. People can revoke access. New capabilities that expand an existing authorisation require fresh consent.
-  - Keep managing System invitations a separate opt-in for a verified System operator, including before anyone has joined. This permission alone grants no access to an Organization’s private data.
+  - Use one Cells connector. Once someone connects an assistant, Cells checks that person’s current Permissions on each request. Keep these rules in the application.
+  - An assistant stays connected until explicitly disconnected or its authorisation expires. Browser sign-out and Cells restarts leave the connection intact. Disconnecting one assistant leaves the browser and other connections intact.
+  - Cells adds no separate confirmation or scope picker for assistant access. Any confirmation for a specific action belongs to that action’s rules.
+  - On first successful sign-in, create a normal Account for the configured System operator without requiring a System invitation. Reuse any Account for that verified DID. Everyone else still needs a System invitation to join.
+  - The System operator can manage System invitations through MCP and create an Organization like anyone with an Account. This role alone grants no access to an Organization’s private data.
   - [Every UI capability must also be available through MCP](adrs/0001-share-one-application-package.md) under the same rules for equivalent authority. Sending an Organization invitation requires authority in that Organization. Only a System operator can issue a System invitation.
 
   **009 · Roles and invitations · Founder decision**
@@ -471,7 +483,6 @@ rules: |-
 
 openQuestions: |-
   - **Readable addresses.** If Bryan publishes before Clara, should his View use the name `wildflower2` already assigned at creation? When a handle changes in settings, which addresses should follow it and which must stay stable?
-  - **010 · Delegated access (Matt and developers).** How should Cells apply the same command authorisation rules to browser and assistant requests? What, if anything, should OAuth scopes express beyond the existing checks? The earlier pair `cells:organizations:manage` and `cells:system:invitations:manage` is a proposal. The number, names and meaning of scopes remain open.
   - **Wildflower · Organization invitations (Matt).** If Bryan has no Cells Account yet, what should happen when Clara invites him to Wildflower during the invite-only pilot?
   - **Deferred · Multiple administrators.** When Bryan joins Wildflower, where should its private history record the link between each author’s Account and verified DID? Revisit this with Bryan’s first change. Keep the current author attribution in 009.
   - **AT Protocol names.** The intended domain is `cells.social`. 009 uses `social.cells.private` and `social.cells.event`. Confirm domain ownership and Lexicon discovery before hosting.

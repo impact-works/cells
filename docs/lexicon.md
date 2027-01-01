@@ -22,10 +22,10 @@ Within a Database, [Table, Field and record IDs must be distinct](../packages/ap
 
 # Identity and Access
 
-Identity and Access covers joining Cells and signing in. People accept a System invitation to create an Account. [Sharing](#sharing) determines what that Account can do in each Organization.
+Identity and Access covers joining Cells and signing in. People normally accept a System invitation to create an Account. [Sharing](#sharing) determines what that Account can do in each Organization.
 
 - **Account** — The identity Cells checks for access to Organizations, tied to one verified AT Protocol DID in [007](story-map.yaml).
-- **System operator** — Someone authorised to run a Cells installation and manage System invitations, with no automatic access to any Organization’s private data.
+- **System operator** — Someone authorised to run a Cells installation and manage System invitations, with no automatic access to any Organization’s private data. In [010](iterations/010-connect-an-assistant-over-http/design.md) (planned), the operator gets an ordinary Account on first sign-in without needing a System invitation.
 - **System invitation** — A personal offer to create an Account on a Cells installation without granting membership in any Organization.
 
 # Sharing
