@@ -21,7 +21,7 @@ type PendingIdentity = {
   purpose: IdentityPurpose;
   expiresAt: number;
   authorization?: { state: string; issuer: string; did?: string };
-  review?: LocalIdentity & { review: string };
+  review?: ReturnType<ExistingIdentityAttempts["review"]>;
 };
 
 function post(url: string, body: object) {
@@ -99,7 +99,7 @@ export function createJoinAccounts(identity: Identity, {
       }
       if (!handle?.toLowerCase().endsWith(".test") || !password) throw new Unavailable();
       const verified = await verify(handle, password);
-      attempt.review = withProof({ ...verified, review: randomUUID() }, verified);
+      attempt.review = withProof({ ...verified, kind: purpose.kind, review: randomUUID() }, verified);
       attempts.set(token, attempt);
     },
     async callback(token, params) {
@@ -111,12 +111,14 @@ export function createJoinAccounts(identity: Identity, {
       delete attempt.authorization;
       const principal = session.parse(await oauth.complete(params));
       if (authorization.did && authorization.did !== principal.did) throw new Unavailable();
-      waiting(token).review = { ...principal, review: randomUUID() };
+      const kind = attempt.purpose.kind;
+      const needsInvitation = kind === "return" && !await identity.findAccount(principal.did);
+      waiting(token).review = { ...principal, kind: needsInvitation ? "not-joined" : kind, review: randomUUID() };
     },
     review(token) {
-      const { review, purpose } = waiting(token);
+      const { review } = waiting(token);
       if (!review) throw new Unavailable();
-      return { ...review, kind: purpose.kind };
+      return { ...review };
     },
     cancel(token, review) { consume(token, review); },
     async confirm(token, review) {

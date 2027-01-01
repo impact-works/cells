@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { accountChanges, displayAccount, request } from "./client.js";
+import { accountChanges, displayAccount, request, RequestError } from "./client.js";
 import { Workspace } from "./Workspace.js";
 import { EmptyOrganizations } from "./Home.js";
 import mark from "./icon.svg";
 
 type ProviderIdentity = { handle: string; did: string };
 type Review = (ProviderIdentity | { email: string }) & { review: string };
-type IdentityReviewResult = ProviderIdentity & { review: string; kind: "join" | "return" | "connection" };
+type IdentityReviewResult = ProviderIdentity & { review: string; kind: "join" | "return" | "connection" | "not-joined" };
 type IdentityRequest = { kind: "join"; link: string; challenge?: string } | { kind: "return" } | { kind: "connection"; challenge: string };
 type BrowserAccount = { id: string } & ({ email: string } | { handle: string });
 const currentRoute = () => location.pathname + location.hash;
@@ -317,8 +317,28 @@ function IdentityReview() {
     : <Heading>Checking sign-in…</Heading>;
   if (step.kind === "approved") return <Approved offerHome={step.offerHome} />;
 
-  const finish = (action: "confirm" | "cancel") =>
-    run("Couldn’t complete this sign-in. Open your System invitation or start sign-in again.", async () => {
+  const incomplete = "Couldn’t complete this sign-in. Open your System invitation or start sign-in again.";
+  const cancel = () => run(incomplete, async () => {
+    try {
+      await request("identity/cancel", { review: step.review });
+    } catch (error) {
+      // An expired or already consumed attempt has nothing left to cancel.
+      const returning = step.kind === "return" || step.kind === "not-joined";
+      if (!returning || !oauth() || !(error instanceof RequestError && error.status === 403)) throw error;
+    }
+    location.replace("/");
+  });
+  const cancelButton = <button className="secondary-button" disabled={busy} onClick={cancel}>Cancel</button>;
+  if (step.kind === "not-joined") return <>
+    <Heading>You haven’t joined Cells yet</Heading>
+    <IdentityDetails {...step} />
+    <p>To join with this account, open your System invitation link. If you don’t have one, ask for an invitation.</p>
+    {cancelButton}
+    {error && <p role="alert">{error}</p>}
+  </>;
+
+  const confirm = () =>
+    run(incomplete, async () => {
       if (step.kind === "join-approval") {
         await request("session/confirm", { challenge: step.challenge, review: step.review });
         setStep({ kind: "approved", offerHome: true });
@@ -326,9 +346,8 @@ function IdentityReview() {
       }
 
       const { challenge, connected } = await request<{ challenge?: string; connected?: boolean }>(
-        `identity/${action}`, { review: step.review });
-      if (action === "cancel") location.replace("/");
-      else if (challenge) {
+        "identity/confirm", { review: step.review });
+      if (challenge) {
         const review = await request<Review>("session/review-account", { challenge });
         setStep({ ...review, kind: "join-approval", challenge });
       } else if (connected) setStep({ kind: "approved", offerHome: false });
@@ -337,13 +356,13 @@ function IdentityReview() {
 
   return <>
     {step.kind === "join-approval" || step.kind === "connection" ?
-      <ConnectionApproval review={step} busy={busy} approve={() => void finish("confirm")} />
+      <ConnectionApproval review={step} busy={busy} approve={confirm} />
       : <>
         <Heading>{step.kind === "join" ? "Join with this account?" : "Sign in with this account?"}</Heading>
         <IdentityDetails {...step} />
         <div className="join-actions">
-          <button className="primary-button" disabled={busy} onClick={() => void finish("confirm")}>{step.kind === "join" ? "Join Cells" : "Sign in"}</button>
-          <button className="secondary-button" disabled={busy} onClick={() => void finish("cancel")}>Cancel</button>
+          <button className="primary-button" disabled={busy} onClick={confirm}>{step.kind === "join" ? "Join Cells" : "Sign in"}</button>
+          {cancelButton}
         </div>
       </>}
     {error && <p role="alert">{error}</p>}

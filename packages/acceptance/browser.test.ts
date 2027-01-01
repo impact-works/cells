@@ -10,7 +10,7 @@ import type { Page, Route, ViewportSize } from "playwright";
 import { createCells, Unavailable, type Command, type PublishView, type Query } from "@cells/application";
 import { assertAbsent, beginDraft, button, createNamed, editorFor, nameCellsFor, openBrowser, screenshot, tablePath } from "./support/browser.js";
 import { publicRepoFixture, roomsPath, type PublicRepoFixture } from "@cells/publishing/testing";
-import { joinFixture } from "./support/join.js";
+import { bryan, capture, claraDid, joinFixture } from "./support/join.js";
 import { openMcpClient } from "./support/mcp.js";
 
 async function session(t: TestContext, viewport?: ViewportSize, repo?: PublicRepoFixture) {
@@ -879,6 +879,63 @@ test("Bryan signs out without ending Clara’s browser session or Matt’s MCP a
   await driver.bryanSignOut();
   assert.equal((await driver.claraAccount())?.id, clara.id);
   assert.deepEqual((await driver.invitations()).map(({ status }) => status), ["Accepted", "Accepted"]);
+});
+
+async function openOAuthSignIn(t: TestContext, person: "Bryan" | "Clara") {
+  const issuer = "https://provider.example.test";
+  const fixture = await joinFixture(false, "browser", {
+    async start() {
+      const url = new URL("/api/identity/callback", fixture.origin());
+      url.search = new URLSearchParams({ state: "fictional", iss: issuer, code: "fictional-code" }).toString();
+      return { url, state: "fictional", issuer };
+    },
+    async complete() { return person === "Clara" ? { did: claraDid, handle: "clara.test" } : bryan; },
+  });
+  t.after(fixture.close);
+  if (person === "Clara") await fixture.setup.claraJoined();
+  else await fixture.setup.configureSystemOperator();
+  const browser = await chromium.launch({ executablePath: process.env.CELLS_CHROMIUM_EXECUTABLE });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  page.setDefaultTimeout(3000);
+  await page.goto(fixture.origin());
+  await button(page, "Continue with an existing AT Protocol account").click();
+  return page;
+}
+
+test("Bryan sees how to join immediately after OAuth without ever being offered Sign in", async t => {
+  const page = await openOAuthSignIn(t, "Bryan");
+  await page.addInitScript(() => {
+    if (location.pathname !== "/identity") return;
+    new MutationObserver(() => {
+      for (const element of document.querySelectorAll("h1, button")) {
+        if (["Sign in", "Sign in with this account?"].includes(element.textContent ?? "")) {
+          document.body.dataset.offeredSignIn = "yes";
+        }
+      }
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  await button(page, "Continue with Bluesky").click();
+  await page.waitForURL("**/identity");
+  await page.getByRole("heading", { name: /haven’t joined Cells yet/ }).waitFor();
+  assert.equal(await page.locator("body").getAttribute("data-offered-sign-in"), null);
+  assert.equal(await button(page, "Sign in").count(), 0);
+  await page.getByText(/open your System invitation link/i).waitFor();
+  await page.getByText(/ask for an invitation/i).waitFor();
+  await capture(page, "invitation-needed");
+  await button(page, "Cancel").click();
+  await page.getByRole("heading", { name: "Sign in to Cells" }).waitFor();
+});
+
+test("Clara can cancel a stale OAuth review after Sign in fails", async t => {
+  const page = await openOAuthSignIn(t, "Clara");
+  await button(page, "Continue with Bluesky").click();
+  await page.getByRole("heading", { name: "Sign in with this account?" }).waitFor();
+  await page.context().clearCookies({ name: "cells_identity_attempt" });
+  await button(page, "Sign in").click();
+  assert.match(await page.getByRole("alert").innerText(), /Couldn’t complete this sign-in/);
+  await button(page, "Cancel").click();
+  await page.getByRole("heading", { name: "Sign in to Cells" }).waitFor();
 });
 
 test("Clara can sign in to her assistant with email in OAuth mode", async (t) => {

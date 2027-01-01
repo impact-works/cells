@@ -175,6 +175,17 @@ test("Only the initiating browser can confirm the verified provider identity", a
   assert.equal((await identity.forPrincipal(matt).getSystemInvitation(invitation.id)).status, "Pending");
 
   providerIdentity = bryan;
+  const firstVisit = await start("return");
+  assert.equal((await send("/api/identity/review", {}, firstVisit)).status, 403);
+  assert.equal((await callback(firstVisit)).headers.get("location"), "/identity");
+  const firstReview = await (await send("/api/identity/review", {}, firstVisit)).json();
+  assert.equal(firstReview.kind, "not-joined");
+  const refused = await send("/api/identity/confirm", { review: firstReview.review }, firstVisit);
+  assert.equal(refused.status, 403);
+  assert.equal(cookiePair(refused, "cells_join_session"), undefined);
+  assert.equal((await send("/api/identity/review", {}, firstVisit)).status, 403);
+  assert.equal(await identity.findAccount(bryan.did), undefined);
+
   const retry = await start("join");
   assert.equal((await callback(retry)).headers.get("location"), "/identity");
   assert.equal((await callback(retry)).headers.get("location"), "/identity?failed");
@@ -189,6 +200,7 @@ test("Only the initiating browser can confirm the verified provider identity", a
   providerIdentity = { ...bryan, handle: "bryan-renamed.example.test" };
   assert.equal((await callback(returning)).headers.get("location"), "/identity");
   const returnedReview = await (await send("/api/identity/review", {}, returning)).json();
+  assert.equal(returnedReview.kind, "return");
   assert.equal(returnedReview.handle, providerIdentity.handle);
   const returned = await send("/api/identity/confirm", { review: returnedReview.review }, returning);
   assert.equal(returned.status, 200);

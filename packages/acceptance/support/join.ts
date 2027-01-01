@@ -16,7 +16,7 @@ export const claraEmail = "clara@example.test";
 export const bryan = { did: "did:plc:fictionalbryan", handle: "bryan.test" };
 const bryanEmail = "bryan@example.test";
 const bryanPassword = "cells-local-bryan";
-const claraDid = "did:plc:fictionalclara";
+export const claraDid = "did:plc:fictionalclara";
 const password = "fictional-password";
 
 export interface JoinDriver {
@@ -39,7 +39,7 @@ export interface JoinDriver {
   bryanReturn(): Promise<void>;
 }
 
-async function capture(page: Page, state: string) {
+export async function capture(page: Page, state: string) {
   if (!process.env.CELLS_SCREENSHOTS) return;
   await page.setViewportSize({ width: 1440, height: 900 });
   await screenshot(page, `desktop-${state}`);
@@ -139,6 +139,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
 
     return {
       inbox,
+      origin,
       setup,
       async start(): Promise<JoinDriver> {
         if (!profile) {

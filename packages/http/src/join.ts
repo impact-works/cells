@@ -22,7 +22,7 @@ export interface ExistingIdentityAttempts {
   oauth: boolean;
   start(token: string, purpose: IdentityPurpose, credentials: { handle?: string; password?: string }): Promise<URL | undefined>;
   callback(token: string, params: URLSearchParams): Promise<void>;
-  review(token: string): ProviderIdentity & { kind: IdentityPurpose["kind"]; review: string };
+  review(token: string): ProviderIdentity & { kind: IdentityPurpose["kind"] | "not-joined"; review: string };
   cancel(token: string, review: string): void;
   confirm(token: string, review: string): Promise<
     | { kind: "join"; account: JoinAccount; challenge?: string }
