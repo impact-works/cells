@@ -24,8 +24,8 @@ async function fixture() {
   const origin = "http://127.0.0.1:" + address.port;
   const resource = origin + "/mcp";
   let time = Date.now();
-  const open = () => assistantAccess({
-    file: join(dir, "connections.sqlite"), origin, browser: "http://127.0.0.1:4175", now: () => time,
+  const open = (issuer = origin) => assistantAccess({
+    file: join(dir, "connections.sqlite"), origin: issuer, browser: "http://127.0.0.1:4175", now: () => time,
     clients: [{ id: client_id, name: "Claude", redirect: redirect_uri },
       { id: "other", name: "Other", redirect: "https://other.example.test/return" }],
   });
@@ -61,7 +61,7 @@ async function fixture() {
   return {
     get access() { return access; }, origin, resource, authorize, approve, post,
     advance(ms: number) { time += ms; },
-    restart() { access.close(); access = open(); },
+    restart(issuer = origin) { access.close(); access = open(issuer); },
     async [Symbol.asyncDispose]() {
       access.close();
       server.close();
@@ -139,4 +139,17 @@ test("Cancelling, waiting too long or revoking leaves no usable grant", async ()
   f.advance(30 * 86_400_000);
   assert.deepEqual(f.access.list(clara.id), []);
   assert.equal((await f.post({ grant_type: "refresh_token", refresh_token: active.refresh_token, resource: f.resource })).status, 400);
+});
+
+test("The owner can disconnect a previous tunnel without accepting credentials issued for it", async () => {
+  await using f = await fixture();
+  const grant = await (await f.post(await f.approve())).json();
+  f.restart("https://tunnel.example.test");
+  assert.equal(f.access.authenticate(grant.access_token), undefined);
+  const [prior] = f.access.list(clara.id);
+  assert.ok(prior);
+  f.access.disconnect(clara.id, prior.id);
+  f.restart();
+  assert.equal(f.access.authenticate(grant.access_token), undefined);
+  assert.equal((await f.post({ grant_type: "refresh_token", refresh_token: grant.refresh_token })).status, 400);
 });

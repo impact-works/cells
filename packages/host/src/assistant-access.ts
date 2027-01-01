@@ -160,14 +160,14 @@ export function assistantAccess({ file, origin, browser, clients = [claude], now
     authenticate, active,
     list(account: string) {
       prune();
-      return db.prepare("SELECT id,client,created,expires FROM assistants WHERE account=? AND resource=? ORDER BY created DESC")
-        .all(account, resource.href).map(row => ({
+      return db.prepare("SELECT id,client,created,expires FROM assistants WHERE account=? ORDER BY created DESC")
+        .all(account).map(row => ({
           id: String(row.id), name: clients.find(c => c.id === row.client)?.name ?? "Assistant",
           createdAt: new Date(Number(row.created)).toISOString(), expiresAt: new Date(Number(row.expires)).toISOString(),
         }));
     },
     disconnect(account: string, id: string) {
-      if (!db.prepare("SELECT 1 FROM assistants WHERE id=? AND account=? AND resource=?").get(id, account, resource.href)) throw new Unavailable();
+      if (!db.prepare("SELECT 1 FROM assistants WHERE id=? AND account=?").get(id, account)) throw new Unavailable();
       forget(id);
     },
     close() { db.close(); people.clear(); codes.clear(); pending.clear(); },
