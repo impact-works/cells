@@ -5,28 +5,18 @@ import { createReply, toolInputOptions, type ReportFailure } from "./reply.js";
 import { registerCellsTools } from "./tools.js";
 
 export interface SystemInvitationConnection {
-  startSignIn(path?: "/connect" | "/connect/join"): string;
+  connections?(): { id: string; name: string; createdAt: string; expiresAt: string; current: boolean }[];
+  disconnect?(id: string): void;
   principal(): (VerifiedPrincipal & { email?: string }) | undefined;
   signOut(): void;
 }
 
-export function createSystemInvitationMcpServer(identity: Identity, connection: SystemInvitationConnection, reportFailure: ReportFailure, cells?: AccountCells) {
+export function createSystemInvitationMcpServer(identity: Identity, connection: SystemInvitationConnection | undefined, reportFailure: ReportFailure, cells?: AccountCells) {
   const server = new McpServer({ name: "cells", version: "0.0.0" });
-  const operator = () => identity.forPrincipal(connection.principal());
   const reply = createReply(reportFailure, (error) =>
     error instanceof SystemInvitationDeliveryUnknown ? error.message : undefined);
 
-  const setupReply = createReply(reportFailure, () => "Couldn’t finish setting up the Organization.");
-
   if (cells) {
-    async function signedIn() {
-      const principal = connection.principal();
-      if (!principal || !cells) throw new Unavailable();
-      const account = await identity.findAccount(principal.did);
-      if (!account || principal !== connection.principal()) throw new Unavailable();
-      return cells(account, () => principal === connection.principal(), principal);
-    }
-    registerCellsTools(server, signedIn, reply, setupReply);
     server.registerTool("read_public_view", {
       description: "Read a published View by its link path without signing in.",
       inputSchema: z.strictObject({ path: z.string().min(1) }, toolInputOptions),
@@ -35,14 +25,35 @@ export function createSystemInvitationMcpServer(identity: Identity, connection: 
       return cells.readPublic(path);
     }));
   }
-  server.registerTool("sign_in", {
-    description: "Open a browser to sign in and approve this assistant connection.",
+  if (!connection) return server;
+  const operator = () => identity.forPrincipal(connection.principal());
+  const setupReply = createReply(reportFailure, () => "Couldn’t finish setting up the Organization.");
+
+  if (cells) {
+    const signedIn = async () => {
+      const principal = connection.principal();
+      if (!principal || !cells) throw new Unavailable();
+      const account = await identity.findAccount(principal.did);
+      if (!account || principal !== connection.principal()) throw new Unavailable();
+      return cells(account, () => principal === connection.principal(), principal);
+    };
+    registerCellsTools(server, signedIn, reply, setupReply);
+  }
+  server.registerTool("list_connections", {
+    description: "List this Account’s connected assistants, including this connection.",
     inputSchema: z.strictObject({}, toolInputOptions),
-  }, () => reply("sign_in", async () => ({ url: connection.startSignIn() })));
-  server.registerTool("join", {
-    description: "Open a browser to join Cells and approve this assistant connection. Keep the personal System invitation link in the browser.",
-    inputSchema: z.strictObject({}, toolInputOptions),
-  }, () => reply("join", async () => ({ url: connection.startSignIn("/connect/join") })));
+  }, () => reply("list_connections", async () => {
+    if (!connection.principal() || !connection.connections) throw new Unavailable();
+    return { connections: connection.connections() };
+  }));
+  server.registerTool("disconnect_connection", {
+    description: "Disconnect one of this Account’s assistants by connection ID.",
+    inputSchema: z.strictObject({ id: z.uuid() }, toolInputOptions),
+  }, ({ id }) => reply("disconnect_connection", async () => {
+    if (!connection.principal() || !connection.disconnect) throw new Unavailable();
+    connection.disconnect(id);
+    return { disconnected: true };
+  }));
   server.registerTool("get_account", {
     description: "Show the Account and Organizations for this confirmed connection.",
     inputSchema: z.strictObject({}, toolInputOptions),
@@ -58,7 +69,7 @@ export function createSystemInvitationMcpServer(identity: Identity, connection: 
     return { ...details, organizations, ...(listed?.type === "ListOrganizations" && listed.incomplete && { incomplete: true }) };
   }));
   server.registerTool("sign_out", {
-    description: "Sign out of this assistant connection.",
+    description: "Disconnect this assistant, revoking its access and refresh tokens.",
     inputSchema: z.strictObject({}, toolInputOptions),
   }, () => reply("sign_out", async () => {
     connection.signOut();

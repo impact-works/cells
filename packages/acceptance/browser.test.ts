@@ -12,6 +12,8 @@ import { createCells, Unavailable, type Command, type PublishView, type Query } 
 import { assertAbsent, beginDraft, button, createNamed, editorFor, nameCellsFor, openBrowser, screenshot, tablePath } from "./support/browser.js";
 import { publicRepoFixture, roomsPath, type PublicRepoFixture } from "@cells/publishing/testing";
 import { bryan, capture, claraDid, joinFixture } from "./support/join.js";
+import { organizationFixture } from "./support/organization-fixture.js";
+import { assistant } from "./support/assistant.js";
 import { openMcpClient } from "./support/mcp.js";
 
 async function session(t: TestContext, viewport?: ViewportSize, repo?: PublicRepoFixture) {
@@ -1119,4 +1121,30 @@ test("provider consent returns to the Table and Copy link waits for verification
   assert.equal(await page.getByText(/retry automatically/).count(), 0);
   await page.setViewportSize({ width: 1024, height: 600 });
   await screenshot(page, "desktop-sharing-blocked");
+});
+
+test("Clara can disconnect an assistant after signing out and back in", async t => {
+  const fixture = await organizationFixture("browser");
+  t.after(fixture.close);
+  const { path } = await fixture.setup.create("Wildflower", "Ski Days");
+  const { page, connectorOrigin, signIn, open } = await fixture.start();
+  assert.ok(page);
+  const client = assistant(connectorOrigin);
+  t.after(client.close);
+  const tab = await page.context().newPage();
+  tab.setDefaultTimeout(5000);
+  await tab.goto((await client.handoff()).href);
+  await button(tab, "Connect Claude as clara@example.test").waitFor();
+  await capture(tab, "connect-signed-in");
+  await client.approve(tab);
+  await button(page, "Sign out").click();
+  await page.getByLabel("Email").waitFor();
+  assert.deepEqual((await client.tool("list_tables", path)).structuredContent, { type: "ListTables", databaseName: "Ski Days", tables: [] });
+  await signIn("Clara");
+  await button(page, "Disconnect Claude").waitFor();
+  await capture(page, "connected-assistants");
+  await button(page, "Disconnect Claude").click();
+  await page.getByText("No connected assistants.").waitFor();
+  await assert.rejects(client.tool("list_tables", path));
+  await open(path, "Ski Days");
 });

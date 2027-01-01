@@ -3,11 +3,10 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { createIdentity, inspectOrganization, Unavailable, type Account, type AccountCells, type DatabasePath } from "@cells/application";
-import { createJoinAccounts, createJoinSessions, listenJoinWeb, openJoinConnection } from "@cells/host";
+import { createJoinAccounts, createJoinSessions, listenJoinWeb, listenConnector } from "@cells/host";
 import { organizations, type Groups } from "../../host/src/organizations.js";
 import { openMemorySystemInvitationEmails, openMemoryStore } from "@cells/storage/memory";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { assistant, testClient } from "./assistant.js";
 import { chromium, type Page } from "playwright";
 import { browserSession, fictionalOAuth } from "./identity-provider.js";
 import { matt, bryan, claraEmail } from "./join.js";
@@ -72,8 +71,9 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
 
   async function start() {
     let page: Page | undefined;
-    let client: Client | undefined;
+    let client: ReturnType<typeof assistant> | undefined;
     let origin = "";
+    let connectorOrigin = "";
     const accounts = createJoinAccounts(identity, {
       oauth: fictionalOAuth(() => origin, bryan, matt),
       async verify(email, supplied) {
@@ -83,7 +83,7 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
     });
     let signedIn: Account | undefined;
     async function call(name: string, args: Record<string, string> = {}) {
-      const result = await client!.callTool({ name, arguments: args });
+      const result = await client!.tool(name, args);
       if (result.isError) {
         if (name === "create_organization" && failure) {
           assert.deepEqual(result.content, [{ type: "text", text: "Couldn’t finish setting up the Organization." }]);
@@ -93,7 +93,10 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
       return result.structuredContent as Record<string, unknown>;
     }
     if (!stopped && profile) {
-      const sessions = createJoinSessions(accounts.verifyConnection, now);
+      const connector = await listenConnector({ port: 0, identity, cells, browser: () => origin, clients: [testClient] });
+      resources.defer(connector.close);
+      connectorOrigin = connector.origin;
+      const sessions = createJoinSessions(accounts.verifyConnection, now, connector.access, identity);
       // MCP approves through the HTTP API before the UI has been built.
       const frontend = profile === "mcp" ? { index: Buffer.alloc(0), assets: new Map() } : undefined;
       const web = await listenJoinWeb(sessions, accounts, 0, frontend, cells);
@@ -102,16 +105,11 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
       if (profile === "browser") {
         const browser = await chromium.launch({ executablePath: process.env.CELLS_CHROMIUM_EXECUTABLE });
         resources.defer(() => browser.close());
-        page = await browser.newPage();
+        page = await (await browser.newContext()).newPage();
         page.setDefaultTimeout(6000);
       } else {
-        const server = openJoinConnection(identity, sessions, () => origin, cells);
-        const [a, b] = InMemoryTransport.createLinkedPair();
-        client = new Client({ name: "organizations", version: "1" });
-        resources.defer(() => server.close());
-        resources.defer(() => client!.close());
-        await server.connect(b);
-        await client.connect(a);
+        client = assistant(connector.origin);
+        resources.defer(client.close);
       }
     }
     async function signIn(who: Person) {
@@ -130,14 +128,14 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
         await page.getByRole("button", { name: "Sign in" }).click();
         await page.getByRole("button", { name: "Sign out" }).waitFor();
       } else if (client) {
-        const challenge = new URL(String((await call("sign_in")).url)).hash.slice(1);
+        const challenge = (await client.handoff()).hash.slice(1);
         const browser = browserSession(() => origin);
         if (who === "Clara") {
           const { review } = await browser.post("/api/session/verify", { identifier, password, challenge });
-          await browser.post("/api/session/confirm", { review, challenge });
+          await client.finish((await browser.post("/api/session/confirm", { review, challenge })).location);
         } else {
           const { review } = await browser.reviewIdentity({ kind: "connection", challenge, handle: identifier });
-          await browser.post("/api/identity/confirm", { review });
+          await client.finish((await browser.post("/api/identity/confirm", { review })).location);
         }
       } else {
         signedIn = who === "Clara" ? await accounts.signIn(identifier, password) : await identity.signIn(people[who].did);
@@ -147,7 +145,7 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
     if (person && !stopped) await signIn(person);
     const direct = () => cells(signedIn!, () => !!signedIn);
     return {
-      signIn,
+      page, connectorOrigin, signIn,
       async returnAs(who: Person) {
         if (page) await page.getByRole("button", { name: "Sign out" }).click();
         if (client) await call("sign_out");

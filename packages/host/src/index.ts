@@ -84,4 +84,5 @@ export async function openCells({ file, atproto, ...options }: CellsOptions) {
 export { createJoinSessions } from "./join-sessions.js";
 export { createJoinAccounts, type ExistingOAuth } from "./identity.js";
 export { createExistingOAuth } from "./identity-oauth.js";
-export { listenJoinWeb, openJoinConnection } from "./join.js";
+export { listenJoinWeb } from "./join.js";
+export { listenConnector } from "./connector.js";

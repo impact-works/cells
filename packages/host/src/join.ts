@@ -1,10 +1,9 @@
 import { once } from "node:events";
-import { resolve } from "node:path";
-import { type Identity, type AccountCells } from "@cells/application";
+import { resolve, join } from "node:path";
+import { type AccountCells } from "@cells/application";
 import { createJoinHttpServer, loopback, type Frontend, type JoinAccounts } from "@cells/http";
-import { createSystemInvitationMcpServer } from "@cells/mcp";
+import { listenConnector } from "./connector.js";
 import { installation, webOrigin } from "./installation.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { frontendDirectory, loadFrontend, StartupError } from "./http.js";
 import { createJoinAccounts } from "./identity.js";
 import { createExistingOAuth } from "./identity-oauth.js";
@@ -29,15 +28,7 @@ export async function listenJoinWeb(sessions: ReturnType<typeof createJoinSessio
   };
 }
 
-export function openJoinConnection(identity: Identity, sessions: ReturnType<typeof createJoinSessions>, origin: () => string, cells?: AccountCells) {
-  const connection = sessions.connection(origin);
-  const server = createSystemInvitationMcpServer(identity, connection, reportFailure, cells);
-  server.server.onclose = connection.close;
-  server.server.onerror = (error) => reportFailure("MCP", "transport", error);
-  return server;
-}
-
-async function run(dev: boolean, mcp: boolean) {
+async function run(dev: boolean) {
   if (!dev) await frontendDirectory();
   await using app = await installation();
   const { identity, workspace } = app;
@@ -46,39 +37,33 @@ async function run(dev: boolean, mcp: boolean) {
   const now = () => new Date();
   const origin = () => webOrigin;
   const accounts = createJoinAccounts(identity, { now, oauth: provider.oauth });
-  const sessions = createJoinSessions(accounts.verifyConnection, now);
-  const cells = signedInCells(workspace, origin, group => createExistingOAuth(`${webOrigin}/api/group/callback`, { external, group }));
+  const cells = signedInCells(workspace, origin, group => createExistingOAuth(`${webOrigin}/api/group/callback`, { external, group }), accounts.verifyConnection);
+  await using connector = await listenConnector({
+    port: 4176, publicOrigin: process.env.CELLS_MCP_ORIGIN, browser: webOrigin,
+    identity, cells, file: join(app.root, "join.sqlite"),
+  });
+  const sessions = createJoinSessions(accounts.verifyConnection, now, connector.access, identity);
   const web = await listenJoinWeb(sessions, accounts, dev ? 0 : Number(new URL(webOrigin).port),
     dev ? { index: Buffer.alloc(0), assets: new Map() } : undefined, cells);
   try {
     await using vite = dev ? await (await import("./development.js")).developmentServer(web.origin) : undefined;
-    const server = mcp ? openJoinConnection(identity, sessions, origin, cells) : undefined;
+    console.error(`Cells is listening at ${webOrigin}${vite ? " (development)" : ""}\nMCP at ${connector.origin}/mcp`);
     const closed = Promise.withResolvers<void>();
     process.once("SIGINT", closed.resolve);
     process.once("SIGTERM", closed.resolve);
-    try {
-      if (server) {
-        const onClose = server.server.onclose;
-        server.server.onclose = () => { onClose?.(); closed.resolve(); };
-        process.stdin.once("end", closed.resolve);
-        await server.connect(new StdioServerTransport());
-      } else console.error(`Cells is listening at ${webOrigin}${vite ? " (development)" : ""}`);
-      await closed.promise;
-    } finally {
-      process.stdin.removeListener("end", closed.resolve);
+    try { await closed.promise; }
+    finally {
       process.removeListener("SIGINT", closed.resolve);
       process.removeListener("SIGTERM", closed.resolve);
-      await server?.close();
     }
   } finally { await web.close(); }
 }
 
 if (import.meta.main ?? import.meta.filename === resolve(process.argv[1] ?? "")) {
-  const mcp = process.argv.includes("--mcp");
-  try { await run(process.argv.includes("--dev"), mcp); }
+  try { await run(process.argv.includes("--dev")); }
   catch (error) {
     if (error instanceof StartupError) console.error(error.message);
-    else reportFailure(mcp ? "MCP" : "HTTP", "startup", error);
+    else reportFailure("HTTP", "startup", error);
     process.exitCode = 1;
   }
 }

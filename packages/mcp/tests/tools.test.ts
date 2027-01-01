@@ -105,7 +105,6 @@ test("System invitations require the connected System operator", async (t) => {
     async submit({ text }) { personalLink = text.split("\n")[2]!; return "Sent"; },
   });
   const client = await connectServer(t, createSystemInvitationMcpServer(identity, {
-    startSignIn: () => "http://127.0.0.1:4175/connect",
     principal: () => principal,
     signOut() { principal = undefined; },
   }, (...args) => diagnostic.push(args)));
@@ -200,7 +199,7 @@ test("the connected Account controls Table access while public Views need no con
     },
   });
   const client = await connectServer(t, createSystemInvitationMcpServer(identity, {
-    startSignIn: () => assert.fail(), principal: () => principal, signOut() { principal = undefined; },
+    principal: () => principal, signOut() { principal = undefined; },
   }, () => assert.fail(), cells));
   const call = (name: string, args: Record<string, string>) => client.callTool({ name, arguments: args });
   const table = { ...path, tableId: randomUUID() };
