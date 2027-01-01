@@ -10,7 +10,7 @@ export async function developmentServer(target: string) {
     plugins: [{
       name: "cells",
       transformIndexHtml: html => html.replace("<head>", '<head><meta name="cells-mode" content="join">' +
-        '<meta name="cells-organizations" content="enabled">'),
+        '<meta name="cells-organizations" content="enabled"><meta name="cells-assistants" content="enabled">'),
     }],
     server: {
       host: "127.0.0.1", port: Number(new URL(webOrigin).port), strictPort: true, cors: false,

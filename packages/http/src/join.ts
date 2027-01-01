@@ -3,15 +3,23 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { Unavailable, commandSchema, publishViewSchema, querySchema, type AccountCells } from "@cells/application";
 import { createLoopbackServer, InvalidRequest, json, postJson, type Frontend, type ReportFailure } from "./server.js";
 
+export type BrowserBinding = { key: string; did?: string; current(): boolean };
+type AssistantConnection = { id: string; name: string; createdAt: string; expiresAt: string };
 export interface ConnectionSessions {
-  verify(challenge: string, identifier: string, password: string): Promise<ConnectionReview>;
-  review(challenge: string, identity: JoinPrincipal): ConnectionReview;
-  confirm(challenge: string, review: string): void;
+  enabled?: boolean;
+  clientName?(challenge: string, browser: BrowserBinding): string;
+  verify(challenge: string, identifier: string, password: string, browser?: BrowserBinding): Promise<ConnectionReview>;
+  review(challenge: string, identity: JoinPrincipal, browser?: BrowserBinding): ConnectionReview;
+  confirm(challenge: string, review: string, browser?: BrowserBinding): Promise<string>;
+  approve?(challenge: string, identity: JoinPrincipal, browser: BrowserBinding): Promise<string>;
+  cancel?(challenge: string, browser: BrowserBinding): string;
+  list?(account: string): AssistantConnection[];
+  disconnect?(account: string, id: string): void;
 }
 
 type ProviderIdentity = { did: string; handle: string };
 export type JoinPrincipal = ProviderIdentity | { did: string; email: string };
-type ConnectionReview = (ProviderIdentity | { email: string }) & { review: string };
+type ConnectionReview = (ProviderIdentity | { email: string }) & { review: string; client?: string };
 type JoinAccount = JoinPrincipal & { id: string; organizations: [] };
 
 export type IdentityPurpose =
@@ -19,7 +27,8 @@ export type IdentityPurpose =
   | { kind: "return" }
   | { kind: "connection"; challenge: string };
 export interface ExistingIdentityAttempts {
-  start(token: string, purpose: IdentityPurpose, input: { handle: string }): Promise<URL>;
+  start(token: string, purpose: IdentityPurpose, input: { handle: string }, browser?: BrowserBinding): Promise<URL>;
+  authorization(token: string): { purpose: IdentityPurpose; browser?: BrowserBinding };
   callback(token: string, params: URLSearchParams): Promise<void>;
   review(token: string): ProviderIdentity & { kind: IdentityPurpose["kind"] | "not-joined"; review: string };
   cancel(token: string, review: string): void;
@@ -79,20 +88,41 @@ function identityInput(body: unknown) {
   throw new InvalidRequest();
 }
 
+function groupLocation(result: string) {
+  return result.startsWith("/organizations/") ? result : "/organizations/" + result;
+}
+
 export function createJoinHttpServer(sessions: ConnectionSessions, accounts: JoinAccounts, frontend: Frontend, reportFailure: ReportFailure, cells?: AccountCells & {
   consent?: {
     review(challenge: string): string;
+    reviewDetails?(challenge: string, browserDid?: string): { action: string; email?: string };
     start(challenge: string, cookie: string): Promise<string>;
     complete(cookie: string, params: URLSearchParams): Promise<string>;
+    reauthenticate?(challenge: string, password: string, browserDid?: string): Promise<string>;
   };
 }) {
-  const index = Buffer.from(frontend.index.toString().replace("<head>", `<head><meta name="cells-mode" content="join">${cells ? '<meta name="cells-organizations" content="enabled">' : ""}`));
-  const browsers = new Map<string, JoinAccount>();
+  const index = Buffer.from(frontend.index.toString().replace("<head>", `<head><meta name="cells-mode" content="join">${cells ? '<meta name="cells-organizations" content="enabled">' : ""}${sessions.enabled ? '<meta name="cells-assistants" content="enabled">' : ""}`));
+  const browsers = new Map<string, { account?: JoinAccount }>();
+
+  function browserBinding(request: IncomingMessage, response?: ServerResponse): BrowserBinding {
+    let key = browserToken(request);
+    let browser = browsers.get(key);
+    if (!browser) {
+      if (!response) throw new Unavailable();
+      key = randomBytes(32).toString("base64url");
+      browser = {};
+      browsers.set(key, browser);
+      const token = key;
+      setTimeout(() => browsers.delete(token), 600_000).unref();
+      response.appendHeader("Set-Cookie", `${cookie}=${key}; ${cookieAttributes}; Max-Age=600`);
+    }
+    return { key, did: browser.account?.did, current: () => browsers.get(key) === browser };
+  }
 
   function startSession(request: IncomingMessage, response: ServerResponse, account: JoinAccount) {
     browsers.delete(browserToken(request));
     const token = randomBytes(32).toString("base64url");
-    browsers.set(token, account);
+    browsers.set(token, { account });
     response.appendHeader("Set-Cookie", `${cookie}=${token}; ${cookieAttributes}`);
     return browserAccount(account, Boolean(cells));
   }
@@ -117,12 +147,27 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
       let location = "/authorize?failed";
       try {
         const result = await cells.consent.complete(browserToken(request, "cells_creation"), new URL(path, "http://127.0.0.1").searchParams);
-        location = result.startsWith("/organizations/") ? result : "/organizations/" + result;
+        location = groupLocation(result);
       } catch { /* Keep provider details out of responses. */ }
       response.writeHead(303, { Location: location }).end();
       return true;
     }
-    const account = () => browsers.get(browserToken(request));
+    const account = () => browsers.get(browserToken(request))?.account;
+    function signedInAccount() {
+      const principal = account();
+      if (!principal || request.headers["x-cells-account"] !== principal.id) throw new Unavailable();
+      return principal;
+    }
+
+    function connectionAuthorization() {
+      if (!existing) throw new Unavailable();
+      const { purpose, browser } = existing.authorization(attempt());
+      const challenge = "challenge" in purpose ? purpose.challenge : undefined;
+      if (!challenge) return;
+      const current = browserBinding(request);
+      if (!browser?.current() || current.key !== browser.key || !sessions.clientName) throw new Unavailable();
+      return { challenge, browser: current, client: sessions.clientName(challenge, current) };
+    }
     if (request.url === "/api/account" && request.method === "GET") {
       const signedIn = account();
       json(response, 200, { account: signedIn ? browserAccount(signedIn, Boolean(cells)) : null });
@@ -135,8 +180,7 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
             if (!cells.readPublic) throw new Unavailable();
             return cells.readPublic(fields(body, ["path"]).path);
           }
-          const principal = account();
-          if (!principal || request.headers["x-cells-account"] !== principal.id) throw new Unavailable();
+          const principal = signedInAccount();
           const app = cells(principal, () => account() === principal);
           if (path === "/api/query") {
             const parsed = querySchema.safeParse(body);
@@ -164,7 +208,8 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
     const operations = {
       "/api/group/review": (body: unknown) => {
         if (!cells?.consent) throw new Unavailable();
-        return { action: cells.consent.review(fields(body, ["challenge"]).challenge) };
+        const { challenge } = fields(body, ["challenge"]);
+        return cells.consent.reviewDetails?.(challenge, account()?.did) ?? { action: cells.consent.review(challenge) };
       },
       "/api/group/start": async (body: unknown) => {
         if (!cells?.consent) throw new Unavailable();
@@ -173,20 +218,42 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
         response.appendHeader("Set-Cookie", `cells_creation=${token}; Path=/api/group; HttpOnly; SameSite=Lax; Max-Age=600`);
         return { location };
       },
+      "/api/group/reauthenticate": async (body: unknown) => {
+        const { challenge, password } = fields(body, ["challenge", "password"]);
+        if (!cells?.consent?.reauthenticate) throw new Unavailable();
+        return { location: groupLocation(await cells.consent.reauthenticate(challenge, password, account()?.did)) };
+      },
+      "/api/session/details": (body: unknown) => {
+        const { challenge } = fields(body, ["challenge"]);
+        if (!sessions.clientName) throw new Unavailable();
+        const browser = browserBinding(request, response);
+        const client = sessions.clientName(challenge, browser);
+        const signedIn = account();
+        return { client, ...(signedIn && { review: sessions.review(challenge, signedIn, browser) }) };
+      },
       "/api/session/verify": (body: unknown) => {
         const { challenge, identifier, password } = fields(body, ["challenge", "identifier", "password"]);
-        return sessions.verify(challenge, identifier, password);
+        return sessions.verify(challenge, identifier, password, sessions.enabled ? browserBinding(request, response) : undefined);
       },
-      "/api/session/confirm": (body: unknown) => {
+      "/api/session/confirm": async (body: unknown) => {
         const { challenge, review } = fields(body, ["challenge", "review"]);
-        sessions.confirm(challenge, review);
-        return { confirmed: true };
+        return { location: await sessions.confirm(challenge, review, browserBinding(request)) };
       },
-      "/api/session/review-account": (body: unknown) => {
+      "/api/session/cancel": (body: unknown) => {
         const { challenge } = fields(body, ["challenge"]);
-        const signedIn = account();
-        if (!signedIn) throw new Unavailable();
-        return sessions.review(challenge, signedIn);
+        if (!sessions.cancel) throw new Unavailable();
+        return { location: sessions.cancel(challenge, browserBinding(request)) };
+      },
+      "/api/connections/list": (body: unknown) => {
+        fields(body, []);
+        if (!sessions.list || !sessions.enabled) throw new Unavailable();
+        return { connections: sessions.list(signedInAccount().id) };
+      },
+      "/api/connections/disconnect": (body: unknown) => {
+        const { id } = fields(body, ["id"]);
+        if (!sessions.disconnect || !sessions.enabled) throw new Unavailable();
+        sessions.disconnect(signedInAccount().id, id);
+        return { disconnected: true };
       },
       "/api/session/sign-in": async (body: unknown) => {
         const { email, password } = fields(body, ["email", "password"]);
@@ -205,6 +272,15 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
       },
       "/api/join/email": (body: unknown) => accounts.inspectSystemInvitation(fields(body, ["link"]).link),
       "/api/join/accept": async (body: unknown) => {
+        if (body && typeof body === "object" && "challenge" in body) {
+          const { link, password, challenge } = fields(body, ["link", "password", "challenge"]);
+          const browser = browserBinding(request);
+          if (!sessions.clientName || !sessions.approve || browser.did) throw new Unavailable();
+          sessions.clientName(challenge, browser);
+          const joined = await accounts.acceptSystemInvitation(link, password);
+          const location = await sessions.approve(challenge, joined, browser);
+          return { ...startSession(request, response, joined), location };
+        }
         const { link, password } = fields(body, ["link", "password"]);
         return startSession(request, response, await accounts.acceptSystemInvitation(link, password));
       },
@@ -212,34 +288,45 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
         if (!existing || !request.headers.host?.startsWith("127.0.0.1:")) throw new Unavailable();
         const { purpose, input } = identityInput(body);
         const token = randomBytes(32).toString("base64url");
-        const location = await existing.start(token, purpose, input);
+        const challenge = "challenge" in purpose ? purpose.challenge : undefined;
+        const browser = challenge ? browserBinding(request, response) : undefined;
+        if (challenge) {
+          if (!sessions.clientName || !browser) throw new Unavailable();
+          sessions.clientName(challenge, browser);
+        }
+        const location = await existing.start(token, purpose, input, browser);
         setAttemptCookie(response, token);
         return { location: location.href };
       },
       "/api/identity/review": (body: unknown) => {
         fields(body, []);
         if (!existing) throw new Unavailable();
-        return existing.review(attempt());
+        const auth = connectionAuthorization();
+        const review = existing.review(attempt());
+        return auth ? { ...review, client: auth.client, challenge: auth.challenge } : review;
       },
       "/api/identity/cancel": (body: unknown) => {
         const { review } = fields(body, ["review"]);
         if (!existing) throw new Unavailable();
+        const auth = connectionAuthorization();
         existing.cancel(attempt(), review);
         setAttemptCookie(response, "");
-        return { cancelled: true };
+        return { cancelled: true, location: auth && sessions.cancel?.(auth.challenge, auth.browser) };
       },
       "/api/identity/confirm": async (body: unknown) => {
         const { review } = fields(body, ["review"]);
         if (!existing) throw new Unavailable();
+        const auth = connectionAuthorization();
+        if (auth?.browser.did && existing.review(attempt()).did !== auth.browser.did) throw new Unavailable();
         const confirmed = await existing.confirm(attempt(), review);
         setAttemptCookie(response, "");
         if (confirmed.kind === "connection") {
-          const { challenge, principal } = confirmed;
-          sessions.confirm(challenge, sessions.review(challenge, principal).review);
-          return { connected: true };
+          if (!auth || !sessions.approve) throw new Unavailable();
+          return { location: await sessions.approve(auth.challenge, confirmed.principal, auth.browser) };
         }
+        const location = auth && await sessions.approve?.(auth.challenge, confirmed.account, auth.browser);
         startSession(request, response, confirmed.account);
-        return { signedIn: true, challenge: confirmed.kind === "join" ? confirmed.challenge : undefined };
+        return { signedIn: true, location };
       },
     };
     if (!Object.hasOwn(operations, path)) return false;

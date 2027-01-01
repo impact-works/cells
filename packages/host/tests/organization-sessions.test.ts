@@ -158,3 +158,44 @@ test("a changed Table during publication consent gets a fresh review without a c
     `/organizations/${organizationId}/databases/${databaseId}/tables/${tableId}?review=publication`);
   assert.equal(requested, "publication");
 });
+
+test("Fresh email proof resumes a pending Organization only for the connected Account", async t => {
+  const root = await mkdtemp(tmpdir() + "/cells-consent-");
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const store = openMemoryStore();
+  const account = { id: randomUUID(), did: "did:plc:clara", email: "clara@example.test" };
+  await using workspace = await organizations(root, {
+    async setup(_, _name, did, proof) {
+      assert.equal(did, account.did);
+      assert.equal(await proof("org.atgrp.internal.provisionGroup"), "verified");
+      return "repo";
+    },
+    async connect() { return store; },
+  });
+  let current = true;
+  let subject = account.did;
+  const cells = signedInCells(workspace, () => "http://127.0.0.1:4175", undefined, async (email, password) => {
+    assert.equal(email, account.email);
+    assert.equal(password, "fictional");
+    return withProof({ did: subject, email }, async () => "verified");
+  });
+  const id = randomUUID();
+  const result = await cells(account, () => current, account).execute({ type: "CreateOrganization", id, name: "Wildflower" });
+  assert.ok("authorize" in result);
+  const challenge = new URL(result.authorize).hash.slice(1);
+  assert.deepEqual(cells.consent.reviewDetails(challenge), { action: "Create Wildflower", email: account.email });
+  subject = "did:plc:someone-else";
+  await assert.rejects(cells.consent.reauthenticate(challenge, "fictional"));
+  subject = account.did;
+  assert.equal(await cells.consent.reauthenticate(challenge, "fictional"), id);
+  await assert.rejects(cells.consent.reauthenticate(challenge, "fictional"));
+  assert.deepEqual(await cells(account, () => current).query({ type: "ListOrganizations" }), {
+    type: "ListOrganizations", organizations: [{ id, name: "Wildflower" }],
+  });
+
+  const expired = withProof({ ...account }, async () => assert.fail("Expired proof reached the Group Host"), Date.now() - 1);
+  const pending = await cells(account, () => current, expired).execute({ type: "CreateOrganization", id: randomUUID(), name: "Another" });
+  assert.ok("authorize" in pending);
+  current = false;
+  await assert.rejects(cells.consent.reauthenticate(new URL(pending.authorize).hash.slice(1), "fictional"));
+});

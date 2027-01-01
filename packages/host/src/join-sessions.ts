@@ -1,79 +1,91 @@
-import { withProof } from "./personal-proof.js";
 import { randomBytes } from "node:crypto";
-import { Unavailable } from "@cells/application";
-import type { JoinPrincipal } from "@cells/http";
+import { Unavailable, type Identity } from "@cells/application";
+import type { BrowserBinding, JoinPrincipal } from "@cells/http";
+import type { AssistantAccess } from "./assistant-access.js";
+import { withProof } from "./personal-proof.js";
 
 export type LocalIdentity = { did: string; handle: string };
 export type VerifyCredentials = (identifier: string, password: string) => Promise<LocalIdentity>;
 
 type PendingConnection = {
+  browser: BrowserBinding;
   expiresAt: number;
-  bind(identity: JoinPrincipal): void;
   review?: { token: string; identity: JoinPrincipal };
 };
 
-const token = () => randomBytes(32).toString("base64url");
-
-export function createJoinSessions(verifyCredentials: (identifier: string, password: string) => Promise<JoinPrincipal>, now: () => Date) {
+export function createJoinSessions(
+  verifyCredentials: (identifier: string, password: string) => Promise<JoinPrincipal>,
+  now: () => Date,
+  access?: AssistantAccess,
+  identity?: Identity,
+) {
   const pending = new Map<string, PendingConnection>();
+  const lifetime = 10 * 60 * 1000;
 
-  function waiting(challenge: string) {
-    const connection = pending.get(challenge);
-    if (!connection || connection.expiresAt <= now().getTime()) {
-      pending.delete(challenge);
-      throw new Unavailable();
+  function checked(challenge: string, browser?: BrowserBinding) {
+    if (!access || !identity || !browser?.current()) throw new Unavailable();
+    const client = access.clientName(challenge);
+    const time = now().getTime();
+    for (const [key, item] of pending) {
+      if (item.expiresAt <= time) pending.delete(key);
     }
-    return connection;
+    let connection = pending.get(challenge);
+    if (connection && connection.browser.key !== browser.key) throw new Unavailable();
+    if (!connection) {
+      connection = { browser, expiresAt: time + lifetime };
+      pending.set(challenge, connection);
+    }
+    return { access, identity, client, connection };
   }
 
-  function review(challenge: string, identity: JoinPrincipal) {
-    const pending = waiting(challenge);
-    const review = token();
-    const { did } = identity;
-    if ("email" in identity) {
-      const { email } = identity;
-      pending.review = { token: review, identity: withProof({ did, email }, identity) };
-      return { email, review };
-    }
-    const { handle } = identity;
-    pending.review = { token: review, identity: withProof({ did, handle }, identity) };
-    return { did, handle, review };
+  function review(challenge: string, principal: JoinPrincipal, browser?: BrowserBinding) {
+    const { client, connection } = checked(challenge, browser);
+    if (browser?.did && browser.did !== principal.did) throw new Unavailable();
+    const token = randomBytes(32).toString("base64url");
+    connection.review = { token, identity: principal };
+    return "email" in principal ? { email: principal.email, client, review: token }
+      : { did: principal.did, handle: principal.handle, client, review: token };
+  }
+
+  async function approve(challenge: string, principal: JoinPrincipal, browser?: BrowserBinding) {
+    const { access, identity } = checked(challenge, browser);
+    if (browser?.did && browser.did !== principal.did) throw new Unavailable();
+    const account = await identity.signIn(principal.did);
+    checked(challenge, browser);
+    const location = access.finish(challenge, withProof({ ...principal, id: account.id }, principal));
+    pending.delete(challenge);
+    return location;
   }
 
   return {
-    connection(origin: () => string) {
-      let challenge: string | undefined;
-      let principal: JoinPrincipal | undefined;
-      let closed = false;
-      function clear() {
-        if (challenge) pending.delete(challenge);
-        challenge = undefined;
-      }
-      return {
-        startSignIn(path: "/connect" | "/connect/join" = "/connect") {
-          if (closed || principal) throw new Unavailable();
-          clear();
-          challenge = token();
-          pending.set(challenge, {
-            expiresAt: now().getTime() + 10 * 60 * 1000,
-            bind(identity) { principal = identity; clear(); },
-          });
-          return `${origin()}${path}#${challenge}`;
-        },
-        principal: () => principal,
-        signOut() { clear(); principal = undefined; },
-        close() { closed = true; clear(); principal = undefined; },
-      };
+    enabled: Boolean(access && identity),
+    clientName: (challenge: string, browser: BrowserBinding) => checked(challenge, browser).client,
+    list(account: string) {
+      if (!access) throw new Unavailable();
+      return access.list(account);
     },
-    async verify(challenge: string, identifier: string, password: string) {
-      waiting(challenge);
-      return review(challenge, await verifyCredentials(identifier, password));
+    disconnect(account: string, id: string) {
+      if (!access) throw new Unavailable();
+      access.disconnect(account, id);
+    },
+    async verify(challenge: string, identifier: string, password: string, browser?: BrowserBinding) {
+      checked(challenge, browser);
+      return review(challenge, await verifyCredentials(identifier, password), browser);
     },
     review,
-    confirm(challenge: string, review: string) {
-      const connection = waiting(challenge);
-      if (connection.review?.token !== review) throw new Unavailable();
-      connection.bind(connection.review.identity);
+    approve,
+    async confirm(challenge: string, token: string, browser?: BrowserBinding) {
+      const { connection } = checked(challenge, browser);
+      if (connection.review?.token !== token) throw new Unavailable();
+      const principal = connection.review.identity;
+      delete connection.review;
+      return approve(challenge, principal, browser);
+    },
+    cancel(challenge: string, browser: BrowserBinding) {
+      const { access } = checked(challenge, browser);
+      const location = access.finish(challenge);
+      pending.delete(challenge);
+      return location;
     },
   };
 }

@@ -7,19 +7,21 @@ import { Home } from "./Home.js";
 const routePattern = /^\/organizations\/([^/]+)(?:\/databases\/([^/]+)(?:\/tables\/([^/]+))?)?$/;
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-function Screen({ path, navigate, account }: { account?: ReactNode; path: string; navigate(path: string): void }) {
-  if (path === "/") return <Home account={account} navigate={navigate} />;
+function Screen({ path, navigate, account, assistants }: {
+  account?: ReactNode; path: string; navigate(path: string): void; assistants?: boolean;
+}) {
+  if (path === "/") return <Home assistants={assistants} account={account} navigate={navigate} />;
   const [, organization, database, table] = routePattern.exec(path) ?? [];
   const title = path.includes("/tables/") ? "Table unavailable" : path.includes("/databases/") ? "Database unavailable" : "Organization unavailable";
   if (!organization || [organization, database, table].some((id) => id && !uuidPattern.test(id))) {
     return <Notice title={title} />;
   }
   const organizationId = organization.toLowerCase();
-  if (!database) return <Home account={account} organizationId={organizationId} navigate={navigate} />;
+  if (!database) return <Home assistants={assistants} account={account} organizationId={organizationId} navigate={navigate} />;
   return <Database path={{ organizationId, databaseId: database.toLowerCase() }} tableId={table?.toLowerCase()} navigate={navigate} />;
 }
 
-export function Workspace({ account }: { account?: ReactNode }) {
+export function Workspace({ account, assistants }: { account?: ReactNode; assistants?: boolean }) {
   const [path, setPath] = useState(location.pathname);
   useEffect(() => {
     const onPop = () => setPath(location.pathname);
@@ -45,5 +47,5 @@ export function Workspace({ account }: { account?: ReactNode }) {
     navigate(link.pathname);
   }
 
-  return <div className="app" onClick={follow}><Screen key={path} account={account} path={path} navigate={navigate} /></div>;
+  return <div className="app" onClick={follow}><Screen key={path} assistants={assistants} account={account} path={path} navigate={navigate} /></div>;
 }

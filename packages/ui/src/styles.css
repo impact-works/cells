@@ -277,6 +277,7 @@ h1, h2, a { overflow-wrap: anywhere; }
   gap: 14px;
   width: min(100%, 440px);
   padding: clamp(20px, 5vw, 32px);
+  overflow-wrap: anywhere;
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -295,7 +296,7 @@ h1, h2, a { overflow-wrap: anywhere; }
   font-weight: 400;
 }
 .join-form button { justify-self: start; }
-.join-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.join-actions { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }
 .join-identity {
   display: grid;
   gap: 4px;
@@ -331,3 +332,24 @@ h1, h2, a { overflow-wrap: anywhere; }
 .public-view footer span { flex-shrink: 0; }
 .public-view summary { cursor: pointer; text-align: right; font-weight: 700; color: var(--violet); }
 .public-view dd { margin: 3px 0 10px; font-family: monospace; color: #222337; }
+
+.assistant-connections {
+  margin-block: 2rem;
+}
+
+.assistant-connections ul {
+  padding: 0;
+  list-style: none;
+}
+
+.assistant-connections li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin-block: 1rem;
+}
+
+.assistant-connections li p {
+  margin-block: 0.25rem;
+}

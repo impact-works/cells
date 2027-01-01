@@ -1,10 +1,10 @@
 import { useCallback, useState, type ReactNode } from "react";
 import mark from "./icon.svg";
 import { CreateDialog } from "./CreateDialog.js";
-import { databaseHref, homeHref, query, useLoad } from "./client.js";
+import { databaseHref, homeHref, query, request, useLoad } from "./client.js";
 import { Notice } from "./Notice.js";
 
-type Props = { account?: ReactNode; organizationId?: string; navigate(path: string): void };
+type Props = { account?: ReactNode; assistants?: boolean; organizationId?: string; navigate(path: string): void };
 
 export function EmptyOrganizations({ create }: { create?: () => void }) {
   return <div className="home-empty">
@@ -19,7 +19,7 @@ export function EmptyOrganizations({ create }: { create?: () => void }) {
   </div>;
 }
 
-export function Home({ organizationId, navigate, account }: Props) {
+export function Home({ organizationId, navigate, account, assistants }: Props) {
   const [creation, setCreation] = useState<"Organization" | "Database">();
   const [unavailable, setUnavailable] = useState(false);
   const read = useCallback(async (signal: AbortSignal) => {
@@ -35,7 +35,11 @@ export function Home({ organizationId, navigate, account }: Props) {
     <a className="wordmark" href="/"><img src={mark} alt="" />Cells</a>
     {account}
   </header>;
-  const notice = (title: string) => <>{account && header}<Notice title={title} /></>;
+  const notice = (title: string) => <>
+    {account && header}
+    <Notice title={title} />
+    {assistants && <div className="home-content"><ConnectedAssistants /></div>}
+  </>;
   if (unavailable) return notice("Organization unavailable");
   if (load.state === "loading") return <Notice title="Loading Cells…" loading />;
   if (load.state === "failed") return notice("Couldn’t open Cells");
@@ -96,6 +100,7 @@ export function Home({ organizationId, navigate, account }: Props) {
           ) : (
             <EmptyOrganizations create={() => setCreation("Organization")} />
           )}
+          {assistants && <ConnectedAssistants />}
         </main>
       </div>
       {creation === "Organization" && <CreateDialog entity={creation}
@@ -109,4 +114,45 @@ export function Home({ organizationId, navigate, account }: Props) {
         created={() => closeCreation(true)} />}
     </>
   );
+}
+
+type AssistantConnection = { id: string; name: string; createdAt: string; expiresAt: string };
+const connectionDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+function ConnectedAssistants() {
+  const read = useCallback((signal: AbortSignal) => request<{ connections: AssistantConnection[] }>("connections/list", {}, signal), []);
+  const { load, reload } = useLoad(read);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function disconnect(id: string) {
+    setBusy(true);
+    setError("");
+    try {
+      await request("connections/disconnect", { id });
+      reload();
+    } catch {
+      setError("Couldn’t disconnect this assistant.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <section className="assistant-connections" aria-labelledby="assistant-connections">
+    <h2 id="assistant-connections">Connected assistants</h2>
+    {load.state === "loading" && <p role="status">Loading connections…</p>}
+    {load.state === "failed" && <>
+      <p role="alert">Couldn’t load connected assistants.</p>
+      <button className="secondary-button" onClick={reload}>Try again</button>
+    </>}
+    {load.state === "loaded" && (load.data.connections.length ? <ul>
+      {load.data.connections.map(({ id, name, createdAt, expiresAt }) => <li key={id}>
+        <div>
+          <strong>{name}</strong>
+          <p>Connected <time dateTime={createdAt}>{connectionDate.format(new Date(createdAt))}</time></p>
+          <p>Expires <time dateTime={expiresAt}>{connectionDate.format(new Date(expiresAt))}</time></p>
+        </div>
+        <button className="secondary-button" disabled={busy} onClick={() => void disconnect(id)}>Disconnect {name}</button>
+      </li>)}
+    </ul> : <p>No connected assistants.</p>)}
+    {error && <p role="alert">{error}</p>}
+  </section>;
 }

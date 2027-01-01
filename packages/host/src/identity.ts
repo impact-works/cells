@@ -3,7 +3,8 @@ import { withProof } from "./personal-proof.js";
 import { localProof } from "./provision.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { Unavailable, type Identity, type IdentityOptions } from "@cells/application";
-import type { ExistingIdentityAttempts, IdentityPurpose, JoinPrincipal } from "@cells/http";
+import type { BrowserBinding, ExistingIdentityAttempts, IdentityPurpose, JoinPrincipal } from "@cells/http";
+import { decodeJwt } from "jose";
 import { z } from "zod";
 import type { LocalIdentity, VerifyCredentials } from "./join-sessions.js";
 
@@ -19,6 +20,7 @@ export interface ExistingOAuth {
 
 type PendingIdentity = {
   purpose: IdentityPurpose;
+  browser?: BrowserBinding;
   expiresAt: number;
   authorization?: { state: string; issuer: string; did: string };
   review?: ReturnType<ExistingIdentityAttempts["review"]>;
@@ -40,7 +42,13 @@ async function localIdentity(method: "createSession" | "createAccount", payload:
   }
   const data = await response.json();
   const principal = session.parse(data);
-  return data.accessJwt ? withProof(principal, localProof(data.accessJwt)) : principal;
+  if (typeof data.accessJwt !== "string") return principal;
+  try {
+    // The local provider verified the credentials. The expiry only limits reuse of its proof.
+    const { exp } = decodeJwt(data.accessJwt);
+    if (exp !== undefined) return withProof(principal, localProof(data.accessJwt), exp * 1000);
+  } catch { /* Identity is still verified if the response lacks usable proof. */ }
+  return principal;
 }
 
 export const verifyLocalCredentials: VerifyCredentials = (identifier, password) =>
@@ -81,7 +89,7 @@ export function createJoinAccounts(identity: Identity, {
   }
 
   const existing: ExistingIdentityAttempts = {
-    async start(token, purpose, { handle }) {
+    async start(token, purpose, { handle }, browser) {
       if (!oauth || !atHandle.safeParse(handle).success) throw new Unavailable();
       if (purpose.kind === "join") await inspectSystemInvitation(purpose.link);
       for (const [key, attempt] of attempts) {
@@ -89,7 +97,7 @@ export function createJoinAccounts(identity: Identity, {
       }
       const expiresAt = now().getTime() + attemptLifetime;
       const { url, state, issuer, did } = await oauth.start(handle);
-      attempts.set(token, { purpose, expiresAt, authorization: { state, issuer, did } });
+      attempts.set(token, { purpose, browser, expiresAt, authorization: { state, issuer, did } });
       return url;
     },
     async callback(token, params) {
@@ -103,8 +111,12 @@ export function createJoinAccounts(identity: Identity, {
       const principal = session.parse(verified);
       if (authorization.did !== principal.did) throw new Unavailable();
       const kind = attempt.purpose.kind;
-      const needsInvitation = kind === "return" && !identity.isSystemOperator(principal.did) && !await identity.findAccount(principal.did);
+      const needsInvitation = (kind === "return" || kind === "connection") && !identity.isSystemOperator(principal.did) && !await identity.findAccount(principal.did);
       waiting(token).review = withProof({ ...principal, kind: needsInvitation ? "not-joined" : kind, review: randomUUID() }, verified);
+    },
+    authorization(token) {
+      const { purpose, browser } = waiting(token);
+      return { purpose, browser };
     },
     review(token) {
       const { review } = waiting(token);
@@ -120,10 +132,7 @@ export function createJoinAccounts(identity: Identity, {
           return { kind: "join", challenge: purpose.challenge, account: withProof({ ...account, handle: principal.handle, organizations: [] as [] }, principal) };
         }
         case "return": return { kind: "return", account: await returnToAccount(principal) };
-        case "connection": {
-          await identity.signIn(principal.did);
-          return { kind: "connection", principal, challenge: purpose.challenge };
-        }
+        case "connection": return { kind: "connection", principal, challenge: purpose.challenge };
       }
     },
   };
