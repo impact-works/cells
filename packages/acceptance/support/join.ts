@@ -176,11 +176,11 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           return {
             async mattSignIn() {
               const token = "matt-browser";
-              const url = await accounts.existing.start(token, { kind: "connection", challenge: "matt-connection" }, { handle: matt.handle });
+              const url = await accounts.existing.start(token, { kind: "return" }, { handle: matt.handle });
               await accounts.existing.callback(token, url.searchParams);
               const result = await accounts.existing.confirm(token, accounts.existing.review(token).review);
-              assert.equal(result.kind, "connection");
-              mattPrincipal = result.principal;
+              assert.equal(result.kind, "return");
+              mattPrincipal = result.account;
             },
             async mattAccount() {
               const account = mattPrincipal && await identity.findAccount(mattPrincipal.did);

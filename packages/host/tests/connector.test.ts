@@ -25,8 +25,11 @@ test("HTTP requires the right grant for each session, including after disconnect
   for (const path of ["/", "/api/account", "/api/session/verify", "/@vite/client", "/register"]) {
     assert.equal((await fetch(origin + path)).status, 404);
   }
+  const diagnostic = t.mock.method(console, "error", () => {});
   const bad = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{private" });
   assert.doesNotMatch(await bad.text(), /private|SyntaxError/);
+  assert.deepEqual(diagnostic.mock.calls.map(call => call.arguments), [["Cells MCP request failed (SyntaxError)"]]);
+  diagnostic.mock.restore();
   async function connect() {
     const code_verifier = randomBytes(32).toString("base64url");
     const client_id = "cells-claude";

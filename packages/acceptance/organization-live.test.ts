@@ -18,7 +18,7 @@ import { chromium, type Page } from "playwright";
 import { loadConfig, saveConfig } from "../host/src/group-host.js";
 import { importJWK } from "jose";
 import { groupHostProof } from "../host/src/group-host-oauth.js";
-import { databaseStream } from "@cells/application";
+import { databaseStream, type TableView } from "@cells/application";
 
 test("a founder can create and read private history on the local Group Host", async t => {
   const directory = await mkdtemp(tmpdir() + "/cells-founder-");
@@ -272,10 +272,17 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   await page.getByText("Published", { exact: true }).waitFor();
   await read(nina, link, "Hills", ["Pine Summit"]);
   const saved = await connect(email, password);
+  const currentHills = await tool("open_table", hills) as TableView;
+  await tool("edit_cell", { ...hills, id: randomUUID(), recordId: currentHills.records[0]!.id,
+    fieldId: currentHills.fields[0]!.id, value: "Pine Hill" });
+  await page.reload();
+  await page.getByRole("cell", { name: "Pine Hill" }).waitFor();
+  await page.getByText("Published", { exact: true }).waitFor();
+  await read(nina, link, "Hills", ["Pine Hill"]);
   await page.goto(home);
   await click("Sign out");
   await page.getByLabel("Email").waitFor();
-  assert.match(JSON.stringify(await tool("open_table", hills)), /Pine Summit/);
+  assert.match(JSON.stringify(await tool("open_table", hills)), /Pine Hill/);
   await client.close();
   await stop();
 
@@ -305,15 +312,15 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
     assert.ok(result.structuredContent);
     return result.structuredContent as Record<string, unknown>;
   };
-  await read(nina, link, "Hills", ["Pine Summit"]);
+  await read(nina, link, "Hills", ["Pine Hill"]);
   const published = await readPublic(link);
   const otherView = await readPublic(stopsLink);
   assert.notEqual(published.collection, otherView.collection);
   assert.notEqual(published.uri, otherView.uri);
-  assert.deepEqual((published.rows as { name: string }[]).map(row => row.name), ["Pine Summit"]);
+  assert.deepEqual((published.rows as { name: string }[]).map(row => row.name), ["Pine Hill"]);
   assert.ok((await visitor.callTool({ name: "open_table", arguments: hills })).isError);
   await client.resume(saved.access_token);
-  assert.match(JSON.stringify(await tool("open_table", hills)), /Pine Summit/);
+  assert.match(JSON.stringify(await tool("open_table", hills)), /Pine Hill/);
   await page.goto(home);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
@@ -323,7 +330,7 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   assert.equal(page.url(), url);
   const opened = await context.newPage();
   await opened.goto(bookmark);
-  await opened.getByRole("cell", { name: "Pine Summit" }).waitFor();
+  await opened.getByRole("cell", { name: "Pine Hill" }).waitFor();
   const draft = await context.newPage();
   await draft.goto(home);
   await draft.getByRole("button", { name: "Create Organization" }).click();
@@ -331,7 +338,7 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
 
   assert.deepEqual(await tool("list_tables", path), { type: "ListTables", databaseName: database, tables });
   assert.equal((await tool("get_publication_status", hills)).url, link);
-  assert.match(JSON.stringify(await tool("open_table", hills)), /Pine Summit/);
+  assert.match(JSON.stringify(await tool("open_table", hills)), /Pine Hill/);
   await page.goto(await invitation(bryanEmail));
   await existingSignIn("bryan.test", "test");
   await click("Join Cells");
@@ -358,7 +365,7 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   const bryanId = new URL(page.url()).pathname.split("/")[2]!;
   assert.notEqual(bryanId, organizationId);
   assert.equal(await page.locator("nav a").count(), 1);
-  await opened.getByRole("cell", { name: "Pine Summit" }).waitFor({ state: "detached", timeout: 3000 });
+  await opened.getByRole("cell", { name: "Pine Hill" }).waitFor({ state: "detached", timeout: 3000 });
   assert.ok(!(await opened.locator("body").innerText()).includes(database));
   await create("Database", database);
   await page.getByRole("link", { name: database }).click();
@@ -367,7 +374,7 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   const otherLink = await publish("bryan.test");
   assert.equal(otherLink, link.replace("/views/", "2/views/"));
   await read(nina, otherLink, "Hills", ["Bryan’s lookout"]);
-  await read(nina, link, "Hills", ["Pine Summit"]);
+  await read(nina, link, "Hills", ["Pine Hill"]);
   await tool("list_databases", { organizationId: bryanId }, true);
   assert.deepEqual((await tool("list_organizations")).organizations, [{ id: organizationId, name }]);
   assert.equal((await tool("list_tables", path)).databaseName, database);

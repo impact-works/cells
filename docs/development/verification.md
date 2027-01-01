@@ -36,7 +36,7 @@ See the [package map](../../packages/README.md) for test ownership. Run a single
 
 The [Cells workflow](../../.github/workflows/cells.yml) runs on pull requests and pushes to main. It starts root Compose on Ubuntu with an isolated project name, installs dependencies, checks lint, types and units, builds the UI, exercises the live services and runs the shared scenarios and browser tests. It removes the test volumes on exit. Look up a branch with `gh run list --workflow cells.yml --branch BRANCH`.
 
-To run `npm run test:services` locally, use a disposable [local service stack](running.md), install Playwright Chromium and build the UI. Leave port 4175 free. The tests use temporary operator directories but create real fictional identities, Groups and mail on these services. CI sets `CELLS_TEST_PROJECT` to restart its own Compose services. Leave this unset locally.
+To run `npm run test:services` locally, use a disposable [local service stack](running.md), install Playwright Chromium and build the UI. Leave ports 4175 and 4176 free for the browser and MCP listeners. The tests use temporary operator directories but create real fictional identities, Groups and mail on these services. CI sets `CELLS_TEST_PROJECT` to restart its own Compose services. Leave this unset locally.
 
 ## Read the evidence
 

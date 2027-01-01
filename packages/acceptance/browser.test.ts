@@ -1137,6 +1137,8 @@ test("Clara can disconnect an assistant after signing out and back in", async t 
   await button(tab, "Connect Claude as clara@example.test").waitFor();
   await capture(tab, "connect-signed-in");
   await client.approve(tab);
+  await button(page, "Refresh connections").click();
+  await button(page, "Disconnect Claude").waitFor();
   await button(page, "Sign out").click();
   await page.getByLabel("Email").waitFor();
   assert.deepEqual((await client.tool("list_tables", path)).structuredContent, { type: "ListTables", databaseName: "Ski Days", tables: [] });
