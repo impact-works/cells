@@ -7,6 +7,14 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { installation } from "../host/src/installation.js";
 import { createJoinAccounts } from "@cells/host";
+import { verifyLocalCredentials } from "../host/src/identity.js";
+
+test("each seeded local PDS identity signs in with the shared test password", async () => {
+  for (const handle of ["matt.test", "bryan.test", "nina.test"]) {
+    const person = await verifyLocalCredentials(handle, "test");
+    assert.equal(person.handle, handle);
+  }
+});
 
 test("seed again after a correction and addition preserves both and the original link", async t => {
   const root = await mkdtemp(tmpdir() + "/cells-seed-");
@@ -26,7 +34,7 @@ test("seed again after a correction and addition preserves both and the original
     const first = await app.workspace.readPublic(path);
     uri = first.uri;
     assert.deepEqual(first.rows.map(r => r.name).sort(), ["Cedar Peak", "Pine Ridge", "Snowcap"]);
-    const clara = await createJoinAccounts(app.identity).signIn("clara@example.test", "cells-local-clara");
+    const clara = await createJoinAccounts(app.identity).signIn("clara@example.test", "test");
     const cells = app.workspace.forAccount(clara);
     const orgs = await cells.query({ type: "ListOrganizations" });
     assert.equal(orgs.type, "ListOrganizations");

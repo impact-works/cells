@@ -21,7 +21,7 @@ test("a founder can create and read private history on the local Group Host", as
   t.after(() => rm(directory, { recursive: true, force: true }));
   const response = await fetch("http://127.0.0.1:2583/xrpc/com.atproto.server.createSession", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ identifier: "bryan.test", password: "cells-local-bryan" }),
+    body: JSON.stringify({ identifier: "bryan.test", password: "test" }),
   });
   assert.equal(response.status, 200);
   const { did, accessJwt } = await response.json();
@@ -108,7 +108,7 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
     assert.equal(response.status, 200);
     return response.json();
   }
-  const operator = (await login("matt.test", "cells-local-matt")).did;
+  const operator = (await login("matt.test", "test")).did;
   let client = await start();
   const browser = await chromium.launch({ executablePath: process.env.CELLS_CHROMIUM_EXECUTABLE });
   t.after(() => browser.close());
@@ -161,7 +161,7 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
     assert.equal(await tab.locator("button, input, textarea, nav, [contenteditable]").count(), 0);
     assert.ok(!(await tab.locator("body").innerText()).includes(database));
   }
-  await connect("matt.test", "cells-local-matt");
+  await connect("matt.test", "test");
   assert.deepEqual((await tool("list_system_invitations")).invitations, []);
   await tool("create_system_invitation", { email });
   const bryanEmail = "bryan-" + randomUUID() + "@example.test";
@@ -263,7 +263,7 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   await page.goto(await invitation(bryanEmail));
   await click("Continue with an existing AT Protocol account");
   await page.getByLabel("Handle", { exact: true }).fill("bryan.test");
-  await page.getByLabel("Local password").fill("cells-local-bryan");
+  await page.getByLabel("Local password").fill("test");
   await click("Sign in");
   await click("Join Cells");
   await page.getByText("No Organizations yet").waitFor();
@@ -297,7 +297,7 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   assert.equal((await tool("list_tables", path)).databaseName, database);
 
   await tool("sign_out");
-  await connect("bryan.test", "cells-local-bryan");
+  await connect("bryan.test", "test");
   await tool("open_table", hills, true);
   await tool("add_record", { ...hills, id: randomUUID(), name: "Unauthorized" }, true);
 

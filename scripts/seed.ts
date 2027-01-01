@@ -10,7 +10,7 @@ import { StartupError } from "../packages/host/src/http.js";
 import { proofOf } from "../packages/host/src/personal-proof.js";
 
 const email = "clara@example.test";
-const password = "cells-local-clara";
+const password = "test";
 let step = "opening the installation";
 
 async function seed() {
@@ -21,7 +21,7 @@ async function seed() {
   });
   const file = join(app.root, "seed.json");
   const accounts = createJoinAccounts(app.identity);
-  const operator = await verifyLocalCredentials("matt.test", "cells-local-matt");
+  const operator = await verifyLocalCredentials("matt.test", password);
   if (operator.did !== app.operatorDid) throw new StartupError("Seed requires the local System operator.");
   const invitations = app.identity.forPrincipal(operator);
   type Path = { organizationId: string; databaseId: string; tableId: string };
@@ -36,7 +36,7 @@ async function seed() {
     await begin("inviting Nina");
     if ((await invitations.createSystemInvitation("nina-invite@example.test")).emailStatus !== "Sent") throw new Unavailable();
     await begin("joining Bryan");
-    const bryan = await verifyLocalCredentials("bryan.test", "cells-local-bryan");
+    const bryan = await verifyLocalCredentials("bryan.test", password);
     await invitations.createSystemInvitation("bryan@example.test");
     await app.identity.acceptSystemInvitation(link, bryan.did);
     await begin("joining Clara");

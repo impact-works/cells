@@ -15,19 +15,21 @@ Skip the seed for an empty installation. Open [Cells](http://127.0.0.1:4175) usi
 
 ## Try the seeded installation
 
-Sign in as `clara@example.test` with `cells-local-clara`. Open **Wildflower → Wildflower Ski Days → Hills**. **Kids** and **Bus stops** are private. Copy the Hills link and open it in a private window. Check that **Published by Wildflower** and the three hills appear without editing controls. Change Pine Ridge to Pine Summit as Clara. Wait for **Published**, then reload the public page. Try creating another Table and publishing it while empty.
+All four fictional accounts use `test` on a fresh installation. Existing PDS volumes keep their original passwords. If you have an older installation, rebuild the identity image with `docker compose up -d --build --wait` and use fresh volumes for the new seed. See [how to start fresh](#stop-restart-or-start-fresh) before discarding any data.
+
+Sign in as `clara@example.test` with `test`. Open **Wildflower → Wildflower Ski Days → Hills**. **Kids** and **Bus stops** are private. Copy the Hills link and open it in a private window. Check that **Published by Wildflower** and the three hills appear without editing controls. Change Pine Ridge to Pine Summit as Clara. Wait for **Published**, then reload the public page. Try creating another Table and publishing it while empty.
 
 The Default View takes the full Table name. Review the publisher, Name values including blanks, and what happens to future records and edits. Approval publishes the View to the Organization’s local public Repository. **Others can keep copies.** There is no unpublish control. A partial write may already be visible before Cells verifies it. If access is denied after approval, check the private status. Keep the installation data intact.
 
-Sign out and choose **Continue with an existing AT Protocol account**. Use `bryan.test` with `cells-local-bryan`. Bryan starts with no Organizations. Try opening Clara’s private bookmark, then her public link.
+Sign out and choose **Continue with an existing AT Protocol account**. Use `bryan.test` with `test`. Bryan starts with no Organizations. Try opening Clara’s private bookmark, then her public link.
 
-For signup, open the [Mailpit inbox](http://127.0.0.1:8025) and find the pending System invitation to `nina-invite@example.test`. Join with email and choose a fictional password, or use the existing identity `nina.test` with `cells-local-nina`. The invitation can be accepted once. Use separate fresh installations to try both paths.
+For signup, open the [Mailpit inbox](http://127.0.0.1:8025) and find the pending System invitation to `nina-invite@example.test`. Join with email and choose a fictional password, or use the existing identity `nina.test` with `test`. The invitation can be accepted once. Use separate fresh installations to try both paths.
 
 ## Start empty or connect an assistant
 
 The supporting services provide the local identities for Matt, Bryan and Nina even without the optional seed. An empty installation has no System invitations or Organizations. To issue the first invitation, build the UI, stop any running Cells server and configure a stdio MCP client to launch `npm run --silent mcp` in the repository root. This single process also serves the browser. Keep it running while following the link.
 
-Ask the assistant to call `sign_in`. Open the returned link. Enter `matt.test` and `cells-local-matt`, review the request and approve the connection. Call `create_system_invitation` with the recipient’s email, then `list_system_invitations`. Open the email in Mailpit. Use a fresh fictional email address for signup by email. The System operator role alone gives no access to private Tables. For Clara’s tools, connect as Clara. A disconnected assistant can call `read_public_view`.
+Ask the assistant to call `sign_in`. Open the returned link. Enter `matt.test` and `test`, review the request and approve the connection. Call `create_system_invitation` with the recipient’s email, then `list_system_invitations`. Open the email in Mailpit. Use a fresh fictional email address for signup by email. The System operator role alone gives no access to private Tables. For Clara’s tools, connect as Clara. A disconnected assistant can call `read_public_view`.
 
 The operator defaults to the DID resolved for matt.test on the local PDS. Set `CELLS_SYSTEM_OPERATOR_DID` to pin another operator on a separate installation. Seed expects the local operator. For an experimental external identity trial, set `CELLS_JOIN_OAUTH=1` for both Compose and the host. This enables external PLC lookup for unknown DIDs and replaces the local existing-identity form with provider consent. Use only a provider’s own page for real credentials. External consent remains unverified.
 

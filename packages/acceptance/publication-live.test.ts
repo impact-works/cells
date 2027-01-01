@@ -12,7 +12,7 @@ import { proofOf } from "../host/src/personal-proof.js";
 test("two approvals grant independent Collections and the first still receives edits", async t => {
   const root = await mkdtemp(tmpdir() + "/cells-publishing-");
   t.after(() => rm(root, { recursive: true, force: true }));
-  const person = await verifyLocalCredentials("bryan.test", "cells-local-bryan");
+  const person = await verifyLocalCredentials("bryan.test", "test");
   await using installation = await organizations(root);
   const app = installation.forAccount({ did: person.did, id: randomUUID() }, proofOf(person));
   const organizationId = randomUUID();

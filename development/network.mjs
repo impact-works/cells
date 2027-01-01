@@ -13,13 +13,14 @@ const log = join(root, "operations.jsonl");
 const plcUrl = "http://127.0.0.1:2582";
 const pdsUrl = "http://127.0.0.1:2583";
 const seed = async (name) => {
-  const credentials = { identifier: name + ".test", password: "cells-local-" + name };
-  const call = (method, body) => fetch(pdsUrl + "/xrpc/com.atproto.server." + method, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-  });
-  let response = await call("createSession", credentials);
-  if (!response.ok) response = await call("createAccount", {
-    handle: credentials.identifier, email: name + "@example.test", password: credentials.password,
+  const handle = name + ".test";
+  // A persisted identity keeps its password across service restarts.
+  const existing = await fetch(pdsUrl + "/xrpc/com.atproto.identity.resolveHandle?handle=" + handle);
+  if (existing.ok) return (await existing.json()).did;
+  if (existing.status !== 400 || (await existing.json()).error !== "HandleNotFound") throw Error("Could not resolve " + name);
+  const response = await fetch(pdsUrl + "/xrpc/com.atproto.server.createAccount", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ handle, email: name + "@example.test", password: "test" }),
   });
   if (!response.ok) throw Error("Could not seed " + name);
   return (await response.json()).did;
