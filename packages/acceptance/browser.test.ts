@@ -921,7 +921,7 @@ test("Bryan sees how to join immediately after OAuth without ever being offered 
   assert.equal(await page.locator("body").getAttribute("data-offered-sign-in"), null);
   assert.equal(await button(page, "Sign in").count(), 0);
   await page.getByText(/open your System invitation link/i).waitFor();
-  await page.getByText(/ask for an invitation/i).waitFor();
+  await page.getByText("Ask @mattwynne.net on Bluesky for an invite").waitFor();
   await capture(page, "invitation-needed");
   await button(page, "Cancel").click();
   await page.getByRole("heading", { name: "Sign in to Cells" }).waitFor();

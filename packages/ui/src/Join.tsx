@@ -332,7 +332,8 @@ function IdentityReview() {
   if (step.kind === "not-joined") return <>
     <Heading>You haven’t joined Cells yet</Heading>
     <IdentityDetails {...step} />
-    <p>To join with this account, open your System invitation link. If you don’t have one, ask for an invitation.</p>
+    <p>To join with this account, open your System invitation link.</p>
+    <p>Don’t have one? Ask @mattwynne.net on Bluesky for an invite.</p>
     {cancelButton}
     {error && <p role="alert">{error}</p>}
   </>;
