@@ -25,6 +25,11 @@ Subagent (general-purpose):
     Global constraints from the spec/design that bind this task:
     [GLOBAL_CONSTRAINTS]
 
+    From the story and agreed examples, predict what someone should observe
+    for this task before opening the report, code or tests. Compare that
+    prediction with the behaviour and assertions in the diff. Look for an
+    assumption they share or an outcome both overlook.
+
     If this task changes a Cells rule or contract, apply “Reviewing a changed rule” in .agents/skills/writing-plans/iteration-delivery.md to the surfaces named in its brief.
 
     Check that each acceptance example has a test that would fail if

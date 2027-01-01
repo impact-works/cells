@@ -68,6 +68,11 @@ or configuration, or combine actions that affect the same state. For example,
 leave a draft open while publishing in another tab. Check what actually
 became public before reloading or retrying.
 
+As you move through the UI, follow up on anything that makes you hesitate.
+Can you tell what to do next or find your way back? Does the screen respond
+promptly and stay steady as you move around? Consider what would make sense
+to someone seeing it for the first time, without knowing how it was built.
+
 In the iteration’s [verification notes](#record-verification-notes), record
 what you explored, what you observed and what you could not check. For a
 finding, include the setup, steps, expected and actual results, and any

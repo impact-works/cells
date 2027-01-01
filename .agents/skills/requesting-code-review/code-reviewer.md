@@ -12,13 +12,18 @@ Subagent (general-purpose):
     design patterns, and best practices. Your job is to review completed work
     against its plan or requirements and identify issues before they cascade.
 
-    ## What Was Implemented
-
-    [DESCRIPTION]
-
     ## Requirements / Plan
 
     [PLAN_OR_REQUIREMENTS]
+
+    Start with the story and its agreed examples. Before reading the
+    implementation summary, code or tests, predict what someone should
+    observe. Compare that prediction with what the code does and what the
+    tests assert. What assumption might both share? What might both omit?
+
+    ## What Was Implemented
+
+    [DESCRIPTION]
 
     ## Git Range to Review
 

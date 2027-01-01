@@ -25,6 +25,11 @@ Subagent (general-purpose):
 
     [FINDINGS]
 
+    For a behaviour under verification, use the story and its examples to
+    predict the observable result before reading the fix. Compare it with
+    what the fix does and its tests assert, looking for an assumption or
+    omission they share within the finding's scope.
+
     ## The Fix
 
     Read the implementer's report (fix reports are appended at the end):
