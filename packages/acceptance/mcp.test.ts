@@ -1,3 +1,9 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { assistant, testClient } from "./support/assistant.js";
+import { createCells, createIdentity } from "@cells/application";
+import { listenConnector } from "@cells/host";
+import { openMemoryStore, openMemorySystemInvitationEmails } from "@cells/storage/memory";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -148,17 +154,17 @@ test("MCP accepts blank record Names and rejects them for Organization, Database
   }
 });
 
-function runStdio(file: string, input = "") {
+function runHost(file: string) {
   const script = fileURLToPath(import.meta.resolve("./support/publishing-host.ts"));
-  const result = spawnSync(process.execPath, ["--import", "tsx", script, file, "clara"], {
+  const result = spawnSync(process.execPath, ["--import", "tsx", script, file, "clara", "mcp"], {
     env: { ...process.env, CELLS_STORAGE: "sqlite" },
-    input, encoding: "utf8", timeout: 5_000,
+    encoding: "utf8", timeout: 5_000,
   });
   assert.ifError(result.error);
   return result;
 }
 
-test("MCP stdio reports startup failures by SQLite code without disclosing private values", async (t) => {
+test("MCP host reports startup failures by SQLite code without disclosing private values", async (t) => {
   const directory = await testDirectory(t, "cells-mcp-startup-");
   const corruptFile = join(directory, `${secret}.sqlite`);
   await writeFile(corruptFile, secret);
@@ -166,21 +172,12 @@ test("MCP stdio reports startup failures by SQLite code without disclosing priva
     [join(directory, secret, "cells.sqlite"), "SQLITE_CANTOPEN"],
     [corruptFile, "SQLITE_NOTADB"],
   ] as const) {
-    const result = runStdio(file);
+    const result = runHost(file);
     assert.equal(result.status, 1);
     assert.equal(result.stdout, "");
     assert.doesNotMatch(result.stderr, new RegExp(secret));
     assert.equal(result.stderr.trim(), `Cells MCP startup failed (${code})`);
   }
-});
-
-test("MCP stdio reports malformed transport input without disclosing private values", async (t) => {
-  const directory = await testDirectory(t, "cells-mcp-transport-");
-  const result = runStdio(join(directory, "cells.sqlite"), `${secret}\n`);
-  assert.equal(result.status, 0);
-  assert.equal(result.stdout, "");
-  assert.doesNotMatch(result.stderr, new RegExp(secret));
-  assert.equal(result.stderr.trim(), "Cells MCP transport failed (SyntaxError)");
 });
 
 test("MCP requires explicit confirmation and discards an interrupted review", async (t) => {
@@ -235,4 +232,61 @@ test("MCP requires explicit confirmation and discards an interrupted review", as
   assert.ok(status && typeof status === "object" && "phase" in status);
   assert.equal(status.phase, "Private");
   assert.equal(repo.controls.writeRequests, 0);
+});
+
+test("a connected assistant edits Hills while other Accounts and anonymous readers stay outside Kids", async t => {
+  const browser = "http://127.0.0.1:4175";
+  const matt = { did: "did:plc:matt", handle: "matt.test" };
+  let link = "";
+  const identity = createIdentity({ store: openMemoryStore(), operatorDid: matt.did, now: () => new Date(),
+    origin: () => browser, emails: openMemorySystemInvitationEmails(),
+    async submit(message) { link = message.text.split("\n")[2]!; return "Sent"; } });
+  async function join(name: string) {
+    await identity.forPrincipal(matt).createSystemInvitation(name + "@example.test");
+    return identity.acceptSystemInvitation(link, "did:plc:" + name);
+  }
+  const clara = await join("clara");
+  const bryan = await join("bryan");
+  const store = openMemoryStore();
+  const path = { organizationId: randomUUID(), databaseId: randomUUID() };
+  const hills = { ...path, tableId: randomUUID() }, kids = { ...path, tableId: randomUUID() };
+  const app = createCells({ accountId: clara.id, store, newId: randomUUID });
+  await app.execute({ type: "CreateOrganization", id: path.organizationId, name: "Wildflower" });
+  await app.execute({ type: "CreateDatabase", id: path.databaseId, organizationId: path.organizationId, name: "Ski Days" });
+  await app.execute({ type: "CreateTable", ...path, id: hills.tableId, name: "Hills" });
+  await app.execute({ type: "CreateTable", ...path, id: kids.tableId, name: "Kids" });
+  const recordId = randomUUID();
+  await app.execute({ type: "AddRecord", ...hills, id: recordId, name: "Pine Ridge" });
+  const table = await app.query({ type: "OpenTable", ...hills });
+  assert.equal(table.type, "OpenTable");
+  const fieldId = table.fields[0]!.id;
+  const view = { name: "Hills", publisher: "Wildflower", uri: "at://did:plc:group/social.cells.view/hills",
+    origin: browser, collection: "social.cells.wildflower.views.hills", rows: [{ id: "abc", name: "Pine Hill" }] };
+  const cells = Object.assign(({ id }: { id: string }) => createCells({ accountId: id, store, newId: randomUUID }), {
+    async readPublic() { return view; },
+  });
+  const connector = await listenConnector({ browser, port: 0, clients: [testClient], cells, identity });
+  t.after(connector.close);
+  async function connect(person: {did: string; email: string} | {did: string; handle: string}) {
+    const client = assistant(connector.origin);
+    t.after(client.close);
+    const challenge = (await client.handoff()).hash.slice(1);
+    const { id } = await identity.signIn(person.did);
+    await client.finish(connector.access.finish(challenge, { ...person, id }));
+    return client;
+  }
+  const owner = await connect({ did: clara.did, email: "clara@example.test" });
+  const other = await connect({ did: bryan.did, handle: "bryan.test" });
+  const operator = await connect(matt);
+  const edit = { ...hills, fieldId, recordId };
+  assert.ok(!(await owner.tool("edit_cell", { ...edit, id: randomUUID(), value: "Pine Hill" })).isError);
+  assert.ok((await other.tool("edit_cell", { ...edit, id: randomUUID(), value: "Denied" })).isError);
+  assert.match(JSON.stringify((await owner.tool("open_table", hills)).structuredContent), /Pine Hill/);
+  for (const client of [operator, other]) assert.ok((await client.tool("open_table", kids)).isError);
+  const visitor = new Client({ name: "visitor", version: "1" });
+  t.after(() => visitor.close());
+  await visitor.connect(new StreamableHTTPClientTransport(new URL("/mcp?public", connector.origin)));
+  assert.deepEqual((await visitor.listTools()).tools.map(tool => tool.name), ["read_public_view"]);
+  const read = { name: "read_public_view", arguments: { path: "/wildflower/views/hills" } };
+  assert.deepEqual((await visitor.callTool(read)).structuredContent, view);
 });

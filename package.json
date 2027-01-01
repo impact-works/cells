@@ -14,7 +14,6 @@
     "reset": "node --import tsx scripts/reset.ts",
     "build": "npm run build --workspace @cells/ui",
     "start": "node --import tsx packages/host/src/join.ts",
-    "mcp": "node --import tsx packages/host/src/join.ts --mcp",
     "verify": "node scripts/verify.mjs",
     "lint": "eslint .",
     "unit": "node --import tsx --test \"packages/*/tests/*.test.ts\" packages/acceptance/mcp.test.ts",

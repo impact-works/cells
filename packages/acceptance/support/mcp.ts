@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
+import { startHost } from "./test-host.js";
 import { Unavailable, type Command, type PublishViewResult, type Query, type TablePath } from "@cells/application";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { ElicitRequestSchema, type ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import type { PublicRepoFixture } from "@cells/publishing/testing";
 import { requests, unavailable } from "./requests.js";
@@ -20,26 +21,29 @@ const tools = {
 };
 
 export async function openMcpClient(file: string, accountId: TestAccount, {
-  repo, env, elicit,
+  repo, elicit,
 }: {
   repo?: PublicRepoFixture;
-  env?: Record<string, string>;
   elicit?: Elicit;
 } = {}): Promise<Client> {
   const client = new Client({ name: "cells-test", version: "0.0.0" },
     elicit ? { capabilities: { elicitation: { form: {} } } } : undefined);
   if (elicit) client.setRequestHandler(ElicitRequestSchema, ({ params }) => elicit(params));
-  const launcher = "./publishing-host.ts";
-  const transport = new StdioClientTransport({
-    command: process.execPath,
-    args: ["--import", "tsx", fileURLToPath(import.meta.resolve(launcher)), file, accountId],
-    env: repo?.env ?? env,
+  const token = randomUUID();
+  const host = await startHost(file, accountId, "mcp", repo, token);
+  const transport = new StreamableHTTPClientTransport(new URL("/mcp", host.origin), {
+    requestInit: { headers: { authorization: "Bearer " + token } },
   });
+  const close = client.close.bind(client);
+  client.close = async () => {
+    try { await close(); }
+    finally { await host.close(); }
+  };
   try {
     await client.connect(transport);
     return client;
   } catch (error) {
-    await transport.close();
+    await client.close();
     throw error;
   }
 }

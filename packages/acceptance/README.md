@@ -8,6 +8,8 @@ Import `Given`, `When` and `Then` from [world.ts](support/world.ts). ESLint chec
 
 The browser or MCP host starts after the Givens, including the Background. It takes over the same SQLite file and public repository fixture. If a real interaction needs to stay open, such as a [publication preview](../../features/publish-view.feature#L31), start it in a `When`.
 
+The MCP profile uses Streamable HTTP. Joining and Organization scenarios use a registered test client with a controlled callback. Isolated Table and publication fixtures supply the test Account over a private loopback connection with a fresh bearer token per process. Only the test launcher accepts that token.
+
 The [browser](browser.test.ts) and [MCP](mcp.test.ts) tests cover details specific to each interface, such as keyboard focus and confirmation prompts.
 
 For HTTP request validation and MCP tool schemas, see the [HTTP tests](../http/tests/requests.test.ts) and [MCP tests](../mcp/tests/tools.test.ts).

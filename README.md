@@ -24,7 +24,7 @@ npm run dev
 
 Open [Cells](http://127.0.0.1:4175) as `clara@example.test` with `test`. Go to **Wildflower → Wildflower Ski Days → Hills**. Copy the link and open it signed out. Edit a Name as Clara and reload the public page once the change is published.
 
-Skip the seed to start empty. [Running Cells](docs/development/running.md) covers first invitations, stdio MCP, reading public records, restarting and resetting.
+Skip the seed to start empty. [Running Cells](docs/development/running.md) covers first invitations, connecting an assistant over HTTP, reading public records, restarting and resetting.
 
 ## Explore the project
 

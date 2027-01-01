@@ -6,7 +6,9 @@ import { tmpdir } from "node:os";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { installation } from "../host/src/installation.js";
-import { createJoinAccounts } from "@cells/host";
+import { assistant, testClient } from "./support/assistant.js";
+import { signedInCells } from "../host/src/signed-in-cells.js";
+import { createJoinAccounts, listenConnector } from "@cells/host";
 import { verifyLocalCredentials } from "../host/src/identity.js";
 
 test("each seeded local PDS identity signs in with the shared test password", async () => {
@@ -36,6 +38,21 @@ test("seed again after a correction and addition preserves both and the original
     assert.deepEqual(first.rows.map(r => r.name).sort(), ["Cedar Peak", "Pine Ridge", "Snowcap"]);
     const clara = await createJoinAccounts(app.identity).signIn("clara@example.test", "test");
     const cells = app.workspace.forAccount(clara);
+    const browser = "http://127.0.0.1:4175";
+    await using connector = await listenConnector({ identity: app.identity, cells: signedInCells(app.workspace, () => browser),
+      browser, port: 0, clients: [testClient] });
+    await using clients = new AsyncDisposableStack();
+    async function connect(person: { did: string; email: string } | { did: string; handle: string }) {
+      const client = assistant(connector.origin);
+      clients.defer(client.close);
+      const challenge = (await client.handoff()).hash.slice(1);
+      const { id } = await app.identity.signIn(person.did);
+      await client.finish(connector.access.finish(challenge, { ...person, id }));
+      return client;
+    }
+    const owner = await connect(clara);
+    const bryan = await connect(await verifyLocalCredentials("bryan.test", "test"));
+    const matt = await connect(await verifyLocalCredentials("matt.test", "test"));
     const orgs = await cells.query({ type: "ListOrganizations" });
     assert.equal(orgs.type, "ListOrganizations");
     const organizationId = orgs.organizations[0]!.id;
@@ -50,6 +67,11 @@ test("seed again after a correction and addition preserves both and the original
       const table = await cells.query({ type: "OpenTable", ...scope });
       assert.equal(table.type, "OpenTable");
       assert.equal(table.records.length, name === "Kids" ? 5 : name === "Bus stops" ? 4 : 3);
+      if (name === "Kids") {
+        for (const client of [bryan, matt]) {
+          assert.ok((await client.tool("open_table", scope)).isError);
+        }
+      }
       if (name !== "Hills") {
         const status = await cells.query({ type: "GetPublicationStatus", ...scope });
         assert.equal(status.type === "GetPublicationStatus" && status.phase, "Private");
@@ -57,7 +79,17 @@ test("seed again after a correction and addition preserves both and the original
       }
       const fieldId = table.fields[0]!.id;
       const recordId = table.records.find(r => r.values[fieldId] === "Pine Ridge")!.id;
-      await cells.execute({ type: "EditCell", ...scope, id: randomUUID(), recordId, fieldId, value: "Pine Summit" });
+      const target = { ...scope, recordId, fieldId };
+      assert.ok(!(await owner.tool("edit_cell", { ...target, id: randomUUID(), value: "Pine Hill" })).isError);
+      assert.ok((await bryan.tool("edit_cell", { ...target, id: randomUUID(), value: "Denied" })).isError);
+      const deadline = Date.now() + 15000;
+      for (;;) {
+        const { structuredContent } = await bryan.tool("read_public_view", { path });
+        const view = structuredContent as { rows: { name: string }[] };
+        if (view.rows.some(row => row.name === "Pine Hill")) break;
+        assert.ok(Date.now() < deadline, "Missing public correction");
+        await new Promise(resolve => setTimeout(resolve, 200));
+      }
       await cells.execute({ type: "AddRecord", ...scope, id: randomUUID(), name: "Birch Hill" });
     }
   }
@@ -68,5 +100,5 @@ test("seed again after a correction and addition preserves both and the original
   assert.equal(invitations.find(i => i.email === "nina-invite@example.test")?.status, "Pending");
   const view = await reopened.workspace.readPublic(path);
   assert.equal(view.uri, uri);
-  assert.deepEqual(view.rows.map(r => r.name).sort(), ["Birch Hill", "Cedar Peak", "Pine Summit", "Snowcap"]);
+  assert.deepEqual(view.rows.map(r => r.name).sort(), ["Birch Hill", "Cedar Peak", "Pine Hill", "Snowcap"]);
 });

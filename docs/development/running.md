@@ -27,11 +27,25 @@ For signup, open the [Mailpit inbox](http://127.0.0.1:8025) and find the pending
 
 ## Start empty or connect an assistant
 
-The supporting services provide the local identities for Matt, Bryan and Nina even without the optional seed. An empty installation has no System invitations or Organizations. To issue the first invitation, build the UI, stop any running Cells server and configure a stdio MCP client to launch `npm run --silent mcp` in the repository root. This single process also serves the browser. Keep it running while following the link.
+Keep `npm run dev` or `npm start` running. Cells serves the browser on port 4175 and Streamable HTTP MCP at `http://127.0.0.1:4176/mcp`. Both use the same installation. An anonymous MCP client can open `/mcp?public` for `read_public_view` alone.
 
-Ask the assistant to call `sign_in`. Open the returned link and choose **Continue with an existing AT Protocol account**. Enter `matt.test`, then sign in with `test` and authorize Cells on the provider. Back in Cells, review Matt’s identity and approve the connection. Call `create_system_invitation` with the recipient’s email, then `list_system_invitations`. Open the email in Mailpit. Use a fresh fictional email address for signup by email. The System operator role alone gives no access to private Tables. For Clara’s tools, connect with her Cells email and password. A disconnected assistant can call `read_public_view`.
+On an empty installation choose **Continue with an existing AT Protocol account** and enter `matt.test`. Use `test` on the local provider and confirm Matt’s identity in Cells. Matt gets an ordinary Account on first sign-in and can create NCLT. The operator role grants no access to other Organizations’ private Tables.
+
+For the first System invitation, connect the assistant as Matt. Ask it to call `create_system_invitation` with a fresh fictional email address and then `list_system_invitations`. Check for one Pending invitation with email status Sent and one message in [Mailpit](http://127.0.0.1:8025). Open the link in a separate browser profile. Enter credentials only in the browser.
 
 The operator defaults to the DID resolved for `matt.test` on the local PDS. Set `CELLS_SYSTEM_OPERATOR_DID` to pin another operator on a separate installation. Seed expects the local operator.
+
+### Try Claude Desktop with fictional data
+
+This is a manual interoperability check. The automated tests use the MCP SDK and intercept the callback. [Claude’s remote connector](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) reaches Cells from Anthropic’s servers. Run the browser on the same machine as Cells.
+
+1. Forward a temporary HTTPS origin to **127.0.0.1:4176 only**. Preserve the public Host header. Keep port 4175, Vite, the inbox, PDS and Group Host private. The tunnel can see bearer credentials and data. Use an isolated installation, a trusted tunnel and fictional Accounts.
+2. Restart Cells with `CELLS_MCP_ORIGIN=https://your-tunnel.example` set to your actual origin without a trailing slash. Add a custom connector at that origin followed by `/mcp`. Set the OAuth client ID to `cells-claude` in advanced settings and leave the secret empty. Cells registers the exact callback `https://claude.ai/api/mcp/auth_callback`. Dynamic registration is disabled.
+3. Connect in Claude. Check the client and the Account shown by Cells. Clara can use her email. Matt and Bryan can use their provider. Joining for the first time requires a System invitation except for the operator. The assistant can act with the Account’s current Permissions. Creating an Organization or publishing may still require fresh provider access.
+4. With the seed, ask Clara’s assistant to change Pine Ridge to Pine Hill. Reopen Hills and check the public View. Connect as Bryan in another profile. Verify he can read the public View but cannot edit Hills or open Kids.
+5. Open **Connected assistants** on Home and disconnect Claude before closing the tunnel. Unset `CELLS_MCP_ORIGIN` and restart Cells for local use.
+
+Browser sign-out, closing a client and restarting Cells leave authorisation in place. A client can start a fresh MCP session using its credentials. Access tokens last up to 15 minutes. Refresh rotates the refresh token within 30 days of connecting. After expiry or disconnect, connect again. Changing the connector origin requires a fresh connection. You can still disconnect older entries on Home. Assistants can use `list_connections`, `disconnect_connection` and `sign_out` (disconnect this assistant).
 
 ## Existing AT Protocol accounts
 
@@ -39,7 +53,7 @@ Cells sends the handle to its provider for OAuth sign-in and consent. Enter the 
 
 Local `.test` handles work by default. If you’re updating an existing installation, use `docker compose up -d --build --wait` to add the loopback DID lookup on port 2585. This uses your existing volumes. Keep opening Cells at `http://127.0.0.1:4175`. The local provider advertises `http://localhost:2583` as its issuer.
 
-To try a Bluesky or other external handle, set `CELLS_JOIN_OAUTH=1` for both Compose and the Cells process, including the stdio MCP process if it serves the browser. This enables external handle resolution and allows the Group Host to look up external PLC DIDs. Enter the account’s full handle, for example one ending in `.bsky.social`. Local `.test` handles still use the local provider and local DID lookup. Use fictional accounts for trials.
+To try a Bluesky or other external handle, set `CELLS_JOIN_OAUTH=1` for both Compose and the Cells process. This enables external handle resolution and allows the Group Host to look up external PLC DIDs. Enter the account’s full handle, for example one ending in `.bsky.social`. Local `.test` handles still use the local provider and local DID lookup. Use fictional accounts for trials.
 
 ## Read a View from AT Protocol
 
@@ -53,7 +67,7 @@ Replace the placeholders with the actual values. This reads the [shared View rec
 
 ## Stop, restart or start fresh
 
-Stop the host with Ctrl+C or disconnect the stdio client. Use `docker compose down` to stop supporting services. Start them again with `docker compose up -d --wait` before restarting Cells. The local PDS (2583), PLC directory, Group Host (42600) and Mailpit (8025) use persistent volumes. Port 2585 serves local DID documents over loopback. The private operator database and grants live under `~/.cells/development`. Protect them together with the volumes. A custom `CELLS_DATA_DIR` must be private to your user and outside the checkout.
+Stop the host with Ctrl+C. Use `docker compose down` to stop supporting services. Start them again with `docker compose up -d --wait` before restarting Cells. The local PDS (2583), PLC directory, Group Host (42600) and Mailpit (8025) use persistent volumes. Port 2585 serves local DID documents over loopback. The private operator database and grants live under `~/.cells/development`. Protect them together with the volumes. A custom `CELLS_DATA_DIR` must be private to your user and outside the checkout.
 
 Only one host or seed can use an installation at a time. Running `npm run seed` again preserves edits and invitations. If interrupted, check the reported step before deciding whether to start over. Startup never resets or seeds the installation.
 
