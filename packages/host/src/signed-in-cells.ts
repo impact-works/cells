@@ -84,8 +84,6 @@ export function signedInCells(
     },
   };
   const bind: AccountCells = (account, current, principal = account) => {
-    const proof = proofOf(principal);
-    const app = workspace.forAccount(account, proof, current);
     function request(purpose: Intent["purpose"], name: string, finish: (person: object, active: () => boolean) => Promise<string>) {
       if (!current()) throw new Unavailable();
       let person: JoinPrincipal;
@@ -106,8 +104,10 @@ export function signedInCells(
       return { authorize: origin() + "/authorize#" + challenge };
     }
     return {
-      query: app.query,
+      query: workspace.forAccount(account, undefined, current).query,
       async execute(command) {
+        const proof = proofOf(principal);
+        const app = workspace.forAccount(account, proof, current);
         try { return await app.execute(command); }
         catch (error) {
           if (!(error instanceof ProofRequired) || proof || command.type !== "CreateOrganization") throw error;
@@ -116,6 +116,8 @@ export function signedInCells(
         }
       },
       async publishView(command) {
+        const proof = proofOf(principal);
+        const app = workspace.forAccount(account, proof, current);
         try { return await app.publishView(command); }
         catch (error) {
           if (!(error instanceof ProofRequired) || proof) throw error;

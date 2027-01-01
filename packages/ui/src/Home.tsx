@@ -117,13 +117,16 @@ export function Home({ organizationId, navigate, account, assistants }: Props) {
 }
 
 type AssistantConnection = { id: string; name: string; createdAt: string; expiresAt: string };
-const connectionDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const connectionDate = new Intl.DateTimeFormat(undefined, {
+  year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
+});
 
 function ConnectedAssistants() {
   const read = useCallback((signal: AbortSignal) => request<{ connections: AssistantConnection[] }>("connections/list", {}, signal), []);
   const { load, reload } = useLoad(read);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const connections = load.state === "loaded" ? load.data.connections : [];
   async function disconnect(id: string) {
     setBusy(true);
     setError("");
@@ -137,18 +140,19 @@ function ConnectedAssistants() {
     }
   }
   return <section className="assistant-connections" aria-labelledby="assistant-connections">
-    <h2 id="assistant-connections">Connected assistants</h2>
+    <div className="section-heading">
+      <h2 id="assistant-connections">Connected assistants</h2>
+      <button className="secondary-button" disabled={busy || load.state === "loading"} onClick={reload}>Refresh connections</button>
+    </div>
     {load.state === "loading" && <p role="status">Loading connections…</p>}
-    {load.state === "failed" && <>
-      <p role="alert">Couldn’t load connected assistants.</p>
-      <button className="secondary-button" onClick={reload}>Try again</button>
-    </>}
-    {load.state === "loaded" && (load.data.connections.length ? <ul>
-      {load.data.connections.map(({ id, name, createdAt, expiresAt }) => <li key={id}>
+    {load.state === "failed" && <p role="alert">Couldn’t load connected assistants.</p>}
+    {load.state === "loaded" && (connections.length ? <ul>
+      {connections.map(({ id, name, createdAt, expiresAt }) => <li key={id}>
         <div>
           <strong>{name}</strong>
           <p>Connected <time dateTime={createdAt}>{connectionDate.format(new Date(createdAt))}</time></p>
           <p>Expires <time dateTime={expiresAt}>{connectionDate.format(new Date(expiresAt))}</time></p>
+          {connections.some(other => other.name === name && other.id !== id) && <p>Connection ID <code>{id.slice(0, 8)}</code></p>}
         </div>
         <button className="secondary-button" disabled={busy} onClick={() => void disconnect(id)}>Disconnect {name}</button>
       </li>)}

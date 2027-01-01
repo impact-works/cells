@@ -88,8 +88,12 @@ function identityInput(body: unknown) {
   throw new InvalidRequest();
 }
 
+const groupId = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
+const groupPath = new RegExp(`^/organizations/${groupId}(?:/databases/${groupId}/tables/${groupId}(?:\\?review=publication)?)?$`, "i");
 function groupLocation(result: string) {
-  return result.startsWith("/organizations/") ? result : "/organizations/" + result;
+  const path = result.startsWith("/organizations/") ? result : "/organizations/" + result;
+  if (!groupPath.test(path)) throw new Unavailable();
+  return path + "#group-confirmed";
 }
 
 export function createJoinHttpServer(sessions: ConnectionSessions, accounts: JoinAccounts, frontend: Frontend, reportFailure: ReportFailure, cells?: AccountCells & {

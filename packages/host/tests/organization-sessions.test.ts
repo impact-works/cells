@@ -199,3 +199,76 @@ test("Fresh email proof resumes a pending Organization only for the connected Ac
   current = false;
   await assert.rejects(cells.consent.reauthenticate(new URL(pending.authorize).hash.slice(1), "fictional"));
 });
+
+test("Personal proof expires while the assistant waits for publication approval", async t => {
+  const root = await mkdtemp(tmpdir() + "/cells-consent-");
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const store = openMemoryStore();
+  await using workspace = await organizations(root, {
+    async setup() { return "did:plc:abcdefghijklmnopqrstuvwx"; },
+    async connect() { return store; },
+    async authorize(_, _destination, _did, proof) {
+      assert.equal(await proof("org.atgrp.internal.approveAuthorization"), "fresh-proof");
+    },
+  });
+  const account = { id: randomUUID(), did: "did:plc:clara", email: "clara@example.test" };
+  const admin = workspace.forAccount(account, async () => "setup-proof");
+  const path = { organizationId: randomUUID(), databaseId: randomUUID(), tableId: randomUUID() };
+  await admin.execute({ type: "CreateOrganization", id: path.organizationId, name: "Wildflower" });
+  await admin.execute({ type: "CreateDatabase", organizationId: path.organizationId, id: path.databaseId, name: "Ski days" });
+  await admin.execute({ type: "CreateTable", organizationId: path.organizationId, databaseId: path.databaseId, id: path.tableId, name: "Hills" });
+  const preview = await admin.query({ type: "PreviewPublication", ...path });
+  assert.equal(preview.type, "PreviewPublication");
+
+  let time = Date.now();
+  t.mock.method(Date, "now", () => time);
+  const person = withProof({ ...account }, async () => assert.fail("Expired proof reached the Group Host"), time + 10_000);
+  const cells = signedInCells(workspace, () => "http://127.0.0.1:4175", undefined, async (email, password) => {
+    assert.equal(email, account.email);
+    assert.equal(password, "fictional");
+    return withProof({ ...account }, async () => "fresh-proof");
+  });
+  const assistant = cells(account, () => true, person);
+  time += 10_000;
+  const result = await assistant.publishView!({
+    ...path, type: "PublishView", fieldId: preview.field.id, revision: preview.revision, destination: preview.destination,
+  });
+  assert.ok("authorize" in result);
+  const challenge = new URL(result.authorize).hash.slice(1);
+  const { organizationId, databaseId, tableId } = path;
+  assert.equal(await cells.consent.reauthenticate(challenge, "fictional"),
+    `/organizations/${organizationId}/databases/${databaseId}/tables/${tableId}`);
+});
+
+test("A Group completion resolves in the destination browser with no new sign-in", async t => {
+  const account = { id: randomUUID(), did: "did:plc:clara", email: "clara@example.test", organizations: [] as [] };
+  const organization = `/organizations/${randomUUID()}`;
+  const table = `${organization}/databases/${randomUUID()}/tables/${randomUUID()}?review=publication`;
+  const unavailable = async (): Promise<never> => { throw new Error("Unexpected identity call"); };
+  const cells = Object.assign(() => assert.fail("Completion uses only the consent port"), {
+    consent: {
+      review() { return "Publish Hills"; },
+      async start() { return "https://pds.example.test/authorize"; },
+      async complete() { return table; },
+      async reauthenticate() { return organization; },
+    },
+  });
+  const web = await listenJoinWeb(createJoinSessions(unavailable, () => new Date()), {
+    async signIn() { return account; }, inspectSystemInvitation: unavailable, acceptSystemInvitation: unavailable,
+  }, 0, { index: Buffer.alloc(0), assets: new Map() }, cells);
+  t.after(web.close);
+  const post = (path: string, body: object, cookie = "") => fetch(web.origin + "/api/" + path, {
+    method: "POST", headers: { Origin: web.origin, "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify(body),
+  });
+
+  const confirmed = await post("group/reauthenticate", { challenge: "email", password: "fictional" });
+  assert.deepEqual(await confirmed.json(), { location: organization + "#group-confirmed" });
+  assert.equal(confirmed.headers.get("set-cookie"), null);
+
+  const callback = await fetch(web.origin + "/api/group/callback", { redirect: "manual" });
+  assert.equal(callback.headers.get("location"), table + "#group-confirmed");
+  assert.equal(callback.headers.get("set-cookie"), null);
+  assert.equal((await post("group/reauthenticate", {
+    challenge: "email", password: "fictional", location: "//untrusted.example.test",
+  })).status, 400);
+});

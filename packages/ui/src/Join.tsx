@@ -387,12 +387,24 @@ function IdentityReview() {
 
 function AccountHome({ connected = false }: { connected?: boolean }) {
   const [account, setAccount] = useState<BrowserAccount | null>();
+  const [groupHint, setGroupHint] = useState("");
   const { busy, error, run, setError } = useJoinAction();
   const [existing, setExisting] = useState(false);
   useEffect(() => {
     const load = new AbortController();
     void request<{ account: BrowserAccount | null }>("account", undefined, load.signal)
-      .then(({ account }) => { displayAccount(account?.id); setAccount(account); })
+      .then(({ account }) => {
+        if (load.signal.aborted) return;
+        if (location.hash === "#group-confirmed") {
+          if (!account) {
+            const needsReview = new URLSearchParams(location.search).get("review") === "publication";
+            setGroupHint(needsReview ? "Sign in to review the publication again." : "Sign in to check the result in Cells.");
+          }
+          history.replaceState(null, "", location.pathname + location.search);
+        }
+        displayAccount(account?.id);
+        setAccount(account);
+      })
       .catch(() => { if (!load.signal.aborted) setError("Couldn’t open Cells."); });
     return () => load.abort();
   }, []);
@@ -424,6 +436,7 @@ function AccountHome({ connected = false }: { connected?: boolean }) {
     return run("Couldn’t sign in. Check your email and password.", async () => {
       const signedIn = await request<BrowserAccount>("session/sign-in", { email, password });
       displayAccount(signedIn.id);
+      setGroupHint("");
       setAccount(signedIn);
     });
   }
@@ -440,7 +453,9 @@ function AccountHome({ connected = false }: { connected?: boolean }) {
   if (account === undefined) return <Panel><Heading>{error || "Loading Cells…"}</Heading></Panel>;
   if (!account && existing) return <Panel><ExistingSignIn purpose={{ kind: "return" }} back={() => setExisting(false)} /></Panel>;
   if (!account) return <Panel>
-    <Credentials busy={busy} submit={signIn} />
+    <Credentials busy={busy} submit={signIn}>
+      {groupHint && <p role="status">{groupHint}</p>}
+    </Credentials>
     <button className="secondary-button" disabled={busy} onClick={() => setExisting(true)}>Continue with an existing AT Protocol account</button>
     {error && <p role="alert">{error}</p>}
   </Panel>;
