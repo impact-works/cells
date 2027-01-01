@@ -14,6 +14,8 @@ Each filename is `desktop-<state>.png` (1440 × 900 CSS pixels) or `narrow-<stat
 
 | State | Check |
 | --- | --- |
+| `connect-signed-in` | Client and signed-in identity are clear. Connect and Cancel fit. |
+| `connected-assistants` | Connection details, refresh and disconnect actions fit. |
 | `initial-empty-home` | Full-size Organization icon, readable copy and visible Create Organization. |
 | `home-with-data` | Selected Organization and Database tile stand out. |
 | `empty-table` | Name Field and Add record are visible. |

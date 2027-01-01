@@ -8,7 +8,7 @@
 
 **Tech Stack:** Node 24, TypeScript, Emmett, SQLite, MCP SDK 1.32.3, React, Cucumber and Playwright.
 
-**Spec:** [Iteration design](design.md)
+**Spec:** [Iteration design](design.md) · [Verification and outstanding live checks](verification.md)
 
 **Iteration:** Identity and Access, with unchanged Sharing, Data and Publishing rules. Use [joining](../../../features/join-cells.feature), [Organizations](../../../features/create-organization.feature), [Tables](../../../features/private-table.feature) and [publication](../../../features/publish-view.feature). Leave hosting, narrower grants and membership changes for later.
 
@@ -32,10 +32,10 @@ Account creation races, invitation side effects, mixed-up clients, callback and 
 
 **Interfaces:** Add identity.signIn(verifiedDid: string): Promise<Account> for completed identity checks. Keep findAccount read-only. Keep the verified principal and personal proof for the host.
 
-- [ ] Exercise the first sign-in, cancellation, concurrent return, prior invitation history and operator change. Assert equal Account IDs after reopen, no fabricated invitation, and an unknown DID refused.
-- [ ] Run npm test --workspace @cells/application and the focused host tests. Observe today's missing Account.
-- [ ] Implement CreateAccount → AccountCreated privately at the installation, coordinating with invitation acceptance. Check operator configuration at use. Update the host and seed. Keep existing invited Accounts readable.
-- [ ] Strengthen the first invitation example and add Clara's denied invitation with unchanged inbox and list. Verify Matt's own Organization via the existing journey or focused host test. Run npm test -- features/join-cells.feature plus file, MCP and browser profiles, unit and typecheck. Commit.
+- [x] Exercise the first sign-in, cancellation, concurrent return, prior invitation history and operator change. Assert equal Account IDs after reopen, no fabricated invitation, and an unknown DID refused.
+- [x] Run npm test --workspace @cells/application and the focused host tests. Observe today's missing Account.
+- [x] Implement CreateAccount → AccountCreated privately at the installation, coordinating with invitation acceptance. Check operator configuration at use. Update the host and seed. Keep existing invited Accounts readable.
+- [x] Strengthen the first invitation example and add Clara's denied invitation with unchanged inbox and list. Verify Matt's own Organization via the existing journey or focused host test. Run npm test -- features/join-cells.feature plus file, MCP and browser profiles, unit and typecheck. Commit.
 
 ### Task 2: An assistant can obtain, refresh and lose access
 
@@ -45,10 +45,10 @@ Account creation races, invitation side effects, mixed-up clients, callback and 
 
 **Interfaces:** Provide a factory for a disposable access service with private SQLite storage, clock, issuer, browser origin and fixed clients. Expose OAuth HTTP handling, browser challenge completion and cancellation, lookup of the active principal by bearer token, list and disconnect by Account. Document concrete signatures for the integration task.
 
-- [ ] Write focused tests with a controlled client, fake time and temporary database. Drive discovery, exact callback, state, issuer, S256 PKCE, resource and one-use code checks through real SDK endpoints. Verify no grants before explicit completion.
-- [ ] Run node --import tsx --test packages/host/tests/assistant-access.test.ts and verify rejection or missing functionality before each change.
-- [ ] Implement the SDK provider and routes. Pre-register public client cells-claude with https://claude.ai/api/mcp/auth_callback and support offline_access for refresh. Disable dynamic registration. Store opaque token verifiers, bind client, Account, resource and expiry. Use 10-minute pending requests, one-minute codes, 15-minute access and rotating refresh within 30 days of connection. Protect against reuse. Keep secrets out of URLs except standard redirects and temporary single-use handoffs.
-- [ ] Reopen storage, refresh, disconnect one of two clients, restart and check both old credentials refused. Check expiry, wrong client, verifier, resource and redirect, cancellation and replay. Verify scoped listing. Run focused tests, lint and typecheck. Commit.
+- [x] Write focused tests with a controlled client, fake time and temporary database. Drive discovery, exact callback, state, issuer, S256 PKCE, resource and one-use code checks through real SDK endpoints. Verify no grants before explicit completion.
+- [x] Run node --import tsx --test packages/host/tests/assistant-access.test.ts and verify rejection or missing functionality before each change. The initial run caught a missing provider. See the evidence limits in [verification](verification.md).
+- [x] Implement the SDK provider and routes. Pre-register public client cells-claude with https://claude.ai/api/mcp/auth_callback and support offline_access for refresh. Disable dynamic registration. Store opaque token verifiers, bind client, Account, resource and expiry. Use 10-minute pending requests, one-minute codes, 15-minute access and rotating refresh within 30 days of connection. Protect against reuse. Keep secrets out of URLs except standard redirects and temporary single-use handoffs.
+- [x] Reopen storage, refresh, disconnect one of two clients, restart and check both old credentials refused. Check expiry, wrong client, verifier, resource and redirect, cancellation and replay. Verify scoped listing. Run focused tests, lint and typecheck. Commit.
 
 ### Task 3: Connect to the running server and manage access
 
@@ -58,10 +58,10 @@ Account creation races, invitation side effects, mixed-up clients, callback and 
 
 **Interfaces:** Consume Task 2 service. Keep web sessions separate. Expose /mcp and discovery, authorization, token and revocation routes only on the connector listener. Support list_connections and disconnect_connection for the signed-in Account via both interfaces.
 
-- [ ] Exercise real HTTP with the SDK client and a browser. Observe missing connector and test sign-in, cancel, existing session and invitation paths. Never auto-approve on GET. Test a browser identity change between display and approval.
-- [ ] Integrate OAuth with the browser. Bind the client, displayed identity and transaction. Return code and state only to the registered callback. Keep joining and provider review. Provide a named connection list and disconnect on the person's home.
-- [ ] Authenticate every request including established MCP sessions. Keep the tool set and existing application checks. Support elicitation, caller isolation, anonymous public reading and HTTP authentication challenges. Reject bad Host, Origin and credentials. Keep provider action handoffs working, including email reauthentication when proof has expired.
-- [ ] Exercise the first invitation, simultaneous clients, cancelled consent, revocation during pending work and refresh after restart. Run npm run unit, npm run test:browser, npm run typecheck and npm run lint. Commit.
+- [x] Exercise real HTTP with the SDK client and a browser. Observe missing connector and test sign-in, cancel, existing session and invitation paths. Never auto-approve on GET. Test a browser identity change between display and approval.
+- [x] Integrate OAuth with the browser. Bind the client, displayed identity and transaction. Return code and state only to the registered callback. Keep joining and provider review. Provide a named connection list and disconnect on the person's home.
+- [x] Authenticate every request including established MCP sessions. Keep the tool set and existing application checks. Support elicitation, caller isolation, anonymous public reading and HTTP authentication challenges. Reject bad Host, Origin and credentials. Keep provider action handoffs working, including email reauthentication when proof has expired.
+- [x] Exercise the first invitation, simultaneous clients, cancelled consent, revocation during pending work and refresh after restart. Run npm run unit, npm run test:browser, npm run typecheck and npm run lint. Commit.
 
 ### Task 4: Replace stdio and prove the complete journeys
 
@@ -71,11 +71,13 @@ Account creation races, invitation side effects, mixed-up clients, callback and 
 
 **Interfaces:** Use the same HTTP listener and SDK transport as Task 3. Keep direct Givens, independent public observations, restart semantics and browser profile coverage.
 
-- [ ] Migrate each real driver and live test, first showing which prior stdio assumption it makes. Check actual discovery, authorization and denied calls through HTTP, and test reconnect with the same grant.
-- [ ] Remove obsolete stdio launchers, exports, scripts and helper paths. Document empty and seeded startup, client setup, opt-in tunnel boundaries, sign-out, expiry and disconnect.
-- [ ] Run npm run verify and npm run test:services with isolated Compose where available. Check no stale runtime references. Commit.
+- [x] Migrate each real driver and live test, first showing which prior stdio assumption it makes. Check actual discovery, authorization and denied calls through HTTP, and test reconnect with the same grant.
+- [x] Remove obsolete stdio launchers, exports, scripts and helper paths. Document empty and seeded startup, client setup, opt-in tunnel boundaries, sign-out, expiry and disconnect.
+- [x] Run npm run verify. Check no stale runtime references. Commit.
+- [ ] Run npm run test:services with isolated Compose on a Docker host.
 
 ### Delivery
 
-- [ ] Replay the empty and seeded journeys. Explore two browser identities with similar connections, disconnect and try pending work. Inspect desktop and 390px screenshots. Record fresh review, fixes and retests.
-- [ ] Record [verification](verification.md), update the story map, lexicon and iteration ledger with verified limits. Record Claude Desktop and Docker separately. A real Claude trial requires a person with that client and a safe tunnel. Keep unobserved outcomes explicit.
+- [ ] Replay the empty and seeded journeys with Docker and Claude Desktop.
+- [x] Explore two browser identities with similar connections, disconnect and try pending work. Inspect desktop and 390px screenshots. Record fresh review, fixes and retests.
+- [x] Record [verification](verification.md), update the story map, lexicon and iteration ledger with verified limits. Record Claude Desktop and Docker separately. A real Claude trial requires a person with that client and a safe tunnel. Keep unobserved outcomes explicit.

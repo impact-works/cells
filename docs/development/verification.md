@@ -58,3 +58,4 @@ Keep the results in `verification.md` beside the iteration’s design and plan. 
 - [007 · Join Cells locally](../iterations/007-join-cells-locally/verification.md)
 - [008 · Create an Organization locally](../iterations/008-create-an-organization-locally/verification.md)
 - [009 · One Cells application](../iterations/009-one-cells-application/verification.md)
+- [010 · Connect an assistant over HTTP](../iterations/010-connect-an-assistant-over-http/verification.md)

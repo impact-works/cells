@@ -10,7 +10,7 @@ summary: |-
 
   **[009 · One Cells application](iterations/009-one-cells-application/verification.md).** One local application has replaced the separate demos. Docker Compose runs the supporting services. Developers can start with an empty installation or seed Wildflower. Ubuntu checks covered restarts and repeat seeding. Matt tried the application on his Mac. The [Mac walkthrough](iterations/009-one-cells-application/verification.md#mac-walkthrough-and-limits) still needs the restart and grant checks.
 
-  **[010 · Connect an assistant over HTTP](iterations/010-connect-an-assistant-over-http/design.md) · Approved.** Connect Claude Desktop to a running Cells application. Matt can manage System invitations and create NCLT. Clara can work in Wildflower. Each assistant works with the Permissions of the person who connected it. This iteration replaces stdio for both roles.
+  **[010 · Connect an assistant over HTTP](iterations/010-connect-an-assistant-over-http/design.md).** Matt can manage System invitations and create NCLT. Clara can work in Wildflower. Each assistant works with the Permissions of the person who connected it. HTTP replaces stdio. [Verification](iterations/010-connect-an-assistant-over-http/verification.md) covers the SDK client. The Claude Desktop trial is still pending.
 
   **Later · Hosted pilot.** Run the same invite-only journey at `app.cells.social`. Defer hosting, DNS and outbound email delivery. Keep local setup in the public Cells repository. Decide where to maintain deployment infrastructure when planning the hosted pilot.
 
@@ -159,13 +159,16 @@ slices:
       Set up:
         - story: Sign in as the first System operator
           examples: ['606']
+          delivered: ['010']
           scope: Get an Account without a System invitation and create my own Organization.
         - story: Manage System invitations through my assistant
           examples: [Wildflower]
-          scope: Connect Claude Desktop to the running Cells server to issue the first System invitation, check status, reissue and revoke.
+          delivered: ['010']
+          scope: Issue the first System invitation, check status, reissue and revoke over HTTP MCP. Verified with an SDK client. Claude Desktop still needs a trial.
       Use the changes:
         - story: Work in my Organization through my assistant
           examples: [Wildflower]
+          delivered: ['010']
           scope: Work with my Databases and Tables over HTTP. Disconnect the assistant and keep working in the browser.
   - title: Proposed follow-ons
     stories:
@@ -270,17 +273,17 @@ examples: |-
 
   **010 · First sign-in · Founder decision and fictional example.** An empty installation identifies Matt as its System operator by DID. Matt signs in with his existing AT Protocol identity, gets an Account without an invitation and creates NCLT. When he returns through the other interface he sees the same Account and NCLT. Bryan has a valid AT Protocol identity but no Account or invitation. He cannot join this way.
 
-  **010 · System invitations · Proposed example.** Starting empty, Matt connects Claude Desktop to the running development server through ngrok. He asks Claude to send Clara the first System invitation and check its status. He can reissue or revoke a pending invitation. After Matt disconnects Claude, it can no longer issue System invitations.
+  **010 · System invitations · Fictional example.** Starting empty, Matt connects Claude Desktop to the running development server through ngrok. He asks Claude to send Clara the first System invitation and check its status. He can reissue or revoke a pending invitation. After Matt disconnects Claude, it can no longer issue System invitations.
 
-  **Proposed counterexample.** Clara administers Wildflower. She connects her assistant and asks it to invite Nina to join Cells. Cells refuses. Matt sees no new System invitation and Nina receives no new email, even if she already has a pending invitation.
+  **Fictional counterexample.** Clara administers Wildflower. She connects her assistant and asks it to invite Nina to join Cells. Cells refuses. Matt sees no new System invitation and Nina receives no new email, even if she already has a pending invitation.
 
-  **Verification for the System operator story.** Compare the [System invitation scenarios](../features/join-cells.feature) with the existing [in-memory signup connection](../packages/acceptance/support/join.ts) and [live stdio test](../packages/acceptance/organization-live.test.ts). Check the first invitation, the boundary on private access and revocation through the running HTTP server.
+  **Verification for the System operator story.** The [System invitation scenarios](../features/join-cells.feature) exercise first sign-in, the first invitation and Clara’s refusal. [Connector tests](../packages/host/tests/connector.test.ts) check the HTTP boundary.
 
-  **010 · Organization administrator · Proposed example.** In seeded Wildflower, Clara asks Claude to change Pine Ridge to Pine Hill in **Hills** and sees the edit in her browser. Bryan can read the published View. His browser and his assistant cannot edit that same record or open **Kids**. Matt cannot open **Kids** either.
+  **010 · Organization administrator · Fictional example.** In seeded Wildflower, Clara asks Claude to change Pine Ridge to Pine Hill in **Hills** and sees the edit in her browser. Bryan can read the published View. His browser and his assistant cannot edit that same record or open **Kids**. Matt cannot open **Kids** either.
 
   **010 · Assistant connection · Founder decision and fictional example.** Clara signs out of her browser and Cells restarts. Claude can still open **Kids**. Clara signs back in and disconnects Claude. Its next private request fails. Clara can still open **Kids** in her browser. If the connection expires first, Claude also loses access.
 
-  **Verification for the Organization administrator story.** Compare the [Organization](../features/create-organization.feature) and [private Table](../features/private-table.feature) scenarios across the browser and MCP. Check the [in-memory Organization connection](../packages/acceptance/support/organization-fixture.ts), [stdio driver](../packages/acceptance/support/mcp.ts) and [live stdio test](../packages/acceptance/organization-live.test.ts) for coverage affected by the change. Verify allowed and refused commands through the running HTTP server.
+  **Verification for the Organization administrator story.** The [Organization](../features/create-organization.feature) and [private Table](../features/private-table.feature) scenarios run through the browser and HTTP MCP. The [seeded service test](../packages/acceptance/seed-live.test.ts) exercises the edit with the development services.
 
   **007 · Following up.** Matt asks which System invitations are still pending. Clara has accepted hers. Bryan’s email shows **Sent**, but he can’t find it. Matt reissues Bryan’s invitation. Only the new link works. If Matt revokes it before Bryan accepts, neither link works.
 
