@@ -42,6 +42,15 @@ Traditional colours: yellow story, blue rules, green examples, red questions.
 5. Capture tangents or large discoveries as new stories.
 6. Stop when the story is clear enough to pull, or the time-box expires.
 
+## Exploring a concrete example
+
+Start with an example someone has described. When Liz Keogh’s conversational
+patterns suggest a useful follow-up, ask it in the words of that story.
+
+- **Context questioning.** If the same event happened under different circumstances, when would you expect a different result?
+- **Outcome questioning.** In this example, what else should happen? Who else might need something from it?
+- **Interaction questioning.** As the example unfolds, are there choices someone should confirm before things proceed?
+
 ## Discovery Habits
 
 - Prefer conversation over documents.
@@ -68,6 +77,7 @@ Move to `bdd-formulation` when:
 - Open questions are captured and owned.
 - Out-of-scope behaviour is sliced away.
 
-## Source
+## Sources
 
 - Cucumber: “Example Mapping” (cucumber.io/docs/bdd/example-mapping/)
+- Liz Keogh, [Conversational patterns in BDD](https://lizkeogh.com/2011/09/22/conversational-patterns-in-bdd/) and [A Third Conversational Pattern in BDD](https://lizkeogh.com/2026/01/23/a-third-conversational-pattern-in-bdd/).
