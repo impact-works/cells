@@ -1,6 +1,6 @@
 import { fictionalOAuth } from "./support/identity-provider.js";
-import { createJoinSessions, listenJoinWeb } from "@cells/host";
-import { openMemoryStore } from "@cells/storage/memory";
+import { createJoinAccounts, createJoinSessions, listenJoinWeb } from "@cells/host";
+import { openMemoryStore, openMemorySystemInvitationEmails } from "@cells/storage/memory";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -8,7 +8,7 @@ import { once } from "node:events";
 import { createConnection } from "node:net";
 import { test, type TestContext } from "node:test";
 import type { Page, Route, ViewportSize } from "playwright";
-import { createCells, Unavailable, type Command, type PublishView, type Query } from "@cells/application";
+import { createCells, createIdentity, Unavailable, type Command, type PublishView, type Query } from "@cells/application";
 import { assertAbsent, beginDraft, button, createNamed, editorFor, nameCellsFor, openBrowser, screenshot, tablePath } from "./support/browser.js";
 import { publicRepoFixture, roomsPath, type PublicRepoFixture } from "@cells/publishing/testing";
 import { bryan, capture, claraDid, joinFixture } from "./support/join.js";
@@ -1034,7 +1034,14 @@ test("an anonymous public View shows only published records even with a session 
 
 test("provider consent returns to the Table and Copy link waits for verification", async t => {
   const path = { organizationId: randomUUID(), databaseId: randomUUID(), tableId: randomUUID() };
-  const clara = { id: randomUUID(), did: "did:plc:clara", email: "clara@example.test", organizations: [] as [] };
+  const person = { did: "did:plc:clara", handle: "clara.test" };
+  let origin = "";
+  const identity = createIdentity({ store: openMemoryStore(), emails: openMemorySystemInvitationEmails(),
+    operatorDid: person.did, origin: () => origin, now: () => new Date(),
+    async submit() { assert.fail("The operator does not need a System invitation"); },
+  });
+  const clara = { ...await identity.signIn(person.did), email: "clara@example.test", organizations: [] as [] };
+  const { existing } = createJoinAccounts(identity, { oauth: fictionalOAuth(() => origin, person) });
   const destination = {
     repo: "did:plc:abcdefghijklmnopqrstuvwx", origin: "http://127.0.0.1:2584", collection: "social.cells.wildflower.views.hills",
   };
@@ -1046,6 +1053,8 @@ test("provider consent returns to the Table and Copy link waits for verification
   await app.execute({ type: "CreateDatabase", organizationId, id: databaseId, name: "Ski Days" });
   await app.execute({ type: "CreateTable", organizationId, databaseId, id: tableId, name: "Hills" });
   let approval: PublishView | undefined;
+  let submissions = 0;
+  let previousReview: { cookie: string; path: string } | undefined;
   let firstAttempt = true;
   let verified: string | undefined = undefined;
   let blocked = false;
@@ -1059,30 +1068,39 @@ test("provider consent returns to the Table and Copy link waits for verification
     },
     async publishView(command: PublishView) {
       approval = command;
+      submissions++;
       return { authorize: "/authorize#publish" };
     },
   }), {
     consent: {
       review() { return "Publish Hills"; },
       async start() { return "/api/group/callback"; },
-      async complete() {
+      async complete(cookie: string) {
         if (!approval) throw new Unavailable();
         if (firstAttempt) {
           firstAttempt = false;
           await app.execute({ type: "AddRecord", ...path, name: "Birch Hill", id: randomUUID() });
         }
         const result = await app.publishView(approval);
-        if (result.type === "ReviewRequired") return tablePath(path) + "?review=publication";
+        if (result.type === "ReviewRequired") {
+          previousReview = { cookie, path: tablePath(path) + "?review=publication" };
+          return previousReview.path;
+        }
         return tablePath(path);
+      },
+      publicationReturn(cookie: string, path: string) {
+        if (previousReview?.cookie === cookie && previousReview.path === path) return { path, accountId: clara.id };
       },
     },
   });
   const web = await listenJoinWeb(createJoinSessions(async () => clara, () => new Date()), {
+    existing,
     async signIn() { return clara; },
     async acceptSystemInvitation() { throw new Unavailable(); },
     async inspectSystemInvitation() { throw new Unavailable(); },
   }, 0, undefined, cells);
   t.after(web.close);
+  origin = web.origin;
   const browser = await chromium.launch({ executablePath: process.env.CELLS_CHROMIUM_EXECUTABLE });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 320, height: 620 }, permissions: ["clipboard-read", "clipboard-write"] });
@@ -1098,8 +1116,16 @@ test("provider consent returns to the Table and Copy link waits for verification
   await review.getByText(/Hills · Published by Wildflower/).waitFor();
   await button(review, "Publish").click();
   await page.getByText("Publish Hills", { exact: true }).waitFor();
+  await page.context().clearCookies({ name: "cells_join_session" });
   await button(page, "Continue to provider").click();
+  await page.getByText("Sign in to review the publication again.").waitFor();
+  await button(page, "Continue with an existing AT Protocol account").click();
+  await page.getByLabel("Handle", { exact: true }).fill(person.handle);
+  await button(page, "Continue with handle").click();
+  await page.getByRole("heading", { name: "Sign in with this account?" }).waitFor();
+  await button(page, "Sign in").click();
   await review.getByText(/Name of the one record/).waitFor();
+  assert.equal(submissions, 1);
   await review.getByText(/View changed/).waitFor();
   await button(review, "Cancel").click();
   await review.waitFor({ state: "detached" });

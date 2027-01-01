@@ -21,10 +21,11 @@ type ProviderIdentity = { did: string; handle: string };
 export type JoinPrincipal = ProviderIdentity | { did: string; email: string };
 type ConnectionReview = (ProviderIdentity | { email: string }) & { review: string; client?: string };
 type JoinAccount = JoinPrincipal & { id: string; organizations: [] };
+type PublicationReturn = { path: string; accountId: string };
 
 export type IdentityPurpose =
   | { kind: "join"; link: string; challenge?: string }
-  | { kind: "return" }
+  | { kind: "return"; publication?: PublicationReturn }
   | { kind: "connection"; challenge: string };
 export interface ExistingIdentityAttempts {
   start(token: string, purpose: IdentityPurpose, input: { handle: string }, browser?: BrowserBinding): Promise<URL>;
@@ -56,6 +57,7 @@ function browserAccount(account: JoinAccount, connected: boolean) {
 const cookie = "cells_join_session";
 const cookieAttributes = "Path=/; HttpOnly; SameSite=Strict";
 const attemptCookie = "cells_identity_attempt";
+const groupCookie = "cells_creation";
 function browserToken(request: IncomingMessage, name = cookie) {
   return request.headers.cookie?.split(/;\s*/).find((entry) => entry.startsWith(`${name}=`))?.slice(name.length + 1) ?? "";
 }
@@ -103,6 +105,7 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
     start(challenge: string, cookie: string): Promise<string>;
     complete(cookie: string, params: URLSearchParams): Promise<string>;
     reauthenticate?(challenge: string, password: string, browserDid?: string): Promise<string>;
+    publicationReturn?(cookie: string, path: string): PublicationReturn | undefined;
   };
 }) {
   const index = Buffer.from(frontend.index.toString().replace("<head>", `<head><meta name="cells-mode" content="join">${cells ? '<meta name="cells-organizations" content="enabled">' : ""}${sessions.enabled ? '<meta name="cells-assistants" content="enabled">' : ""}`));
@@ -150,7 +153,7 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
     if (cells?.consent && request.method === "GET" && path.split("?")[0] === "/api/group/callback") {
       let location = "/authorize?failed";
       try {
-        const result = await cells.consent.complete(browserToken(request, "cells_creation"), new URL(path, "http://127.0.0.1").searchParams);
+        const result = await cells.consent.complete(browserToken(request, groupCookie), new URL(path, "http://127.0.0.1").searchParams);
         location = groupLocation(result);
       } catch { /* Keep provider details out of responses. */ }
       response.writeHead(303, { Location: location }).end();
@@ -161,6 +164,20 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
       const principal = account();
       if (!principal || request.headers["x-cells-account"] !== principal.id) throw new Unavailable();
       return principal;
+    }
+
+    async function startIdentity(purpose: IdentityPurpose, input: { handle: string }) {
+      if (!existing || !request.headers.host?.startsWith("127.0.0.1:")) throw new Unavailable();
+      const token = randomBytes(32).toString("base64url");
+      const challenge = "challenge" in purpose ? purpose.challenge : undefined;
+      const browser = challenge ? browserBinding(request, response) : undefined;
+      if (challenge) {
+        if (!sessions.clientName || !browser) throw new Unavailable();
+        sessions.clientName(challenge, browser);
+      }
+      const location = await existing.start(token, purpose, input, browser);
+      setAttemptCookie(response, token);
+      return { location: location.href };
     }
 
     function connectionAuthorization() {
@@ -219,8 +236,14 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
         if (!cells?.consent) throw new Unavailable();
         const token = randomBytes(32).toString("base64url");
         const location = await cells.consent.start(fields(body, ["challenge"]).challenge, token);
-        response.appendHeader("Set-Cookie", `cells_creation=${token}; Path=/api/group; HttpOnly; SameSite=Lax; Max-Age=600`);
+        response.appendHeader("Set-Cookie", `${groupCookie}=${token}; Path=/api/group; HttpOnly; SameSite=Lax; Max-Age=600`);
         return { location };
+      },
+      "/api/group/identity": (body: unknown) => {
+        const { handle, path } = fields(body, ["handle", "path"]);
+        const previous = cells?.consent?.publicationReturn?.(browserToken(request, groupCookie), path);
+        const publication = previous && groupPath.test(previous.path) ? previous : undefined;
+        return startIdentity({ kind: "return", publication }, { handle });
       },
       "/api/group/reauthenticate": async (body: unknown) => {
         const { challenge, password } = fields(body, ["challenge", "password"]);
@@ -288,19 +311,9 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
         const { link, password } = fields(body, ["link", "password"]);
         return startSession(request, response, await accounts.acceptSystemInvitation(link, password));
       },
-      "/api/identity/start": async (body: unknown) => {
-        if (!existing || !request.headers.host?.startsWith("127.0.0.1:")) throw new Unavailable();
+      "/api/identity/start": (body: unknown) => {
         const { purpose, input } = identityInput(body);
-        const token = randomBytes(32).toString("base64url");
-        const challenge = "challenge" in purpose ? purpose.challenge : undefined;
-        const browser = challenge ? browserBinding(request, response) : undefined;
-        if (challenge) {
-          if (!sessions.clientName || !browser) throw new Unavailable();
-          sessions.clientName(challenge, browser);
-        }
-        const location = await existing.start(token, purpose, input, browser);
-        setAttemptCookie(response, token);
-        return { location: location.href };
+        return startIdentity(purpose, input);
       },
       "/api/identity/review": (body: unknown) => {
         fields(body, []);
@@ -321,6 +334,7 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
         const { review } = fields(body, ["review"]);
         if (!existing) throw new Unavailable();
         const auth = connectionAuthorization();
+        const { purpose } = existing.authorization(attempt());
         if (auth?.browser.did && existing.review(attempt()).did !== auth.browser.did) throw new Unavailable();
         const confirmed = await existing.confirm(attempt(), review);
         setAttemptCookie(response, "");
@@ -328,7 +342,9 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
           if (!auth || !sessions.approve) throw new Unavailable();
           return { location: await sessions.approve(auth.challenge, confirmed.principal, auth.browser) };
         }
-        const location = auth && await sessions.approve?.(auth.challenge, confirmed.account, auth.browser);
+        const publication = purpose.kind === "return" ? purpose.publication : undefined;
+        const resume = publication?.accountId === confirmed.account.id ? publication.path : undefined;
+        const location = auth ? await sessions.approve?.(auth.challenge, confirmed.account, auth.browser) : resume;
         startSession(request, response, confirmed.account);
         return { signedIn: true, location };
       },

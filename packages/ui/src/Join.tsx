@@ -298,12 +298,14 @@ function SystemInvitationJoin({ link: initialLink, challenge, client, joined }: 
   </>;
 }
 
-function ExistingSignIn({ purpose, back }: { purpose: IdentityRequest; back?(): void }) {
+function ExistingSignIn({ purpose, publication, back }: { purpose: IdentityRequest; publication?: string; back?(): void }) {
   const { busy, error, run } = useJoinAction();
   function start(handle: string) {
     const route = currentRoute();
     return run("Couldn’t start sign-in. Check the account details and try again.", async () => {
-      const next = await request<{ location: string }>("identity/start", { ...purpose, handle });
+      const next = publication
+        ? await request<{ location: string }>("group/identity", { handle, path: publication })
+        : await request<{ location: string }>("identity/start", { ...purpose, handle });
       if (currentRoute() === route) location.assign(next.location);
     });
   }
@@ -387,7 +389,7 @@ function IdentityReview() {
 
 function AccountHome({ connected = false }: { connected?: boolean }) {
   const [account, setAccount] = useState<BrowserAccount | null>();
-  const [groupHint, setGroupHint] = useState("");
+  const [groupReturn, setGroupReturn] = useState<{ hint: string; publication?: string }>();
   const { busy, error, run, setError } = useJoinAction();
   const [existing, setExisting] = useState(false);
   useEffect(() => {
@@ -398,7 +400,9 @@ function AccountHome({ connected = false }: { connected?: boolean }) {
         if (location.hash === "#group-confirmed") {
           if (!account) {
             const needsReview = new URLSearchParams(location.search).get("review") === "publication";
-            setGroupHint(needsReview ? "Sign in to review the publication again." : "Sign in to check the result in Cells.");
+            setGroupReturn(needsReview
+              ? { hint: "Sign in to review the publication again.", publication: location.pathname + location.search }
+              : { hint: "Sign in to check the result in Cells." });
           }
           history.replaceState(null, "", location.pathname + location.search);
         }
@@ -436,7 +440,7 @@ function AccountHome({ connected = false }: { connected?: boolean }) {
     return run("Couldn’t sign in. Check your email and password.", async () => {
       const signedIn = await request<BrowserAccount>("session/sign-in", { email, password });
       displayAccount(signedIn.id);
-      setGroupHint("");
+      setGroupReturn(undefined);
       setAccount(signedIn);
     });
   }
@@ -451,10 +455,12 @@ function AccountHome({ connected = false }: { connected?: boolean }) {
   }
 
   if (account === undefined) return <Panel><Heading>{error || "Loading Cells…"}</Heading></Panel>;
-  if (!account && existing) return <Panel><ExistingSignIn purpose={{ kind: "return" }} back={() => setExisting(false)} /></Panel>;
+  if (!account && existing) return <Panel>
+    <ExistingSignIn purpose={{ kind: "return" }} publication={groupReturn?.publication} back={() => setExisting(false)} />
+  </Panel>;
   if (!account) return <Panel>
     <Credentials busy={busy} submit={signIn}>
-      {groupHint && <p role="status">{groupHint}</p>}
+      {groupReturn && <p role="status">{groupReturn.hint}</p>}
     </Credentials>
     <button className="secondary-button" disabled={busy} onClick={() => setExisting(true)}>Continue with an existing AT Protocol account</button>
     {error && <p role="alert">{error}</p>}

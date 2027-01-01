@@ -122,7 +122,7 @@ test("only the two Group operations target the exact service, preserving the esc
   ]);
 });
 
-test("a changed Table during publication consent gets a fresh review without a creation grant", async t => {
+test("a stale publication returns to fresh review after its Account signs in again", async t => {
   const root = await mkdtemp(tmpdir() + "/cells-consent-");
   t.after(() => rm(root, { recursive: true, force: true }));
   const store = openMemoryStore();
@@ -131,7 +131,26 @@ test("a changed Table during publication consent gets a fresh review without a c
     async connect() { return store; },
     async authorize() { assert.fail("The old summary is stale"); },
   });
-  const account = { id: randomUUID(), did: "did:plc:clara", handle: "clara.test" };
+  let origin = "";
+  let invitation = "";
+  const now = () => new Date();
+  const clara = { did: "did:plc:clara", handle: "clara.test" };
+  const bryan = { did: "did:plc:bryan", handle: "bryan.test" };
+  const identity = createIdentity({ store: openMemoryStore(), emails: openMemorySystemInvitationEmails(),
+    operatorDid: clara.did, now, origin: () => origin,
+    async submit({ text }) { invitation = text.split("\n")[2]!; return "Sent"; },
+  });
+  const account = { ...await identity.signIn(clara.did), ...clara };
+  const accounts = createJoinAccounts(identity, { oauth: {
+    async start(handle) {
+      const person = handle === clara.handle ? clara : bryan;
+      const issuer = "https://pds.example.test", state = "return-state";
+      const url = new URL("/api/identity/callback", origin);
+      url.search = new URLSearchParams({ state, iss: issuer, code: person.handle }).toString();
+      return { url, state, issuer, did: person.did };
+    },
+    async complete(params) { return params.get("code") === clara.handle ? clara : bryan; },
+  } });
   const admin = workspace.forAccount(account, async () => "proof");
   const organizationId = randomUUID(), databaseId = randomUUID(), tableId = randomUUID();
   const path = { organizationId, databaseId, tableId };
@@ -152,11 +171,53 @@ test("a changed Table during publication consent gets a fresh review without a c
     ...path, type: "PublishView", fieldId: preview.field.id, revision: preview.revision, destination: preview.destination,
   });
   assert.ok("authorize" in result);
-  await cells.consent.start(new URL(result.authorize).hash.slice(1), "browser");
+  const web = await listenJoinWeb(createJoinSessions(accounts.verifyConnection, now), accounts, 0,
+    { index: Buffer.alloc(0), assets: new Map() }, cells);
+  t.after(web.close);
+  origin = web.origin;
+  await identity.forPrincipal(clara).createSystemInvitation("bryan@example.test");
+  const bryanAccount = await identity.acceptSystemInvitation(invitation, bryan.did);
+
+  const post = (path: string, body: object, cookie = "") => fetch(origin + "/api/" + path, {
+    method: "POST", headers: { Origin: origin, "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify(body),
+  });
+  const challenge = new URL(result.authorize).hash.slice(1);
+  const started = await post("group/start", { challenge });
+  assert.equal(started.status, 200);
+  const groupCookie = started.headers.get("set-cookie")!.split(";")[0]!;
+
   await admin.execute({ type: "AddRecord", ...path, id: randomUUID(), name: "Snowcap" });
-  assert.equal(await cells.consent.complete("browser", new URLSearchParams("state=state&iss=issuer&code=good")),
-    `/organizations/${organizationId}/databases/${databaseId}/tables/${tableId}?review=publication`);
+  const callback = await fetch(origin + "/api/group/callback?state=state&iss=issuer&code=good", {
+    redirect: "manual", headers: { Cookie: groupCookie },
+  });
+  const reviewPath = `/organizations/${organizationId}/databases/${databaseId}/tables/${tableId}?review=publication`;
+  assert.equal(callback.headers.get("location"), reviewPath + "#group-confirmed");
   assert.equal(requested, "publication");
+  assert.equal(callback.headers.get("set-cookie"), null);
+
+  async function returnThroughProvider(handle: string, target: string, groupSession = groupCookie) {
+    const started = await post("group/identity", { handle, path: target }, groupSession);
+    assert.equal(started.status, 200);
+    const attempt = started.headers.get("set-cookie")!.split(";")[0]!;
+    const callback = await fetch((await started.json()).location, {
+      redirect: "manual", headers: { Cookie: attempt },
+    });
+    assert.equal(callback.headers.get("location"), "/identity");
+    const reviewed = await post("identity/review", {}, attempt);
+    assert.equal((await (await fetch(origin + "/api/account", { headers: { Cookie: attempt } })).json()).account, null);
+    const { review } = await reviewed.json();
+    const signedIn = await post("identity/confirm", { review }, attempt);
+    assert.equal(signedIn.status, 200);
+    const session = signedIn.headers.getSetCookie().find(cookie => cookie.startsWith("cells_join_session="))!.split(";")[0]!;
+    const { account } = await (await fetch(origin + "/api/account", { headers: { Cookie: session } })).json();
+    return { ...await signedIn.json(), id: account.id };
+  }
+  assert.deepEqual(await returnThroughProvider(clara.handle, reviewPath), { signedIn: true, id: account.id, location: reviewPath });
+  assert.deepEqual(await returnThroughProvider(bryan.handle, reviewPath), { signedIn: true, id: bryanAccount.id });
+  assert.deepEqual(await returnThroughProvider(clara.handle, "//untrusted.example.test"), { signedIn: true, id: account.id });
+  assert.deepEqual(await returnThroughProvider(clara.handle, reviewPath, ""), { signedIn: true, id: account.id });
+
 });
 
 test("Fresh email proof resumes a pending Organization only for the connected Account", async t => {

@@ -18,11 +18,15 @@ export function signedInCells(
     purpose: "creation" | "publication";
     name: string;
     principal: JoinPrincipal;
+    accountId: string;
     check(): void;
     finish(person: object): Promise<string>;
   };
+  type Attempt =
+    | { kind: "provider"; intent: Intent; client: Provider; state: string; issuer: string }
+    | { kind: "publication-review"; path: string; accountId: string };
   const requests = new Map<string, Intent>();
-  const attempts = new Map<string, { intent: Intent; client: Provider; state: string; issuer: string }>();
+  const attempts = new Map<string, Attempt>();
 
   function review(challenge: string) {
     const intent = requests.get(challenge);
@@ -56,9 +60,11 @@ export function signedInCells(
         const { url, state, issuer, did } = await client.oauth.start(intent.principal.handle);
         intent.check();
         if (did !== intent.principal.did) throw new Unavailable();
-        attempts.set(cookie, { client, intent, state, issuer });
+        attempts.set(cookie, { kind: "provider", client, intent, state, issuer });
         setTimeout(() => {
-          if (attempts.delete(cookie)) void client[Symbol.asyncDispose]();
+          const remaining = attempts.get(cookie);
+          attempts.delete(cookie);
+          if (remaining?.kind === "provider") void client[Symbol.asyncDispose]();
         }, lifetime).unref();
         return url.href;
       } catch (error) {
@@ -68,7 +74,7 @@ export function signedInCells(
     },
     async complete(cookie: string, params: URLSearchParams) {
       const attempt = attempts.get(cookie);
-      if (!attempt) throw new Unavailable();
+      if (attempt?.kind !== "provider") throw new Unavailable();
       attempts.delete(cookie);
       await using client = attempt.client;
       const { intent, issuer, state } = attempt;
@@ -80,7 +86,16 @@ export function signedInCells(
       intent.check();
       if (person.did !== intent.principal.did || !proofOf(person)) throw new Unavailable();
       // Keep the scoped provider session available through the Group operation.
-      return await intent.finish(person);
+      const path = await intent.finish(person);
+      if (intent.purpose === "publication" && path.endsWith("?review=publication")) {
+        intent.check();
+        attempts.set(cookie, { kind: "publication-review", path, accountId: intent.accountId });
+      }
+      return path;
+    },
+    publicationReturn(cookie: string, path: string) {
+      const attempt = attempts.get(cookie);
+      if (attempt?.kind === "publication-review" && attempt.path === path) return { path: attempt.path, accountId: attempt.accountId };
     },
   };
   const bind: AccountCells = (account, current, principal = account) => {
@@ -96,7 +111,7 @@ export function signedInCells(
       const expires = Date.now() + lifetime;
       const active = () => current() && Date.now() < expires;
       requests.set(challenge, {
-        purpose, name, principal: person,
+        purpose, name, principal: person, accountId: account.id,
         check() { if (!active()) throw new Unavailable(); },
         finish(verified) { return finish(verified, active); },
       });
