@@ -19,8 +19,7 @@ export type IdentityPurpose =
   | { kind: "return" }
   | { kind: "connection"; challenge: string };
 export interface ExistingIdentityAttempts {
-  oauth: boolean;
-  start(token: string, purpose: IdentityPurpose, credentials: { handle?: string; password?: string }): Promise<URL | undefined>;
+  start(token: string, purpose: IdentityPurpose, input: { handle: string }): Promise<URL>;
   callback(token: string, params: URLSearchParams): Promise<void>;
   review(token: string): ProviderIdentity & { kind: IdentityPurpose["kind"] | "not-joined"; review: string };
   cancel(token: string, review: string): void;
@@ -68,15 +67,15 @@ function fields<Key extends string>(body: unknown, keys: Key[]): Record<Key, str
 
 function identityInput(body: unknown) {
   if (!body || typeof body !== "object") throw new InvalidRequest();
-  const { kind, link, challenge, handle, password, ...extra } = body as Record<string, unknown>;
-  if (Object.keys(extra).length || [link, challenge, handle, password].some((value) =>
+  const { kind, link, challenge, handle, ...extra } = body as Record<string, unknown>;
+  if (Object.keys(extra).length || typeof handle !== "string" || !handle || [link, challenge].some((value) =>
     value !== undefined && (typeof value !== "string" || !value))) throw new InvalidRequest();
-  const credentials = { handle: handle as string | undefined, password: password as string | undefined };
+  const input = { handle };
   if (kind === "join" && typeof link === "string") {
-    return { purpose: { kind, link, challenge: challenge as string | undefined }, credentials } as const;
+    return { purpose: { kind, link, challenge: challenge as string | undefined }, input } as const;
   }
-  if (kind === "return" && !link && !challenge) return { purpose: { kind }, credentials } as const;
-  if (kind === "connection" && !link && typeof challenge === "string") return { purpose: { kind, challenge }, credentials } as const;
+  if (kind === "return" && !link && !challenge) return { purpose: { kind }, input } as const;
+  if (kind === "connection" && !link && typeof challenge === "string") return { purpose: { kind, challenge }, input } as const;
   throw new InvalidRequest();
 }
 
@@ -87,8 +86,7 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
     complete(cookie: string, params: URLSearchParams): Promise<string>;
   };
 }) {
-  const oauth = accounts.existing?.oauth ? '<meta name="cells-identity" content="oauth">' : "";
-  const index = Buffer.from(frontend.index.toString().replace("<head>", `<head><meta name="cells-mode" content="join">${oauth}${cells ? '<meta name="cells-organizations" content="enabled">' : ""}`));
+  const index = Buffer.from(frontend.index.toString().replace("<head>", `<head><meta name="cells-mode" content="join">${cells ? '<meta name="cells-organizations" content="enabled">' : ""}`));
   const browsers = new Map<string, JoinAccount>();
 
   function startSession(request: IncomingMessage, response: ServerResponse, account: JoinAccount) {
@@ -211,12 +209,12 @@ export function createJoinHttpServer(sessions: ConnectionSessions, accounts: Joi
         return startSession(request, response, await accounts.acceptSystemInvitation(link, password));
       },
       "/api/identity/start": async (body: unknown) => {
-        if (!existing || (existing.oauth && !request.headers.host?.startsWith("127.0.0.1:"))) throw new Unavailable();
-        const { purpose, credentials } = identityInput(body);
+        if (!existing || !request.headers.host?.startsWith("127.0.0.1:")) throw new Unavailable();
+        const { purpose, input } = identityInput(body);
         const token = randomBytes(32).toString("base64url");
-        const location = await existing.start(token, purpose, credentials);
+        const location = await existing.start(token, purpose, input);
         setAttemptCookie(response, token);
-        return { location: location?.href ?? "/identity" };
+        return { location: location.href };
       },
       "/api/identity/review": (body: unknown) => {
         fields(body, []);

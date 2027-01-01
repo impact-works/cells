@@ -9,6 +9,7 @@ import { openMemorySystemInvitationEmails, openMemoryStore } from "@cells/storag
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { chromium, type Page } from "playwright";
+import { browserSession, fictionalOAuth } from "./identity-provider.js";
 import { matt, bryan, claraEmail } from "./join.js";
 
 const people = { Clara: { handle: "opaque.test", did: "did:plc:clara" }, Bryan: bryan, Matt: matt };
@@ -44,11 +45,6 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
     async submit(message) { link = message.text.split("\n")[2]!; return "Sent"; } });
   let person: Person | undefined;
   let account: Account | undefined;
-  const accounts = createJoinAccounts(identity, { verify: async (input, supplied) => {
-    const actor = Object.values(people).find(actor => actor.handle === input || (actor === people.Clara && input === claraEmail));
-    if (!actor || supplied !== password) throw new Unavailable();
-    return actor;
-  } });
   const setup = {
     async signIn(who: Person) {
       person = who;
@@ -75,6 +71,13 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
     let page: Page | undefined;
     let client: Client | undefined;
     let origin = "";
+    const accounts = createJoinAccounts(identity, {
+      oauth: fictionalOAuth(() => origin, bryan, matt),
+      async verify(email, supplied) {
+        if (email !== claraEmail || supplied !== password) throw new Unavailable();
+        return people.Clara;
+      },
+    });
     let signedIn: Account | undefined;
     async function call(name: string, args: Record<string, string> = {}) {
       const result = await client!.callTool({ name, arguments: args });
@@ -118,25 +121,23 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
         } else {
           await page.getByText("Continue with an existing AT Protocol account").click();
           await page.getByLabel("Handle", { exact: true }).fill(identifier);
-          await page.getByLabel("Local password").fill(password);
-          await page.getByRole("button", { name: "Sign in" }).click();
+          await page.getByRole("button", { name: "Continue with handle" }).click();
           await page.getByText(identifier, { exact: true }).waitFor();
         }
         await page.getByRole("button", { name: "Sign in" }).click();
         await page.getByRole("button", { name: "Sign out" }).waitFor();
       } else if (client) {
         const challenge = new URL(String((await call("sign_in")).url)).hash.slice(1);
-        async function post(path: string, body: object) {
-          const response = await fetch(origin + "/api/session/" + path, { method: "POST",
-            headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body) });
-          assert.ok(response.ok);
-          return response.json();
+        const browser = browserSession(() => origin);
+        if (who === "Clara") {
+          const { review } = await browser.post("/api/session/verify", { identifier, password, challenge });
+          await browser.post("/api/session/confirm", { review, challenge });
+        } else {
+          const { review } = await browser.reviewIdentity({ kind: "connection", challenge, handle: identifier });
+          await browser.post("/api/identity/confirm", { review });
         }
-        const { review } = await post("verify", { identifier, password, challenge });
-        await post("confirm", { review, challenge });
       } else {
-        const principal = await accounts.verifyConnection(identifier, password);
-        signedIn = await identity.findAccount(principal.did);
+        signedIn = who === "Clara" ? await accounts.signIn(identifier, password) : await identity.findAccount(people[who].did);
         assert.ok(signedIn);
       }
     }

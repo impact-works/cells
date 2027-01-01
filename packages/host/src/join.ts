@@ -41,19 +41,17 @@ async function run(dev: boolean, mcp: boolean) {
   if (!dev) await frontendDirectory();
   await using app = await installation();
   const { identity, workspace } = app;
-  await using provider = process.env.CELLS_JOIN_OAUTH === "1"
-    ? createExistingOAuth(`${webOrigin}/api/identity/callback`)
-    : undefined;
+  const external = process.env.CELLS_JOIN_OAUTH === "1";
+  await using provider = createExistingOAuth(`${webOrigin}/api/identity/callback`, { external });
   const now = () => new Date();
   const origin = () => webOrigin;
-  const accounts = createJoinAccounts(identity, { now, oauth: provider?.oauth });
+  const accounts = createJoinAccounts(identity, { now, oauth: provider.oauth });
   const sessions = createJoinSessions(accounts.verifyConnection, now);
-  const cells = signedInCells(workspace, origin, provider &&
-    (purpose => createExistingOAuth(`${webOrigin}/api/group/callback`, purpose)));
+  const cells = signedInCells(workspace, origin, group => createExistingOAuth(`${webOrigin}/api/group/callback`, { external, group }));
   const web = await listenJoinWeb(sessions, accounts, dev ? 0 : Number(new URL(webOrigin).port),
     dev ? { index: Buffer.alloc(0), assets: new Map() } : undefined, cells);
   try {
-    await using vite = dev ? await (await import("./development.js")).developmentServer(web.origin, !!provider) : undefined;
+    await using vite = dev ? await (await import("./development.js")).developmentServer(web.origin) : undefined;
     const server = mcp ? openJoinConnection(identity, sessions, origin, cells) : undefined;
     const closed = Promise.withResolvers<void>();
     process.once("SIGINT", closed.resolve);

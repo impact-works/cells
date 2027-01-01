@@ -275,11 +275,11 @@ examples: |-
 
   **007 · Following up.** Matt asks which System invitations are still pending. Clara has accepted hers. Bryan’s email shows **Sent**, but he can’t find it. Matt reissues Bryan’s invitation. Only the new link works. If Matt revokes it before Bryan accepts, neither link works.
 
-  **007 · Signup.** Clara chooses **Continue with email** and sets a password for the invited address. She sees her email address when signed in and when approving an assistant connection. Bryan chooses an existing AT Protocol account and reviews the returned identity before accepting. The local demo uses a seeded account. In optional OAuth mode Bryan can choose **Continue with Bluesky** or enter a handle. Cells keeps the System invitation details local.
+  **007 · Signup.** Clara chooses **Continue with email** and sets a password for the invited address. She sees her email address when signed in and when approving an assistant connection. Bryan enters the handle of an existing AT Protocol account, signs in and consents at his provider, then reviews the verified identity before accepting. The local demo uses Bryan’s seeded account. An external handle such as a Bluesky handle uses the same journey when external sign-in is enabled. Cells keeps the System invitation details local.
 
   Each link works once, expires after seven days and stays usable if the person cancels sign-in. Both start with an empty home screen. See the [signup precedents](discovery/learning-log.md#pilot-signup--27-december-2026).
 
-  **007 · Returning to Cells.** Clara signs back in with her email and password. Bryan signs back in with Bluesky. Both return to their original Accounts without the System invitation. Bryan’s invitation email alone gives him no way to sign in to the Account he created with Bluesky.
+  **007 · Returning to Cells.** Clara signs back in with her email and password. Bryan uses his AT Protocol handle and signs in at his provider. Both return to their original Accounts without the System invitation.
 
   **Personal handles · Founder decision.** Cells generates an opaque handle for Clara from the outset, independently of her name and email address. She neither sees nor chooses it at signup. Cells keeps this handle and her DID out of her ordinary journey. On a public network, [the PLC directory retains past handles](https://web.plc.directory/spec/v0.1/did-plc#privacy-and-security-concerns) even after a rename.
 

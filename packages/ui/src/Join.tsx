@@ -10,7 +10,6 @@ type IdentityReviewResult = ProviderIdentity & { review: string; kind: "join" | 
 type IdentityRequest = { kind: "join"; link: string; challenge?: string } | { kind: "return" } | { kind: "connection"; challenge: string };
 type BrowserAccount = { id: string } & ({ email: string } | { handle: string });
 const currentRoute = () => location.pathname + location.hash;
-const oauth = () => Boolean(document.querySelector('meta[name="cells-identity"][content="oauth"]'));
 
 function useJoinAction(initialError = "") {
   const [busy, setBusy] = useState(false);
@@ -146,21 +145,21 @@ function Connection({ route, challenge, joining, approved }: {
       joined={() => prepare(() => request("session/review-account", { challenge }))}
     /> : existing ? <ExistingSignIn purpose={{ kind: "connection", challenge }} back={() => setExisting(false)} />
       : <>
-        <Credentials label="Handle or email" busy={busy} submit={(identifier, password) =>
+        <Credentials busy={busy} submit={(identifier, password) =>
           prepare(() => request("session/verify", { challenge, identifier, password }))}>
           <p>Sign in to review the identity your assistant will use.</p>
         </Credentials>
-        {oauth() && <button className="secondary-button" disabled={busy} onClick={() => {
+        <button className="secondary-button" disabled={busy} onClick={() => {
           setError("");
           setExisting(true);
-        }}>Continue with an existing AT Protocol account</button>}
+        }}>Continue with an existing AT Protocol account</button>
       </>}
     {error && <p role="alert">{error}</p>}
   </Panel>;
 }
 
-function Credentials({ label, email, busy, submit, children }: {
-  label: string; email?: boolean; busy: boolean; submit(identifier: string, password: string): Promise<void>; children?: ReactNode;
+function Credentials({ busy, submit, children }: {
+  busy: boolean; submit(email: string, password: string): Promise<void>; children?: ReactNode;
 }) {
   function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -174,7 +173,7 @@ function Credentials({ label, email, busy, submit, children }: {
     <p>Use fictional credentials for this local installation.</p>
     {children}
     <form className="join-form" onSubmit={signIn}>
-      <label>{label}<input name="identifier" type={email ? "email" : "text"} autoComplete="username" autoCapitalize="none" required /></label>
+      <label>Email<input name="identifier" type="email" autoComplete="username" autoCapitalize="none" required /></label>
       <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
       <button className="primary-button" type="submit" disabled={busy}>Sign in</button>
     </form>
@@ -263,33 +262,24 @@ function SystemInvitationJoin({ link: initialLink, challenge, joined }: { link?:
 
 function ExistingSignIn({ purpose, back }: { purpose: IdentityRequest; back?(): void }) {
   const { busy, error, run } = useJoinAction();
-  const live = oauth();
-  function start(credentials: { handle?: string; password?: string }) {
+  function start(handle: string) {
     const route = currentRoute();
     return run("Couldn’t start sign-in. Check the account details and try again.", async () => {
-      const next = await request<{ location: string }>("identity/start", { ...purpose, ...credentials });
+      const next = await request<{ location: string }>("identity/start", { ...purpose, handle });
       if (currentRoute() === route) location.assign(next.location);
     });
   }
 
   return <>
     <Heading>Sign in with an existing account</Heading>
-    {live ? <>
-      <p>Sign in with your provider to verify your AT Protocol account.</p>
-      <button className="primary-button" disabled={busy} onClick={() => void start({})}>Continue with Bluesky</button>
-    </> : <p>Use a local handle and its fictional password.</p>}
+    <p>Enter your AT Protocol handle to continue to your provider.</p>
     <form className="join-form" onSubmit={(event) => {
       event.preventDefault();
-      const form = event.currentTarget;
-      const fields = new FormData(form);
-      const handle = String(fields.get("handle")).trim();
-      const password = live ? undefined : String(fields.get("password"));
-      if (!live) form.reset();
-      void start({ handle, password });
+      const fields = new FormData(event.currentTarget);
+      void start(String(fields.get("handle")).trim());
     }}>
       <label>Handle<input name="handle" autoComplete="off" autoCapitalize="none" required /></label>
-      {!live && <label>Local password<input name="password" type="password" autoComplete="off" required /></label>}
-      <button className={live ? "secondary-button" : "primary-button"} disabled={busy}>{live ? "Continue with handle" : "Sign in"}</button>
+      <button className="primary-button" disabled={busy}>Continue with handle</button>
     </form>
     {back && <button className="secondary-button" disabled={busy} onClick={back}>Back</button>}
     {error && <p role="alert">{error}</p>}
@@ -324,7 +314,7 @@ function IdentityReview() {
     } catch (error) {
       // An expired or already consumed attempt has nothing left to cancel.
       const returning = step.kind === "return" || step.kind === "not-joined";
-      if (!returning || !oauth() || !(error instanceof RequestError && error.status === 403)) throw error;
+      if (!returning || !(error instanceof RequestError && error.status === 403)) throw error;
     }
     location.replace("/");
   });
@@ -425,7 +415,7 @@ function AccountHome({ connected = false }: { connected?: boolean }) {
   if (account === undefined) return <Panel><Heading>{error || "Loading Cells…"}</Heading></Panel>;
   if (!account && existing) return <Panel><ExistingSignIn purpose={{ kind: "return" }} back={() => setExisting(false)} /></Panel>;
   if (!account) return <Panel>
-    <Credentials label="Email" email busy={busy} submit={signIn} />
+    <Credentials busy={busy} submit={signIn} />
     <button className="secondary-button" disabled={busy} onClick={() => setExisting(true)}>Continue with an existing AT Protocol account</button>
     {error && <p role="alert">{error}</p>}
   </Panel>;

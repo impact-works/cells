@@ -59,18 +59,32 @@ test("additional provider consent belongs to one creation, one session and one i
   const store = openMemoryStore();
   let setups = 0;
   const workspace = await organizations(root, {
-    async setup() { setups++; return "repo"; }, async connect() { return store; },
+    async setup(_, _name, _creator, proof) {
+      assert.equal(await proof("org.atgrp.internal.provisionGroup"), "proof");
+      setups++;
+      return "repo";
+    },
+    async connect() { return store; },
   });
   t.after(workspace.close);
   const account = { id: randomUUID(), did: "did:plc:clara", handle: "clara.test" };
   let subject = account.did;
   let current = true;
-  const cells = signedInCells(workspace, () => "http://127.0.0.1:4175", () => ({
-    oauth: {
-      async start() { return { url: new URL("https://example.test"), issuer: "issuer", state: "state", did: account.did }; },
-      async complete() { return withProof({ did: subject, handle: account.handle }, async () => "proof"); },
-    }, async [Symbol.asyncDispose]() {},
-  }));
+  const cells = signedInCells(workspace, () => "http://127.0.0.1:4175", () => {
+    let disposed = false;
+    return {
+      oauth: {
+        async start() { return { url: new URL("https://example.test"), issuer: "issuer", state: "state", did: account.did }; },
+        async complete() {
+          return withProof({ did: subject, handle: account.handle }, async () => {
+            assert.equal(disposed, false, "The grant is available until the Group operation finishes");
+            return "proof";
+          });
+        },
+      },
+      async [Symbol.asyncDispose]() { disposed = true; },
+    };
+  });
   const command = { type: "CreateOrganization" as const, id: randomUUID(), name: "Wildflower" };
   const params = new URLSearchParams("state=state&iss=issuer&code=good");
   async function start() {

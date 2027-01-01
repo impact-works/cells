@@ -13,14 +13,14 @@ const emailAddress = z.email().max(254);
 const attemptLifetime = 10 * 60 * 1000;
 
 export interface ExistingOAuth {
-  start(handle?: string): Promise<{ url: URL; state: string; issuer: string; did?: string }>;
+  start(handle: string): Promise<{ url: URL; state: string; issuer: string; did: string }>;
   complete(params: URLSearchParams): Promise<LocalIdentity>;
 }
 
 type PendingIdentity = {
   purpose: IdentityPurpose;
   expiresAt: number;
-  authorization?: { state: string; issuer: string; did?: string };
+  authorization?: { state: string; issuer: string; did: string };
   review?: ReturnType<ExistingIdentityAttempts["review"]>;
 };
 
@@ -82,35 +82,26 @@ export function createJoinAccounts(identity: Identity, {
   }
 
   const existing: ExistingIdentityAttempts = {
-    oauth: Boolean(oauth),
-    async start(token, purpose, { handle, password }) {
-      if (handle !== undefined && !atHandle.safeParse(handle).success) throw new Unavailable();
+    async start(token, purpose, { handle }) {
+      if (!oauth || !atHandle.safeParse(handle).success) throw new Unavailable();
       if (purpose.kind === "join") await inspectSystemInvitation(purpose.link);
       for (const [key, attempt] of attempts) {
         if (attempt.expiresAt <= now().getTime()) attempts.delete(key);
       }
-      const attempt: PendingIdentity = { purpose, expiresAt: now().getTime() + attemptLifetime };
-      if (oauth) {
-        if (password !== undefined) throw new Unavailable();
-        const { url, state, issuer, did } = await oauth.start(handle);
-        attempt.authorization = { state, issuer, did };
-        attempts.set(token, attempt);
-        return url;
-      }
-      if (!handle?.toLowerCase().endsWith(".test") || !password) throw new Unavailable();
-      const verified = await verify(handle, password);
-      attempt.review = withProof({ ...verified, kind: purpose.kind, review: randomUUID() }, verified);
-      attempts.set(token, attempt);
+      const expiresAt = now().getTime() + attemptLifetime;
+      const { url, state, issuer, did } = await oauth.start(handle);
+      attempts.set(token, { purpose, expiresAt, authorization: { state, issuer, did } });
+      return url;
     },
     async callback(token, params) {
       const attempt = waiting(token);
       const authorization = attempt.authorization;
-      if (!oauth || !authorization
+      if (!oauth || !authorization || params.has("error") || params.getAll("code").length !== 1
         || params.getAll("state").length !== 1 || params.get("state") !== authorization.state
         || params.getAll("iss").length !== 1 || params.get("iss") !== authorization.issuer) throw new Unavailable();
       delete attempt.authorization;
       const principal = session.parse(await oauth.complete(params));
-      if (authorization.did && authorization.did !== principal.did) throw new Unavailable();
+      if (authorization.did !== principal.did) throw new Unavailable();
       const kind = attempt.purpose.kind;
       const needsInvitation = kind === "return" && !await identity.findAccount(principal.did);
       waiting(token).review = { ...principal, kind: needsInvitation ? "not-joined" : kind, review: randomUUID() };
@@ -151,10 +142,10 @@ export function createJoinAccounts(identity: Identity, {
       const verified = await verify(email, password);
       return returnToAccount(withProof({ did: verified.did, email }, verified));
     },
-    async verifyConnection(identifier: string, password: string) {
-      const verified = await verify(identifier, password);
-      const { did, handle } = verified;
-      return connectionPrincipal(withProof(emailAddress.safeParse(identifier).success ? { did, email: identifier } : { did, handle }, verified));
+    async verifyConnection(email: string, password: string) {
+      if (!emailAddress.safeParse(email).success) throw new Unavailable();
+      const verified = await verify(email, password);
+      return connectionPrincipal(withProof({ did: verified.did, email }, verified));
     },
   };
 }

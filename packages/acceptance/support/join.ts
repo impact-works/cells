@@ -9,13 +9,13 @@ import { openSQLiteJoinStore } from "@cells/storage/sqlite";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { chromium, type Page } from "playwright";
+import { browserSession, fictionalOAuth } from "./identity-provider.js";
 import { screenshot } from "./browser.js";
 
 export const matt = { did: "did:plc:fictionalmatt", handle: "matt.example.test" };
 export const claraEmail = "clara@example.test";
 export const bryan = { did: "did:plc:fictionalbryan", handle: "bryan.test" };
 const bryanEmail = "bryan@example.test";
-const bryanPassword = "cells-local-bryan";
 export const claraDid = "did:plc:fictionalclara";
 const password = "fictional-password";
 
@@ -71,9 +71,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
     function passSevenDays() { time += 7 * 24 * 60 * 60 * 1000; }
     let clara: { handle: string; did: string } | undefined;
     async function verify(identifier: string, suppliedPassword: string) {
-      if (identifier === bryan.handle && suppliedPassword === bryanPassword) return bryan;
       if (suppliedPassword !== password) throw new Unavailable();
-      if (identifier === matt.handle) return matt;
       if (identifier === claraEmail && clara) return clara;
       throw new Unavailable();
     }
@@ -107,7 +105,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           async submit(message) { inbox.messages.push(message); return "Sent"; },
         });
         accounts = createJoinAccounts(identity, {
-          verify, oauth,
+          verify, oauth: oauth ?? fictionalOAuth(origin, matt, bryan),
           async provision({ email, password: supplied, handle }) {
             assert.equal(email, claraEmail);
             assert.equal(supplied, password);
@@ -146,9 +144,12 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           let principal: Account | undefined;
           let emailAccount: Awaited<ReturnType<typeof accounts.signIn>> | undefined;
           const browser = "bryan-browser";
-          const credentials = { handle: bryan.handle, password: bryanPassword };
+          async function authenticateBryan(purpose: { kind: "join"; link: string } | { kind: "return" }) {
+            const url = await accounts.existing.start(browser, purpose, { handle: bryan.handle });
+            await accounts.existing.callback(browser, url.searchParams);
+          }
           async function reviewBryan() {
-            await accounts.existing.start(browser, { kind: "join", link: bryanLink() }, credentials);
+            await authenticateBryan({ kind: "join", link: bryanLink() });
             const review = accounts.existing.review(browser);
             assert.equal(review.handle, bryan.handle);
             return review.review;
@@ -176,7 +177,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             async bryanSignOut() { principal = undefined; },
             async bryanReturn() {
               principal = undefined;
-              await accounts.existing.start(browser, { kind: "return" }, credentials);
+              await authenticateBryan({ kind: "return" });
               const result = await accounts.existing.confirm(browser, accounts.existing.review(browser).review);
               assert.equal(result.kind, "return");
               principal = result.account;
@@ -231,31 +232,9 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           return { call, tool, handoff, confirmAccount };
         }
 
-        function browserSession() {
-          const cookies = new Map<string, string>();
-          async function send(path: string, body: object) {
-            const headers: Record<string, string> = { Origin: origin(), "Content-Type": "application/json" };
-            headers.Cookie = [...cookies.values()].join("; ");
-            const response = await fetch(origin() + path, {
-              headers, method: "POST", body: JSON.stringify(body),
-            });
-            for (const header of response.headers.getSetCookie()) {
-              const pair = header.split(";")[0]!;
-              cookies.set(pair.split("=")[0]!, pair);
-            }
-            return response;
-          }
-          async function post(path: string, body: object) {
-            const response = await send(path, body);
-            assert.equal(response.status, 200, path);
-            return response.json();
-          }
-          return { post, send };
-        }
-
         const adminMcp = await connect();
-        const participantWeb = browserSession();
-        const bryanWeb = browserSession();
+        const participantWeb = browserSession(origin);
+        const bryanWeb = browserSession(origin);
         let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
         let claraPage: Page | undefined;
         let claraMcp: Awaited<ReturnType<typeof connect>> | undefined;
@@ -278,21 +257,17 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           if (signedIn) return;
           const connection = await adminMcp.handoff("sign_in");
           if (profile === "mcp") {
-            const adminWeb = browserSession();
+            const adminWeb = browserSession(origin);
             const challenge = connection.hash.slice(1);
-            const approval = await adminWeb.post("/api/session/verify", { challenge, identifier: matt.handle, password });
-            assert.deepEqual(approval, { ...matt, review: approval.review });
+            const approval = await adminWeb.reviewIdentity({ kind: "connection", challenge, handle: matt.handle });
+            assert.deepEqual(approval, { ...matt, kind: "connection", review: approval.review });
             assert.equal((await adminMcp.tool("list_system_invitations")).isError, true);
-            const { review } = approval;
-            await adminWeb.post("/api/session/confirm", { challenge, review });
+            await adminWeb.post("/api/identity/confirm", { review: approval.review });
           } else {
             const page = await newPage();
             await page.goto(connection.href);
             async function verifyAdmin() {
-              await page.getByRole("heading", { name: "Sign in to Cells" }).waitFor();
-              await page.getByLabel("Handle or email").fill(matt.handle);
-              await page.getByLabel("Password").fill(password);
-              await page.getByRole("button", { name: "Sign in" }).click();
+              await enterHandle(page, matt.handle);
               await page.getByRole("heading", { name: "Approve assistant connection?" }).waitFor();
               await page.getByText(matt.handle, { exact: true }).waitFor();
               await page.getByText(matt.did, { exact: true }).waitFor();
@@ -327,24 +302,25 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           await page.getByRole("heading", { name: "Connection approved" }).waitFor();
         }
 
-        async function identifyBryanOnPage(page: Page) {
-          const existing = page.getByRole("button", { name: "Continue with an existing AT Protocol account" });
-          await existing.waitFor();
-          assert.ok(!(await page.locator("main").innerText()).includes(bryanEmail));
-          await existing.click();
+        async function enterHandle(page: Page, handle: string) {
+          await page.getByRole("button", { name: "Continue with an existing AT Protocol account" }).click();
           await page.getByRole("heading", { name: "Sign in with an existing account" }).waitFor();
-          await capture(page, "existing-account");
-          await page.getByLabel("Handle", { exact: true }).fill(bryan.handle);
-          await page.getByLabel("Local password", { exact: true }).fill(bryanPassword);
-          await page.getByRole("button", { name: "Sign in" }).click();
+          if (handle === bryan.handle) await capture(page, "existing-account");
+          await page.getByLabel("Handle", { exact: true }).fill(handle);
+          await page.getByRole("button", { name: "Continue with handle" }).click();
+        }
+
+        async function identifyBryanOnPage(page: Page) {
+          await page.getByRole("button", { name: "Continue with an existing AT Protocol account" }).waitFor();
+          assert.ok(!(await page.locator("main").innerText()).includes(bryanEmail));
+          await enterHandle(page, bryan.handle);
           await page.getByText(bryan.handle, { exact: true }).waitFor();
           await page.getByText(bryan.did, { exact: true }).waitFor();
           assert.ok(!(await page.locator("main").innerText()).includes(bryanEmail));
         }
 
         async function reviewBryanViaHttp(purpose: { kind: "join"; link: string; challenge?: string } | { kind: "connection"; challenge: string }) {
-          await bryanWeb.post("/api/identity/start", { ...purpose, handle: bryan.handle, password: bryanPassword });
-          const review = await bryanWeb.post("/api/identity/review", {});
+          const review = await bryanWeb.reviewIdentity({ ...purpose, handle: bryan.handle });
           assert.deepEqual(review, { ...bryan, kind: purpose.kind, review: review.review });
           return review.review as string;
         }
@@ -383,7 +359,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             const link = personalLink(bryanEmail, "original");
             if (profile === "mcp") {
               const response = await bryanWeb.send("/api/identity/start", {
-                kind: "join", link, handle: bryan.handle, password: bryanPassword,
+                kind: "join", link, handle: bryan.handle,
               });
               assert.equal(response.status, 403);
               return;
@@ -474,7 +450,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
               claraMcp = await connect();
               const connection = await claraMcp.handoff("sign_in");
               await page.goto(connection.href);
-              await page.getByLabel("Handle or email").fill(claraEmail);
+              await page.getByLabel("Email", { exact: true }).fill(claraEmail);
               await page.getByRole("button", { name: "Continue with an existing AT Protocol account" }).waitFor();
               await page.getByLabel("Password").fill(password);
               await page.getByRole("button", { name: "Sign in" }).click();

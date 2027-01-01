@@ -1,21 +1,22 @@
 import {
   AtprotoWebDidDocumentResolver, CompositeDidDocumentResolver, CompositeHandleResolver, LocalActorResolver,
-  PlcDidDocumentResolver, WellKnownHandleResolver, type ActorResolver,
+  PlcDidDocumentResolver, WellKnownHandleResolver, XrpcHandleResolver, type ActorResolver,
 } from "@atcute/identity-resolver";
 import { NodeDnsHandleResolver } from "@atcute/identity-resolver-node";
-import { isHandle } from "@atcute/lexicons/syntax";
+import { isHandle, type Handle } from "@atcute/lexicons/syntax";
 import { MemoryStore, OAuthClient, type StoredSession, type StoredState } from "@atcute/oauth-node-client";
 import { createSafeFetch } from "@atproto-labs/fetch-node";
 import { Unavailable } from "@cells/application";
 import { withProof } from "./personal-proof.js";
 import { audience, approveMethod, provisionMethod } from "./provision.js";
 import type { ExistingOAuth } from "./identity.js";
+import { localDidDirectory, localPdsIssuer } from "./local.js";
 
 // The DID includes an escaped port. Preserve its percent sign when nesting it in a scope.
 const target = new URLSearchParams({ aud: audience });
 export const creationScope = `atproto rpc:${provisionMethod}?${target} rpc:${approveMethod}?${target}`;
 
-export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`, group?: "creation" | "publication") {
+function externalIdentity() {
   const safeFetch = createSafeFetch();
   // The OAuth client supplies a Request with no separate redirect option.
   const fetch: typeof globalThis.fetch = (input, init) => safeFetch(input, { redirect: "manual", ...init });
@@ -27,10 +28,34 @@ export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`, grou
       methods: { plc: new PlcDidDocumentResolver({ fetch }), web: new AtprotoWebDidDocumentResolver({ fetch }) },
     }),
   });
+  return { resolver, fetch, dispose: () => safeFetch.destroy() };
+}
+
+function localIdentity() {
+  const fetch: typeof globalThis.fetch = (input, init) => {
+    const request = new Request(input, { ...init, redirect: "error" });
+    const url = new URL(request.url);
+    if (url.origin !== localPdsIssuer) throw new Unavailable();
+    return globalThis.fetch(request);
+  };
+  const resolver = new LocalActorResolver({
+    handleResolver: new XrpcHandleResolver({ serviceUrl: localPdsIssuer, fetch }),
+    // This listener only serves documents from the local PLC.
+    didDocumentResolver: new PlcDidDocumentResolver({
+      apiUrl: localDidDirectory, fetch: (input, init) => globalThis.fetch(input, { ...init, redirect: "error" }),
+    }),
+  });
+  return { resolver, fetch };
+}
+
+type GroupAction = "creation" | "publication";
+function provider(redirect: `http://127.0.0.1:${string}`, group: GroupAction | undefined, local: boolean) {
+  const { resolver, fetch, dispose } = local ? { ...localIdentity(), dispose: undefined } : externalIdentity();
   const actorResolver: ActorResolver = {
     async resolve(identifier, options) {
       const actor = await resolver.resolve(identifier, options);
       if (actor.handle === "handle.invalid") throw new Unavailable();
+      if (local && (!actor.handle.endsWith(".test") || actor.pds !== localPdsIssuer + "/")) throw new Unavailable();
       return actor;
     },
   };
@@ -41,24 +66,26 @@ export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`, grou
     metadata: { redirect_uris: [redirect], scope },
     fetch,
     actorResolver,
+    allowHttp: local,
     stores: {
       states,
       // Ordinary sign-in retains no provider session. Each creation uses a disposable client.
       sessions: group ? sessions : { get() { return undefined; }, set() {}, delete() {}, clear() {} },
     },
   });
-  const oauth: ExistingOAuth = {
-    async start(handle) {
-      if (handle !== undefined && !isHandle(handle)) throw new Unavailable();
+  const oauth = {
+    async start(handle: Handle) {
       const { url, stateId } = await client.authorize({
-        target: handle ? { type: "account", identifier: handle } : { type: "pds", serviceUrl: "https://bsky.social" },
+        target: { type: "account", identifier: handle },
         signal: AbortSignal.timeout(10_000),
       });
       const state = states.get(stateId);
-      if (!state || url.protocol !== "https:") throw new Unavailable();
+      if (!state?.sub || (local ? state.issuer !== localPdsIssuer || url.origin !== localPdsIssuer : url.protocol !== "https:")) {
+        throw new Unavailable();
+      }
       return { url, state: stateId, issuer: state.issuer, did: state.sub };
     },
-    async complete(params) {
+    async complete(params: URLSearchParams) {
       const signal = AbortSignal.timeout(10_000);
       // The host checks the browser's state and issuer before invoking the SDK.
       const { session } = await client.callback(params, { signal });
@@ -80,7 +107,35 @@ export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`, grou
       client.dispose();
       states.clear();
       sessions.clear();
-      await safeFetch.destroy();
+      await dispose?.();
+    },
+  };
+}
+
+export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`, { external = false, group }: {
+  external?: boolean; group?: GroupAction;
+} = {}) {
+  const local = provider(redirect, group, true);
+  const remote = external ? provider(redirect, group, false) : undefined;
+  const oauth: ExistingOAuth = {
+    async start(handle) {
+      const normalized = handle.toLowerCase();
+      if (!isHandle(normalized)) throw new Unavailable();
+      const selected = normalized.endsWith(".test") ? local : remote;
+      if (!selected) throw new Unavailable();
+      return selected.oauth.start(normalized);
+    },
+    async complete(params) {
+      const selected = params.get("iss") === localPdsIssuer ? local : remote;
+      if (!selected) throw new Unavailable();
+      return selected.oauth.complete(params);
+    },
+  };
+  return {
+    oauth,
+    async [Symbol.asyncDispose]() {
+      await local[Symbol.asyncDispose]();
+      await remote?.[Symbol.asyncDispose]();
     },
   };
 }

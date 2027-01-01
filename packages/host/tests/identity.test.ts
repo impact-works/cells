@@ -6,7 +6,7 @@ import { createExistingOAuth, createJoinAccounts, createJoinSessions, listenJoin
 import { openMemorySystemInvitationEmails, openMemoryStore } from "@cells/storage/memory";
 
 test("The OAuth client uses the loopback redirect and verifies a subject with only the atproto scope", async (t) => {
-  const handle = "bryan.example.test";
+  const handle = "bryan.fictional-provider.com";
   const did = `did:web:${handle}`;
   const issuer = "https://auth.example.test";
   const pds = "https://pds.example.test";
@@ -24,7 +24,6 @@ test("The OAuth client uses the loopback redirect and verifies a subject with on
           id: did, alsoKnownAs: [`at://${handle}`],
           service: [{ id: "#atproto_pds", type: "AtprotoPersonalDataServer", serviceEndpoint: pds }],
         });
-      case "https://bsky.social/.well-known/oauth-protected-resource":
       case `${pds}/.well-known/oauth-protected-resource`:
         return Response.json({ resource: target.origin, authorization_servers: [issuer] });
       case `${issuer}/.well-known/oauth-authorization-server`:
@@ -49,49 +48,80 @@ test("The OAuth client uses the loopback redirect and verifies a subject with on
       default: assert.fail("Unexpected OAuth request");
     }
   });
-  await using provider = createExistingOAuth(redirect);
-  const bluesky = await provider.oauth.start();
-  assert.equal(bluesky.did, undefined);
+  await using provider = createExistingOAuth(redirect, { external: true });
   const attempt = await provider.oauth.start(handle);
   assert.equal(attempt.issuer, issuer);
   assert.equal(attempt.did, did);
   assert.equal(attempt.url.origin + attempt.url.pathname, issuer + "/authorize");
-  assert.equal(authorizations.length, 2);
-  assert.equal(authorizations[0]!.get("login_hint"), null);
-  const authorization = authorizations[1]!;
+  assert.equal(authorizations.length, 1);
+  const authorization = authorizations[0]!;
   assert.equal(authorization.get("login_hint"), handle);
-  for (const [request, { state }] of [[authorizations[0]!, bluesky], [authorization, attempt]] as const) {
-    assert.equal(request.get("scope"), "atproto");
-    assert.equal(request.get("redirect_uri"), redirect);
-    assert.equal(request.get("state"), state);
-  }
+  assert.equal(authorization.get("scope"), "atproto");
+  assert.equal(authorization.get("redirect_uri"), redirect);
+  assert.equal(authorization.get("state"), attempt.state);
   assert.deepEqual(await provider.oauth.complete(new URLSearchParams({
     state: attempt.state, iss: issuer, code: "fictional-code",
   })), { did, handle });
 });
 
-test("The default existing-account provider sends only the local credentials to the loopback PDS", async (t) => {
-  const identity = createIdentity({
-    store: openMemoryStore(), emails: openMemorySystemInvitationEmails(), operatorDid: "did:plc:fictionalmatt",
-    now: () => new Date("2026-12-29T20:00:00Z"), origin: () => "http://127.0.0.1:4175",
-    async submit() { return "Sent"; },
-  });
-  const did = "did:plc:fictionalbryan";
+test("Local identity discovery keeps .test handles on the local provider even with external sign-in enabled", async (t) => {
+  const redirect = "http://127.0.0.1:4175/api/identity/callback";
   const handle = "bryan.test";
-  const password = "cells-local-bryan";
-  const pds = t.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
-    assert.equal(url, "http://127.0.0.1:2583/xrpc/com.atproto.server.createSession");
-    assert.equal(options.redirect, "error");
-    assert.deepEqual(JSON.parse(String(options.body)), { identifier: handle, password });
-    return Response.json({ did, handle, accessJwt: "fictional-provider-token" });
+  const did = "did:plc:abcdefghijklmnopqrstuvwx";
+  const issuer = "http://localhost:2583";
+  let authorizationEndpoint = issuer + "/oauth/authorize";
+  let parEndpoint = issuer + "/oauth/par";
+  const requests: string[] = [];
+  t.mock.method(dns, "resolveTxt", async () => assert.fail("Local accounts do not use external DNS"));
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    requests.push(request.url);
+    switch (request.url) {
+      case issuer + "/xrpc/com.atproto.identity.resolveHandle?handle=" + handle:
+        return Response.json({ did });
+      case "http://127.0.0.1:2585/" + encodeURIComponent(did):
+        return Response.json({ id: did, alsoKnownAs: ["at://" + handle],
+          service: [{ id: "#atproto_pds", type: "AtprotoPersonalDataServer", serviceEndpoint: issuer }] });
+      case issuer + "/.well-known/oauth-protected-resource":
+        return Response.json({ resource: issuer, authorization_servers: [issuer] });
+      case issuer + "/.well-known/oauth-authorization-server":
+        return Response.json({
+          issuer, authorization_endpoint: authorizationEndpoint, token_endpoint: issuer + "/oauth/token",
+          pushed_authorization_request_endpoint: parEndpoint, client_id_metadata_document_supported: true,
+          token_endpoint_auth_methods_supported: ["none"], dpop_signing_alg_values_supported: ["ES256"],
+          authorization_response_iss_parameter_supported: true,
+        });
+      case issuer + "/oauth/par":
+        assert.equal(request.redirect, "error");
+        assert.equal(new URLSearchParams(await request.text()).get("login_hint"), handle);
+        return Response.json({ request_uri: "urn:ietf:params:oauth:request_uri:fictional", expires_in: 60 }, { status: 201 });
+      default: assert.fail("Unexpected local OAuth request " + request.url);
+    }
   });
-  const { existing } = createJoinAccounts(identity);
-  await assert.rejects(existing.start("browser", { kind: "return" }, { handle: "external.example.org", password }));
-  assert.equal(pds.mock.callCount(), 0);
-  await existing.start("browser", { kind: "return" }, { handle, password });
-  const review = existing.review("browser");
-  assert.deepEqual(review, { did, handle, kind: "return", review: review.review });
-  assert.equal(pds.mock.callCount(), 1);
+  await using provider = createExistingOAuth(redirect, { external: true });
+  const result = await provider.oauth.start(handle);
+  assert.equal(result.issuer, issuer);
+  assert.equal(result.did, did);
+  assert.equal(result.url.origin + result.url.pathname, authorizationEndpoint);
+
+  authorizationEndpoint = "http://127.0.0.1:8025/authorize";
+  await using wrongEndpoint = createExistingOAuth(redirect, { external: true });
+  await assert.rejects(wrongEndpoint.oauth.start(handle));
+
+  authorizationEndpoint = issuer + "/oauth/authorize";
+  parEndpoint = "http://127.0.0.1:8025/par";
+  await using wrongPar = createExistingOAuth(redirect, { external: true });
+  await assert.rejects(wrongPar.oauth.start(handle));
+  assert.ok(!requests.includes(parEndpoint));
+});
+
+test("Local-only sign-in fails before resolving external handles", async (t) => {
+  const dnsRequests = t.mock.method(dns, "resolveTxt", async () => []);
+  const httpRequests = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 404 }));
+  await using provider = createExistingOAuth("http://127.0.0.1:4175/api/identity/callback");
+  await assert.rejects(provider.oauth.start("bryan.example.org"));
+  assert.equal(dnsRequests.mock.callCount(), 0);
+  assert.equal(httpRequests.mock.callCount(), 0);
 });
 
 test("Only the initiating browser can confirm the verified provider identity", async (t) => {
@@ -161,6 +191,7 @@ test("Only the initiating browser can confirm the verified provider identity", a
   };
 
   assert.deepEqual(await (await send("/api/join/inspect", { link })).json(), { available: true });
+  assert.equal((await send("/api/identity/start", { kind: "return", handle: bryan.handle, password: "test" })).status, 400);
   const attempt = await start("join");
   await failed(await callback());
   await failed(await callback(attempt, { state: "another-state", iss: issuer }));

@@ -1,3 +1,4 @@
+import { fictionalOAuth } from "./support/identity-provider.js";
 import { createJoinSessions, listenJoinWeb } from "@cells/host";
 import { openMemoryStore } from "@cells/storage/memory";
 import { chromium } from "playwright";
@@ -882,15 +883,9 @@ test("Bryan signs out without ending Clara’s browser session or Matt’s MCP a
 });
 
 async function openOAuthSignIn(t: TestContext, person: "Bryan" | "Clara") {
-  const issuer = "https://provider.example.test";
-  const fixture = await joinFixture(false, "browser", {
-    async start() {
-      const url = new URL("/api/identity/callback", fixture.origin());
-      url.search = new URLSearchParams({ state: "fictional", iss: issuer, code: "fictional-code" }).toString();
-      return { url, state: "fictional", issuer };
-    },
-    async complete() { return person === "Clara" ? { did: claraDid, handle: "clara.test" } : bryan; },
-  });
+  const actor = person === "Clara" ? { did: claraDid, handle: "clara.test" } : bryan;
+  let origin = "";
+  const fixture = await joinFixture(false, "browser", fictionalOAuth(() => origin, actor));
   t.after(fixture.close);
   if (person === "Clara") await fixture.setup.claraJoined();
   else await fixture.setup.configureSystemOperator();
@@ -898,8 +893,10 @@ async function openOAuthSignIn(t: TestContext, person: "Bryan" | "Clara") {
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.setDefaultTimeout(3000);
-  await page.goto(fixture.origin());
+  origin = fixture.origin();
+  await page.goto(origin);
   await button(page, "Continue with an existing AT Protocol account").click();
+  await page.getByLabel("Handle", { exact: true }).fill(actor.handle);
   return page;
 }
 
@@ -915,7 +912,7 @@ test("Bryan sees how to join immediately after OAuth without ever being offered 
       }
     }).observe(document, { childList: true, subtree: true, characterData: true });
   });
-  await button(page, "Continue with Bluesky").click();
+  await button(page, "Continue with handle").click();
   await page.waitForURL("**/identity");
   await page.getByRole("heading", { name: /haven’t joined Cells yet/ }).waitFor();
   assert.equal(await page.locator("body").getAttribute("data-offered-sign-in"), null);
@@ -929,7 +926,7 @@ test("Bryan sees how to join immediately after OAuth without ever being offered 
 
 test("Clara can cancel a stale OAuth review after Sign in fails", async t => {
   const page = await openOAuthSignIn(t, "Clara");
-  await button(page, "Continue with Bluesky").click();
+  await button(page, "Continue with handle").click();
   await page.getByRole("heading", { name: "Sign in with this account?" }).waitFor();
   await page.context().clearCookies({ name: "cells_identity_attempt" });
   await button(page, "Sign in").click();

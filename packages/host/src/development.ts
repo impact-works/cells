@@ -3,14 +3,14 @@ import { createServer } from "vite";
 import { webOrigin } from "./installation.js";
 
 // The public origin stays the same across a production build and live edits.
-export async function developmentServer(target: string, oauth: boolean) {
+export async function developmentServer(target: string) {
   const root = resolve(import.meta.dirname, "../../ui");
   const server = await createServer({
     root, configFile: false, envFile: false,
     plugins: [{
       name: "cells",
       transformIndexHtml: html => html.replace("<head>", '<head><meta name="cells-mode" content="join">' +
-        '<meta name="cells-organizations" content="enabled">' + (oauth ? '<meta name="cells-identity" content="oauth">' : "")),
+        '<meta name="cells-organizations" content="enabled">'),
     }],
     server: {
       host: "127.0.0.1", port: Number(new URL(webOrigin).port), strictPort: true, cors: false,

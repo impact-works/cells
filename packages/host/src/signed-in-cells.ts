@@ -52,7 +52,8 @@ export function signedInCells(workspace: Awaited<ReturnType<typeof organizations
       const person = await client.oauth.complete(params);
       intent.check();
       if (person.did !== intent.did || !proofOf(person)) throw new Unavailable();
-      return intent.finish(person);
+      // Keep the scoped provider session available through the Group operation.
+      return await intent.finish(person);
     },
   };
   const bind: AccountCells = (account, current, principal = account) => {

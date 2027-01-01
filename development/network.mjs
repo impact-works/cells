@@ -64,6 +64,21 @@ async function directory(plc) {
   return proxy;
 }
 
+async function readOnlyDirectory(plc) {
+  const server = createServer(async (req, res) => {
+    const path = req.url.replaceAll("%3A", ":");
+    if (req.method !== "GET" || !/^\/did:plc:[a-z2-7]{24}$/.test(path)) return res.writeHead(404).end();
+    try {
+      const result = await fetch(plc.url + path, { redirect: "error", signal: AbortSignal.timeout(5000) });
+      const body = Buffer.from(await result.arrayBuffer());
+      res.writeHead(result.status, { "Content-Type": result.headers.get("content-type") ?? "application/json" }).end(body);
+    } catch { res.writeHead(502).end(); }
+  });
+  server.listen(2585, process.env.CELLS_LOCAL_PLC_BIND ?? "127.0.0.1");
+  await once(server, "listening");
+  return server;
+}
+
 async function run() {
   await rm(ready, { force: true });
   await mkdir(root, { recursive: true, mode: 0o700 });
@@ -76,6 +91,7 @@ async function run() {
   } catch (error) { if (error.code !== "EEXIST") throw error; }
   const plc = await TestPlc.create({});
   const proxy = await directory(plc);
+  const resolver = await readOnlyDirectory(plc);
   const pds = await TestPds.create({
     ...JSON.parse(await readFile(file, "utf8")),
     port: 2583, hostname: "localhost", serviceHandleDomains: [".test"], didPlcUrl: plcUrl,
@@ -91,6 +107,7 @@ async function run() {
   await once(process, "SIGTERM");
   await rm(ready, { force: true });
   await pds.close();
+  resolver.close();
   proxy.close();
   await plc.close();
 }

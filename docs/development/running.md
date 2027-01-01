@@ -21,17 +21,25 @@ Sign in as `clara@example.test` with `test`. Open **Wildflower → Wildflower Sk
 
 The Default View takes the full Table name. Review the publisher, Name values including blanks, and what happens to future records and edits. Approval publishes the View to the Organization’s local public Repository. **Others can keep copies.** There is no unpublish control. A partial write may already be visible before Cells verifies it. If access is denied after approval, check the private status. Keep the installation data intact.
 
-Sign out and choose **Continue with an existing AT Protocol account**. Use `bryan.test` with `test`. Bryan starts with no Organizations. Try opening Clara’s private bookmark, then her public link.
+Sign out and choose **Continue with an existing AT Protocol account**. Enter `bryan.test` in Cells. On the local provider at `http://localhost:2583`, sign in with `test` and authorize Cells. Back in Cells, confirm Bryan’s account. Bryan starts with no Organizations. Try opening Clara’s private bookmark, then her public link.
 
-For signup, open the [Mailpit inbox](http://127.0.0.1:8025) and find the pending System invitation to `nina-invite@example.test`. Join with email and choose a fictional password, or use the existing identity `nina.test` with `test`. The invitation can be accepted once. Use separate fresh installations to try both paths.
+For signup, open the [Mailpit inbox](http://127.0.0.1:8025) and find the pending System invitation to `nina-invite@example.test`. Join with email and choose a fictional password, or enter `nina.test` and use `test` on the provider. The invitation can be accepted once. Use separate fresh installations to try both paths.
 
 ## Start empty or connect an assistant
 
 The supporting services provide the local identities for Matt, Bryan and Nina even without the optional seed. An empty installation has no System invitations or Organizations. To issue the first invitation, build the UI, stop any running Cells server and configure a stdio MCP client to launch `npm run --silent mcp` in the repository root. This single process also serves the browser. Keep it running while following the link.
 
-Ask the assistant to call `sign_in`. Open the returned link. Enter `matt.test` and `test`, review the request and approve the connection. Call `create_system_invitation` with the recipient’s email, then `list_system_invitations`. Open the email in Mailpit. Use a fresh fictional email address for signup by email. The System operator role alone gives no access to private Tables. For Clara’s tools, connect as Clara. A disconnected assistant can call `read_public_view`.
+Ask the assistant to call `sign_in`. Open the returned link and choose **Continue with an existing AT Protocol account**. Enter `matt.test`, then sign in with `test` and authorize Cells on the provider. Back in Cells, review Matt’s identity and approve the connection. Call `create_system_invitation` with the recipient’s email, then `list_system_invitations`. Open the email in Mailpit. Use a fresh fictional email address for signup by email. The System operator role alone gives no access to private Tables. For Clara’s tools, connect with her Cells email and password. A disconnected assistant can call `read_public_view`.
 
-The operator defaults to the DID resolved for matt.test on the local PDS. Set `CELLS_SYSTEM_OPERATOR_DID` to pin another operator on a separate installation. Seed expects the local operator. For an experimental external identity trial, set `CELLS_JOIN_OAUTH=1` for both Compose and the host. This enables external PLC lookup for unknown DIDs and replaces the local existing-identity form with provider consent. Use only a provider’s own page for real credentials. External consent remains unverified.
+The operator defaults to the DID resolved for `matt.test` on the local PDS. Set `CELLS_SYSTEM_OPERATOR_DID` to pin another operator on a separate installation. Seed expects the local operator.
+
+## Existing AT Protocol accounts
+
+Cells sends the handle to its provider for OAuth sign-in and consent. Enter the AT Protocol password on the provider’s page. Cells requests identity access at sign-in. Creating an Organization and first publishing a View prompt for their own provider permissions when you sign in with OAuth.
+
+Local `.test` handles work by default. If you’re updating an existing installation, use `docker compose up -d --build --wait` to add the loopback DID lookup on port 2585. This uses your existing volumes. Keep opening Cells at `http://127.0.0.1:4175`. The local provider advertises `http://localhost:2583` as its issuer.
+
+To try a Bluesky or other external handle, set `CELLS_JOIN_OAUTH=1` for both Compose and the Cells process, including the stdio MCP process if it serves the browser. This enables external handle resolution and allows the Group Host to look up external PLC DIDs. Enter the account’s full handle, for example one ending in `.bsky.social`. Local `.test` handles still use the local provider and local DID lookup. Use fictional accounts for trials.
 
 ## Read a View from AT Protocol
 
@@ -45,7 +53,7 @@ Replace the placeholders with the actual values. This reads the [shared View rec
 
 ## Stop, restart or start fresh
 
-Stop the host with Ctrl+C or disconnect the stdio client. Use `docker compose down` to stop supporting services. Start them again with `docker compose up -d --wait` before restarting Cells. The local PDS (2583), PLC directory (internal), Group Host (42600) and Mailpit (8025) use persistent volumes. The private operator database and grants live under `~/.cells/development`. Protect them together with the volumes. A custom `CELLS_DATA_DIR` must be private to your user and outside the checkout.
+Stop the host with Ctrl+C or disconnect the stdio client. Use `docker compose down` to stop supporting services. Start them again with `docker compose up -d --wait` before restarting Cells. The local PDS (2583), PLC directory, Group Host (42600) and Mailpit (8025) use persistent volumes. Port 2585 serves local DID documents over loopback. The private operator database and grants live under `~/.cells/development`. Protect them together with the volumes. A custom `CELLS_DATA_DIR` must be private to your user and outside the checkout.
 
 Only one host or seed can use an installation at a time. Running `npm run seed` again preserves edits and invitations. If interrupted, check the reported step before deciding whether to start over. Startup never resets or seeds the installation.
 

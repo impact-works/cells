@@ -91,11 +91,12 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   const name = "Wildflower " + randomUUID().slice(0, 6);
   const database = name + " Ski Days";
 
-  async function start() {
+  async function start(external = false) {
     const client = new Client({ name: "test", version: "1" });
     await client.connect(new StdioClientTransport({
       command: process.execPath, args: ["--import", "tsx", "packages/host/src/join.ts", "--mcp"],
-      env: { PATH: process.env.PATH!, HOME: root, CELLS_DATA_DIR: root, CELLS_SYSTEM_OPERATOR_DID: operator },
+      env: { PATH: process.env.PATH!, HOME: root, CELLS_DATA_DIR: root, CELLS_SYSTEM_OPERATOR_DID: operator,
+        CELLS_JOIN_OAUTH: external ? "1" : "0" },
     }));
     t.after(() => client.close());
     return client;
@@ -127,20 +128,49 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
     return result.structuredContent as Record<string, unknown>;
   }
 
+  async function providerConsent(handle: string, password: string) {
+    await page.waitForURL("http://localhost:2583/**");
+    const credential = page.locator('input[type="password"]');
+    const authorize = page.getByRole("button", { name: "Authorize", exact: true });
+    await credential.or(authorize).first().waitFor();
+    if (await credential.isVisible()) {
+      assert.ok(await page.locator("input").evaluateAll((inputs, handle) =>
+        inputs.some(input => (input as HTMLInputElement).value === handle), handle));
+      await credential.fill(password);
+      await click("Sign in");
+    }
+    await authorize.click();
+    await page.waitForURL(home + "/**");
+  }
+  async function existingSignIn(handle: string, password: string) {
+    await click("Continue with an existing AT Protocol account");
+    await page.getByLabel("Handle", { exact: true }).fill(handle);
+    assert.equal(await page.locator('input[type="password"]').count(), 0);
+    await click("Continue with handle");
+    await providerConsent(handle, password);
+  }
+  async function authorizeGroup(handle: string, password: string) {
+    await page.getByRole("heading", { name: "Confirm with your provider" }).waitFor();
+    await click("Continue to provider");
+    await providerConsent(handle, password);
+  }
   async function connect(identifier: string, password: string) {
     await page.goto(String((await tool("sign_in")).url));
-    await page.getByLabel("Handle or email").fill(identifier);
-    await page.getByLabel("Password").fill(password);
-    await click("Sign in");
+    if (identifier.includes("@")) {
+      await page.getByLabel("Email").fill(identifier);
+      await page.getByLabel("Password").fill(password);
+      await click("Sign in");
+    } else await existingSignIn(identifier, password);
     await click("Approve connection");
     await page.getByText("Connection approved").waitFor();
   }
-  async function publish() {
+  async function publish(handle?: string) {
     await click("Publish");
     const review = page.getByRole("dialog");
     await review.getByText("Private Database — " + database, { exact: true }).waitFor();
     await review.getByText("Published by " + name, { exact: false }).waitFor();
     await review.getByRole("button", { name: "Publish" }).click();
+    if (handle) await authorizeGroup(handle, "test");
     await click("Copy link");
     await page.getByRole("button", { name: "Copied" }).waitFor();
     return page.evaluate(() => navigator.clipboard.readText());
@@ -163,6 +193,11 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   }
   await connect("matt.test", "test");
   assert.deepEqual((await tool("list_system_invitations")).invitations, []);
+  await page.goto(home);
+  await existingSignIn("bryan.test", "test");
+  await page.getByRole("heading", { name: "You haven’t joined Cells yet" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Sign in", exact: true }).count(), 0);
+  await click("Cancel");
   await tool("create_system_invitation", { email });
   const bryanEmail = "bryan-" + randomUUID() + "@example.test";
   await tool("create_system_invitation", { email: bryanEmail });
@@ -233,7 +268,7 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
     databases: [{ id: databaseId, name: database, accountId: account.id, did, tables }],
   });
 
-  client = await start();
+  client = await start(true);
   await read(nina, link, "Hills", ["Pine Summit"]);
   const published = await tool("read_public_view", { path: new URL(link).pathname });
   const otherView = await tool("read_public_view", { path: new URL(stopsLink).pathname });
@@ -261,12 +296,15 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   assert.equal((await tool("get_publication_status", hills)).url, link);
   assert.match(JSON.stringify(await tool("open_table", hills)), /Pine Summit/);
   await page.goto(await invitation(bryanEmail));
-  await click("Continue with an existing AT Protocol account");
-  await page.getByLabel("Handle", { exact: true }).fill("bryan.test");
-  await page.getByLabel("Local password").fill("test");
-  await click("Sign in");
+  await existingSignIn("bryan.test", "test");
   await click("Join Cells");
   await page.getByText("No Organizations yet").waitFor();
+  const bryanAccount = (await (await page.request.get(home + "/api/account")).json()).account;
+  await click("Sign out");
+  await existingSignIn("bryan.test", "test");
+  await click("Sign in");
+  await page.getByText("No Organizations yet").waitFor();
+  assert.deepEqual((await (await page.request.get(home + "/api/account")).json()).account, bryanAccount);
   await draft.getByRole("dialog").waitFor({ state: "detached", timeout: 3000 });
   assert.ok(!(await draft.locator("body").innerText()).includes(email));
   assert.ok(!(await draft.locator("body").innerText()).includes(name));
@@ -278,6 +316,7 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   await page.getByText("Table unavailable").waitFor();
   await page.goto(home);
   await create("Organization", name);
+  await authorizeGroup("bryan.test", "test");
   await page.getByText("No Databases yet").waitFor();
   const bryanId = new URL(page.url()).pathname.split("/")[2]!;
   assert.notEqual(bryanId, organizationId);
@@ -288,7 +327,7 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   await page.getByRole("link", { name: database }).click();
   await create("Table", "Hills");
   await add("Bryan’s lookout");
-  const otherLink = await publish();
+  const otherLink = await publish("bryan.test");
   assert.equal(otherLink, link.replace("/views/", "2/views/"));
   await read(nina, otherLink, "Hills", ["Bryan’s lookout"]);
   await read(nina, link, "Hills", ["Pine Summit"]);

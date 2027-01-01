@@ -7,6 +7,7 @@ services:
       - groups:/data
     ports:
       - "127.0.0.1:2583:2583"
+      - "127.0.0.1:2585:2585"
       - "127.0.0.1:42600:42600"
     environment:
       DATA_DIR: /data
@@ -40,6 +41,7 @@ services:
     network_mode: service:group-host
     environment:
       CELLS_JOIN_OAUTH: "${CELLS_JOIN_OAUTH:-0}"
+      CELLS_LOCAL_PLC_BIND: "0.0.0.0"
       LOG_ENABLED: "0"
     healthcheck:
       test: ["CMD", "test", "-f", "/tmp/cells-development-ready"]
