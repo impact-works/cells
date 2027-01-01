@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createIdentity, Unavailable, type Account, type SystemInvitationMessage, type SystemInvitationSummary } from "@cells/application";
+import { createCells, createIdentity, Unavailable, type Account, type AccountCells, type SystemInvitationMessage, type SystemInvitationSummary } from "@cells/application";
 import { createJoinAccounts, createJoinSessions, listenJoinWeb, openJoinConnection, type ExistingOAuth } from "@cells/host";
 import { openMemorySystemInvitationEmails, openMemoryStore } from "@cells/storage/memory";
 import { openSQLiteJoinStore } from "@cells/storage/sqlite";
@@ -20,6 +21,10 @@ export const claraDid = "did:plc:fictionalclara";
 const password = "fictional-password";
 
 export interface JoinDriver {
+  mattSignIn(): Promise<void>;
+  mattAccount(): Promise<(Account & { organizations: unknown[] }) | undefined>;
+  claraInvites(email: string): Promise<void>;
+  claraInvitationRefused(): boolean;
   invite(email: string): Promise<void>;
   invitations(): Promise<SystemInvitationSummary[]>;
   acceptClaraSystemInvitation(): Promise<void>;
@@ -65,6 +70,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
     const sqlite = directory && await openSQLiteJoinStore(join(directory, "join.sqlite"));
     if (sqlite) resources.defer(() => sqlite.close());
     const store = sqlite || openMemoryStore();
+    let cells: AccountCells | undefined;
     const inbox = { messages: [] as SystemInvitationMessage[] };
     let time = Date.parse("2026-12-29T20:00:00Z");
     const now = () => new Date(time);
@@ -119,7 +125,11 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           resources.defer(web.close);
         }
       },
-      async assertEmpty() { assert.deepEqual(await admin().listSystemInvitations(), []); },
+      async assertEmpty() {
+        assert.equal(await identity.findAccount(matt.did), undefined);
+        assert.deepEqual(await admin().listSystemInvitations(), []);
+        assert.deepEqual(inbox.messages, []);
+      },
       async inviteClara() {
         await setup.configureSystemOperator();
         claraSystemInvitation = await admin().createSystemInvitation(claraEmail);
@@ -133,6 +143,12 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
         clara = { did: claraDid, handle: "legacy-clara.test" };
         return (await identity.acceptSystemInvitation(claraLink(), clara.did)).id;
       },
+      async claraAdministersWildflower() {
+        const history = openMemoryStore();
+        cells = account => createCells({ accountId: account.id, creatorDid: account.did, store: history, newId: randomUUID });
+        const id = await setup.claraJoined();
+        await cells({ id, did: claraDid }, () => true).execute({ type: "CreateOrganization", id: randomUUID(), name: "Wildflower" });
+      },
     };
 
     return {
@@ -140,7 +156,10 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
       origin,
       setup,
       async start(): Promise<JoinDriver> {
+        let invitationRefused = false;
+        const claraInvitationRefused = () => invitationRefused;
         if (!profile) {
+          let mattPrincipal: { did: string } | undefined;
           let principal: Account | undefined;
           let emailAccount: Awaited<ReturnType<typeof accounts.signIn>> | undefined;
           const browser = "bryan-browser";
@@ -155,6 +174,28 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             return review.review;
           }
           return {
+            async mattSignIn() {
+              const token = "matt-browser";
+              const url = await accounts.existing.start(token, { kind: "connection", challenge: "matt-connection" }, { handle: matt.handle });
+              await accounts.existing.callback(token, url.searchParams);
+              const result = await accounts.existing.confirm(token, accounts.existing.review(token).review);
+              assert.equal(result.kind, "connection");
+              mattPrincipal = result.principal;
+            },
+            async mattAccount() {
+              const account = mattPrincipal && await identity.findAccount(mattPrincipal.did);
+              return account && { ...account, organizations: [] };
+            },
+            async claraInvites(email) {
+              const account = await accounts.signIn(claraEmail, password);
+              try {
+                await identity.forPrincipal(account).createSystemInvitation(email);
+              } catch (error) {
+                if (!(error instanceof Unavailable)) throw error;
+                invitationRefused = true;
+              }
+            },
+            claraInvitationRefused,
             passSevenDays,
             async reissueBryanSystemInvitation() { return admin().reissueSystemInvitation(bryanSystemInvitation.id); },
             async revokeBryanSystemInvitation() { await admin().revokeSystemInvitation(bryanSystemInvitation.id); },
@@ -183,7 +224,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
               principal = result.account;
             },
             async claraSignIn() { emailAccount = await accounts.signIn(claraEmail, password); },
-            async invite(email) { await admin().createSystemInvitation(email); },
+            async invite(email) { await identity.forPrincipal(mattPrincipal).createSystemInvitation(email); },
             invitations: admin().listSystemInvitations,
             async acceptClaraSystemInvitation() {
               const invitation = await accounts.inspectSystemInvitation(claraLink());
@@ -201,7 +242,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
         }
 
         async function connect() {
-          const server = openJoinConnection(identity, sessions, origin);
+          const server = openJoinConnection(identity, sessions, origin, cells);
           const client = new Client({ name: "cells-join-test", version: "0.0.0" });
           const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
           resources.defer(() => server.close());
@@ -346,6 +387,19 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
         }
 
         return {
+          mattSignIn: signInAdmin,
+          async mattAccount() { return await adminMcp.call("get_account") as Account & { organizations: unknown[] }; },
+          async claraInvites(email) {
+            const assistant = await connect();
+            const connection = await assistant.handoff("sign_in");
+            const challenge = connection.hash.slice(1);
+            const { review } = await participantWeb.post("/api/session/verify", { challenge, identifier: claraEmail, password });
+            await assistant.confirmAccount(participantWeb, challenge, review);
+            const account = await assistant.call("get_account");
+            assert.deepEqual((account.organizations as { name: string }[]).map(({ name }) => name), ["Wildflower"]);
+            invitationRefused = (await assistant.tool("create_system_invitation", { email })).isError === true;
+          },
+          claraInvitationRefused,
           passSevenDays,
           async reissueBryanSystemInvitation() {
             await signInAdmin();
@@ -465,7 +519,10 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             await page.getByRole("button", { name: "Sign in" }).click();
           },
           async invite(email) { await signInAdmin(); await adminMcp.call("create_system_invitation", { email }); },
-          async invitations() { return (await adminMcp.call("list_system_invitations")).invitations as SystemInvitationSummary[]; },
+          async invitations() {
+            await signInAdmin();
+            return (await adminMcp.call("list_system_invitations")).invitations as SystemInvitationSummary[];
+          },
           async acceptClaraSystemInvitation() {
             const link = claraLink();
             claraMcp = await connect();

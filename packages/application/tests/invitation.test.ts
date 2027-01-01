@@ -25,6 +25,57 @@ function identity(options: Partial<IdentityOptions> = {}) {
 
 const administrator = (options?: Partial<IdentityOptions>) => identity(options).forPrincipal(matt);
 
+test("Concurrent first sign-ins for the configured DID create one Account", async () => {
+  const store = openMemoryStore();
+  const first = identity({ store });
+  const second = identity({ store });
+  assert.equal(await first.findAccount(matt.did), undefined);
+
+  const accounts = await Promise.all([first.signIn(matt.did), second.signIn(matt.did)]);
+
+  assert.ok(accounts[0]?.id);
+  assert.equal(accounts[0].did, matt.did);
+  assert.deepEqual(accounts[1], accounts[0]);
+  assert.deepEqual(await first.forPrincipal(matt).listSystemInvitations(), []);
+});
+
+test("An invited Account is reused after its DID becomes the configured operator", async () => {
+  const store = openMemoryStore();
+  const clara = { did: "did:plc:fictionalclara" };
+  let link = "";
+  const service = identity({ store, async submit({ text }) { link = text.split("\n")[2]!; return "Sent"; } });
+  await service.forPrincipal(matt).createSystemInvitation(email);
+  const invited = await service.acceptSystemInvitation(link, clara.did);
+  const changed = identity({ store, operatorDid: clara.did });
+
+  assert.deepEqual(await changed.signIn(clara.did), invited);
+  assert.equal((await changed.forPrincipal(clara).listSystemInvitations())[0]?.status, "Accepted");
+});
+
+test("A System invitation and first operator sign-in cannot create separate Accounts", async () => {
+  let link = "";
+  const service = identity({ async submit({ text }) { link = text.split("\n")[2]!; return "Sent"; } });
+  const admin = service.forPrincipal(matt);
+  await admin.createSystemInvitation("matt@example.test");
+
+  const [accepted, returned] = await Promise.all([
+    service.acceptSystemInvitation(link, matt.did), service.signIn(matt.did),
+  ]);
+
+  assert.deepEqual(returned, accepted);
+  assert.deepEqual(await service.findAccount(matt.did), accepted);
+});
+
+test("An uncertain Account save returns the Account that was recorded", async () => {
+  const store = openMemoryStore();
+  const service = identity({ store: { ...store, async append(...args) {
+    await store.append(...args);
+    throw new Error("Commit result interrupted");
+  } } });
+
+  assert.deepEqual(await service.signIn(matt.did), await service.findAccount(matt.did));
+});
+
 test("A refused submission leaves the System invitation pending with failed email", async () => {
   const matt = administrator({ async submit() { return "Failed"; } });
   const invitation = await matt.createSystemInvitation(email);
@@ -75,6 +126,27 @@ async function inviteBryan() {
   const { id } = await admin.createSystemInvitation("bryan@example.test");
   return { service, admin, id, link };
 }
+
+test("After an operator change the original Account still signs in without invitation permissions", async () => {
+  const store = openMemoryStore();
+  let link = "";
+  const service = identity({ store, async submit({ text }) { link = text.split("\n")[2]!; return "Sent"; } });
+  const original = await service.signIn(matt.did);
+  const invitation = await service.forPrincipal(matt).createSystemInvitation(email);
+  assert.ok(link);
+  const changed = identity({ store, operatorDid: bryan.did });
+
+  assert.deepEqual(await changed.signIn(matt.did), original);
+  await assert.rejects(changed.signIn("did:plc:unknown"), Unavailable);
+  assert.equal(await changed.findAccount("did:plc:unknown"), undefined);
+  const formerOperator = changed.forPrincipal(matt);
+  await assert.rejects(formerOperator.listSystemInvitations(), Unavailable);
+  await assert.rejects(formerOperator.getSystemInvitation(invitation.id), Unavailable);
+  await assert.rejects(formerOperator.createSystemInvitation("nina@example.test"), Unavailable);
+  await assert.rejects(formerOperator.reissueSystemInvitation(invitation.id), Unavailable);
+  await assert.rejects(formerOperator.revokeSystemInvitation(invitation.id), Unavailable);
+  assert.equal((await changed.forPrincipal(bryan).listSystemInvitations())[0]?.status, "Pending");
+});
 
 for (const operation of ["reissueSystemInvitation", "revokeSystemInvitation"] as const) {
   test(`A confirmed provider identity cannot use an old link after ${operation}`, async () => {

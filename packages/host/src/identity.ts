@@ -55,8 +55,7 @@ export function createJoinAccounts(identity: Identity, {
   const { inspectSystemInvitation } = identity;
 
   async function returnToAccount<Principal extends JoinPrincipal>(principal: Principal) {
-    const account = await identity.findAccount(principal.did);
-    if (!account) throw new Unavailable();
+    const account = await identity.signIn(principal.did);
     return withProof({ ...principal, id: account.id, organizations: [] as [] }, principal);
   }
 
@@ -100,11 +99,12 @@ export function createJoinAccounts(identity: Identity, {
         || params.getAll("state").length !== 1 || params.get("state") !== authorization.state
         || params.getAll("iss").length !== 1 || params.get("iss") !== authorization.issuer) throw new Unavailable();
       delete attempt.authorization;
-      const principal = session.parse(await oauth.complete(params));
+      const verified = await oauth.complete(params);
+      const principal = session.parse(verified);
       if (authorization.did !== principal.did) throw new Unavailable();
       const kind = attempt.purpose.kind;
-      const needsInvitation = kind === "return" && !await identity.findAccount(principal.did);
-      waiting(token).review = { ...principal, kind: needsInvitation ? "not-joined" : kind, review: randomUUID() };
+      const needsInvitation = kind === "return" && !identity.isSystemOperator(principal.did) && !await identity.findAccount(principal.did);
+      waiting(token).review = withProof({ ...principal, kind: needsInvitation ? "not-joined" : kind, review: randomUUID() }, verified);
     },
     review(token) {
       const { review } = waiting(token);
@@ -120,7 +120,10 @@ export function createJoinAccounts(identity: Identity, {
           return { kind: "join", challenge: purpose.challenge, account: withProof({ ...account, handle: principal.handle, organizations: [] as [] }, principal) };
         }
         case "return": return { kind: "return", account: await returnToAccount(principal) };
-        case "connection": return { kind: "connection", principal: await connectionPrincipal(principal), challenge: purpose.challenge };
+        case "connection": {
+          await identity.signIn(principal.did);
+          return { kind: "connection", principal, challenge: purpose.challenge };
+        }
       }
     },
   };

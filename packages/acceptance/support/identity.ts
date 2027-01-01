@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { bryan, claraEmail } from "./join.js";
+import { bryan, claraEmail, matt } from "./join.js";
 import { JoinGiven as Given, JoinThen as Then, JoinWhen as When } from "./world.js";
 
 Given("Matt is the configured System operator", async function () {
@@ -8,6 +8,17 @@ Given("Matt is the configured System operator", async function () {
 
 Given("nobody has joined Cells", async function () {
   await this.setup.assertEmpty();
+});
+
+When("Matt signs in with his AT Protocol account", async function () {
+  await this.driver.mattSignIn();
+});
+
+Then("Matt sees his Account with no Organizations", async function () {
+  const account = await this.driver.mattAccount();
+  assert.ok(account?.id, "Matt should have an Account after confirming");
+  assert.equal(account.did, matt.did);
+  assert.deepEqual(account.organizations, []);
 });
 
 When("Matt invites Clara to Cells", async function () {
@@ -27,6 +38,29 @@ Then("Matt sees a pending System invitation with email status {string}", async f
   assert.deepEqual(invitations.map(({ email, status, emailStatus }) => ({ email, status, emailStatus })), [
     { email: claraEmail, status: "Pending", emailStatus },
   ]);
+});
+
+Given("Clara administers the Wildflower Organization", async function () {
+  await this.setup.claraAdministersWildflower();
+});
+
+When("Clara tries to invite Nina to Cells", async function () {
+  await this.driver.claraInvites("nina@example.test");
+});
+
+Then("her System invitation is refused", function () {
+  assert.equal(this.driver.claraInvitationRefused(), true);
+});
+
+Then("Matt sees only Clara's accepted System invitation", async function () {
+  const invitations = await this.driver.invitations();
+  assert.deepEqual(invitations.map(({ email, status, emailStatus }) => ({ email, status, emailStatus })), [
+    { email: claraEmail, status: "Accepted", emailStatus: "Sent" },
+  ]);
+});
+
+Then("the test inbox still contains only Clara's System invitation", function () {
+  assert.deepEqual(this.inbox.messages.map(message => message.email), [claraEmail]);
 });
 
 Given("Clara has a pending System invitation from Matt", async function () {

@@ -1,9 +1,82 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import dns from "node:dns/promises";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { createIdentity } from "@cells/application";
 import { createExistingOAuth, createJoinAccounts, createJoinSessions, listenJoinWeb } from "@cells/host";
 import { openMemorySystemInvitationEmails, openMemoryStore } from "@cells/storage/memory";
+import { openSQLiteJoinStore } from "@cells/storage/sqlite";
+import { organizations } from "../src/organizations.js";
+import { proofOf, withProof } from "../src/personal-proof.js";
+
+test("The operator keeps the Account and Organization from first sign-in after reopening Cells", async (t) => {
+  const matt = { did: "did:plc:fictionalmatt", handle: "matt.test" };
+  const root = await mkdtemp(join(tmpdir(), "cells-operator-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const file = join(root, "join.sqlite");
+  const issuer = "https://provider.example.test";
+  const proof = async () => "fictional-proof";
+  const history = openMemoryStore();
+  const groups = {
+    async setup(_file: string, name: string, did: string) {
+      assert.equal(name, "NCLT");
+      assert.equal(did, matt.did);
+      return "private";
+    },
+    async connect() { return history; },
+  };
+  const organizationId = randomUUID();
+  async function open() {
+    const store = await openSQLiteJoinStore(file);
+    const identity = createIdentity({ store, emails: store.emails, operatorDid: matt.did,
+      origin: () => "http://127.0.0.1:4175", now: () => new Date(),
+      async submit() { assert.fail("Signing in should send no email"); },
+    });
+    const accounts = createJoinAccounts(identity, { oauth: {
+      async start() { return { url: new URL(issuer + "/authorize"), state: "fictional-state", issuer, did: matt.did }; },
+      async complete() { return withProof({ ...matt }, proof); },
+    } });
+    async function review() {
+      await accounts.existing.start("matt-browser", { kind: "return" }, { handle: matt.handle });
+      await accounts.existing.callback("matt-browser", new URLSearchParams({ iss: issuer, state: "fictional-state", code: "fictional-code" }));
+      return accounts.existing.review("matt-browser");
+    }
+    async function confirm() {
+      const result = await accounts.existing.confirm("matt-browser", (await review()).review);
+      assert.equal(result.kind, "return");
+      assert.equal(result.account.did, matt.did);
+      assert.equal(proofOf(result.account), proof);
+      return result.account;
+    }
+    return { identity, accounts, review, confirm, [Symbol.asyncDispose]: store.close };
+  }
+
+  let firstId: string;
+  {
+    await using first = await open();
+    const review = await first.review();
+    first.accounts.existing.cancel("matt-browser", review.review);
+    assert.equal(await first.identity.findAccount(matt.did), undefined);
+    const account = await first.confirm();
+    firstId = account.id;
+    assert.ok(firstId);
+    await using workspace = await organizations(root, groups);
+    const cells = workspace.forAccount(account, proofOf(account));
+    assert.deepEqual(await cells.query({ type: "ListOrganizations" }), { type: "ListOrganizations", organizations: [] });
+    await cells.execute({ type: "CreateOrganization", id: organizationId, name: "NCLT" });
+  }
+  await using reopened = await open();
+  const returned = await reopened.confirm();
+  assert.equal(returned.id, firstId);
+  await using workspace = await organizations(root, groups);
+  assert.deepEqual(await workspace.forAccount(returned).query({ type: "ListOrganizations" }), {
+    type: "ListOrganizations", organizations: [{ id: organizationId, name: "NCLT" }],
+  });
+  assert.deepEqual(await reopened.identity.forPrincipal(matt).listSystemInvitations(), []);
+});
 
 test("The OAuth client uses the loopback redirect and verifies a subject with only the atproto scope", async (t) => {
   const handle = "bryan.fictional-provider.com";

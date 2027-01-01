@@ -5,9 +5,18 @@ Feature: Joining Cells by System invitation
     Scenario: The first System invitation
       Given Matt is the configured System operator
       And nobody has joined Cells
+      When Matt signs in with his AT Protocol account
+      Then Matt sees his Account with no Organizations
       When Matt invites Clara to Cells
       Then Clara receives one personal System invitation in the test inbox
       And Matt sees a pending System invitation with email status "Sent"
+
+    Scenario: An Organization administrator tries to issue a System invitation
+      Given Clara administers the Wildflower Organization
+      When Clara tries to invite Nina to Cells
+      Then her System invitation is refused
+      And Matt sees only Clara's accepted System invitation
+      And the test inbox still contains only Clara's System invitation
 
   Rule: A System invitation grants access to Cells only
 

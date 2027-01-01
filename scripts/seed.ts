@@ -32,6 +32,8 @@ async function seed() {
     await writeFile(file, JSON.stringify({ step }), { mode: 0o600, flush: true });
   }
   if (progress?.step) throw new StartupError(`Seed interrupted while ${progress.step}. Check local data before resetting.`);
+  step = "signing in the System operator";
+  await app.identity.signIn(operator.did);
   if (!progress) {
     await begin("inviting Nina");
     if ((await invitations.createSystemInvitation("nina-invite@example.test")).emailStatus !== "Sent") throw new Unavailable();

@@ -1,10 +1,11 @@
 import type { SystemInvitationEvent } from "./invitation.js";
+import type { AccountCreated } from "./identity.js";
 import type { PublishingEvent } from "./publishing.js";
 import type { DatabaseEvent } from "./database.js";
 import type { DatabasePath } from "./schema.js";
 import type { OrganizationEvent } from "./organization.js";
 
-export type CellsEvent = OrganizationEvent | DatabaseEvent | PublishingEvent | SystemInvitationEvent;
+export type CellsEvent = OrganizationEvent | DatabaseEvent | PublishingEvent | SystemInvitationEvent | AccountCreated;
 
 export interface StreamStore {
   read(stream: string): Promise<{ version: bigint; events: CellsEvent[] }>;

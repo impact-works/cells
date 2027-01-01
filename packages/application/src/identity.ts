@@ -30,17 +30,20 @@ export type IdentityOptions = {
 
 export type VerifiedPrincipal = { did: string };
 export type Account = { id: string; did: string };
+export type AccountCreated = { type: "AccountCreated"; data: Account };
 export type Identity = ReturnType<typeof createIdentity>;
 
-const acceptances = new WeakMap<StreamStore, Promise<Account>>();
+const accountWrites = new WeakMap<StreamStore, Promise<Account>>();
+const accountStream = (did: string) => `Account-${did}`;
 const verifierFor = (secret: string) => createHash("sha256").update(secret).digest("hex");
 
 export class SystemInvitationDeliveryUnknown extends Error {
   constructor() { super("System invitation email outcome is unknown"); }
 }
 
-export function createIdentity({ store, emails, operatorDid, now, origin, submit }: IdentityOptions) {
-  const isSystemOperator = (did?: string) => Boolean(operatorDid && did === operatorDid);
+export function createIdentity(options: IdentityOptions) {
+  const { store, emails, now, origin, submit } = options;
+  const isSystemOperator = (did?: string) => Boolean(options.operatorDid && did === options.operatorDid);
 
   async function summarize(stream: string): Promise<SystemInvitationSummary> {
     const { events } = await store.read(stream);
@@ -82,15 +85,46 @@ export function createIdentity({ store, emails, operatorDid, now, origin, submit
   }
 
   async function findAccount(verifiedDid: string): Promise<Account | undefined> {
+    const { events } = await store.read(accountStream(verifiedDid));
+    const created = events.find(event => event.type === "AccountCreated");
+    if (created) return created.data;
     for (const stream of await store.listStreams(invitationStreamPrefix)) {
       const account = readSystemInvitation((await store.read(stream)).events)?.account;
       if (account?.did === verifiedDid) return account;
     }
   }
 
+  // Invitation acceptance and operator sign-in can both create an Account.
+  async function writeAccount(write: () => Promise<Account>): Promise<Account> {
+    const previous = accountWrites.get(store);
+    const current = previous ? previous.then(write, write) : write();
+    accountWrites.set(store, current);
+    try {
+      return await current;
+    } finally {
+      if (accountWrites.get(store) === current) accountWrites.delete(store);
+    }
+  }
+
+  async function createAccount(verifiedDid: string): Promise<Account> {
+    if (!isSystemOperator(verifiedDid)) throw new Unavailable();
+    const account = { id: randomUUID(), did: verifiedDid };
+    try {
+      await store.append(accountStream(verifiedDid), 0n, { type: "AccountCreated", data: account });
+      return account;
+    } catch (error) {
+      const recorded = await findAccount(verifiedDid);
+      if (recorded) return recorded;
+      throw error;
+    }
+  }
+
   return {
     isSystemOperator,
     findAccount,
+    async signIn(verifiedDid: string): Promise<Account> {
+      return writeAccount(async () => await findAccount(verifiedDid) ?? createAccount(verifiedDid));
+    },
     async inspectSystemInvitation(link: string) {
       const { stream, verifier } = linkIssue(link);
       const { events } = await store.read(stream);
@@ -99,22 +133,14 @@ export function createIdentity({ store, emails, operatorDid, now, origin, submit
     },
     async acceptSystemInvitation(link: string, verifiedDid: string): Promise<Account> {
       const { stream, verifier } = linkIssue(link);
-      const accept = async () => {
+      return writeAccount(async () => {
         const { events, version } = await store.read(stream);
         if (await findAccount(verifiedDid)) throw new Unavailable();
         const account = { id: randomUUID(), did: verifiedDid };
         const event = decideSystemInvitation(readSystemInvitation(events), { type: "AcceptSystemInvitation", verifier, acceptedAt: now(), account });
         await store.append(stream, version, event);
         return account;
-      };
-      const previous = acceptances.get(store);
-      const current = previous ? previous.then(accept, accept) : accept();
-      acceptances.set(store, current);
-      try {
-        return await current;
-      } finally {
-        if (acceptances.get(store) === current) acceptances.delete(store);
-      }
+      });
     },
     forPrincipal(principal?: VerifiedPrincipal) {
       const did = principal?.did;

@@ -48,8 +48,11 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
   const setup = {
     async signIn(who: Person) {
       person = who;
-      await identity.forPrincipal(matt).createSystemInvitation(who.toLowerCase() + "@example.test");
-      account = await identity.acceptSystemInvitation(link, people[who].did);
+      if (who === "Matt") account = await identity.signIn(matt.did);
+      else {
+        await identity.forPrincipal(matt).createSystemInvitation(who.toLowerCase() + "@example.test");
+        account = await identity.acceptSystemInvitation(link, people[who].did);
+      }
       return account;
     },
     fail() { failure = true; },
@@ -137,7 +140,7 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
           await browser.post("/api/identity/confirm", { review });
         }
       } else {
-        signedIn = who === "Clara" ? await accounts.signIn(identifier, password) : await identity.findAccount(people[who].did);
+        signedIn = who === "Clara" ? await accounts.signIn(identifier, password) : await identity.signIn(people[who].did);
         assert.ok(signedIn);
       }
     }
