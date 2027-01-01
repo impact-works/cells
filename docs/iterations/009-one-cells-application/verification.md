@@ -29,6 +29,8 @@ A failed approval could leave an unused reservation. The host now checks the pri
 
 ## Mac walkthrough and limits
 
-Follow [Run Cells locally](../../development/running.md) on a fresh installation. Copy the Hills link and bookmark the private Database as Clara. Edit a Name, stop Cells, restart Compose with its volumes intact, seed again and open both links. Check the private bookmark as Bryan and the public link signed out.
+Matt tried 009 on his Mac. He liked the readable public link and the collapsed AT Protocol details. He noticed a flicker when switching Tables and had trouble finding his way back to the dashboard from a Database.
 
-A physical Mac, external provider consent, real mail, public DNS and hosted deployment were not tested. The local services use fictional credentials. HTTP MCP and delegated command authorization remain in 010.
+The full restart and grant checks remain open on Mac. Follow [Run Cells locally](../../development/running.md) on a fresh installation. Copy the Hills link and bookmark the private Database as Clara. Edit a Name, stop Cells, restart Compose with its volumes intact, seed again and open both links. Check the private bookmark as Bryan and the public link signed out. Check that publishing **Bus stops** and **Busstops** keeps their grants and updates separate.
+
+External provider consent, real mail, public DNS and hosted deployment remain unverified. The local services use fictional credentials. HTTP MCP and delegated command authorization remain in 010.

@@ -8,9 +8,9 @@ summary: |-
 
   **[008 · Create an Organization locally](iterations/008-create-an-organization-locally/verification.md).** Clara creates Wildflower and its first Database from her empty home. A separate reader opens the same Database and identifies its creator from Wildflower’s own records. Bryan can create an Organization with the same name using an existing local identity. The Docker checks passed on Ubuntu. On the Mac, Bryan saw **Database unavailable** when he followed the earlier link. The [Mac walkthrough](iterations/008-create-an-organization-locally/verification.md#mac-walkthrough) left the exact address after restart and real Bluesky consent unverified. Bryan joining Clara’s Wildflower comes later. See the [008 examples](../features/create-organization.feature).
 
-  **[009 · One Cells application](iterations/009-one-cells-application/verification.md).** Run one application locally with a root `compose.yaml` and optional development seed data. Retire the separate demo launchers. An Organization administrator can publish the Default View of any Table they create. Anyone can follow its link to a read-only grid in Cells without signing in. Cells can resolve that link for other applications that read the public records directly from AT Protocol. Deployment comes later.
+  **[009 · One Cells application](iterations/009-one-cells-application/verification.md).** One local application has replaced the separate demos. Docker Compose runs the supporting services. Developers can start with an empty installation or seed Wildflower. Ubuntu checks covered restarts and repeat seeding. Matt tried the application on his Mac. The [Mac walkthrough](iterations/009-one-cells-application/verification.md#mac-walkthrough-and-limits) still needs the restart and grant checks.
 
-  **010 · Connect an assistant over HTTP · Founder direction.** Matt manages System invitations and Clara works in Wildflower through Claude Desktop connected to the running Cells application. Work through delegated access and test coverage within each story. Keep the current MCP transport in 009.
+  **010 · Connect an assistant over HTTP · Founder direction.** Today an MCP client starts Cells over stdio. The next goal is for Claude Desktop to connect to an already running Cells application. Matt should be able to manage System invitations and Clara should be able to work in Wildflower, each with their own Permissions.
 
   **Later · Hosted pilot.** Run the same invite-only journey at `app.cells.social`. Defer hosting, DNS and outbound email delivery. Keep local setup in the public Cells repository. Decide where to maintain deployment infrastructure when planning the hosted pilot.
 
@@ -34,18 +34,18 @@ slices:
         - story: Create an Account
           examples: [Wildflower]
           delivered: ['007']
-          scope: Join by System invitation in the local demo. The Account starts with no Organizations.
+          scope: Join by System invitation with email or an existing AT Protocol identity. The Account starts with no Organizations.
         - story: Create an Organization
           examples: [Wildflower, '606']
-          delivered: ['001']
-          scope: The private Table demo supplies the creator’s Account and stores the Organization locally.
+          delivered: ['001', '008']
+          scope: A signed-in creator becomes the first administrator. Cells provisions the Group and private Space on the local Group Host.
         - story: Create a Database
           examples: [Wildflower, '606']
-          delivered: ['001']
+          delivered: ['001', '008']
       Shape the Database:
         - story: Create a Table
           examples: [Wildflower, '606']
-          delivered: ['001']
+          delivered: ['001', '009']
           scope: Each Table starts with a Text Primary field called Name.
         - story: Add a Field
           examples: [Wildflower, '606']
@@ -53,7 +53,7 @@ slices:
           examples: [Wildflower, '606']
         - story: Add a record to a Table by hand
           examples: [Wildflower, '606']
-          delivered: ['001', '005']
+          delivered: ['001', '005', '009']
           scope: 001 added named records. Since 005 the grid saves a blank row immediately.
         - story: Change a Field’s type
           examples: [Wildflower, '606']
@@ -63,24 +63,24 @@ slices:
           examples: [Wildflower, '606']
         - story: Edit a record by hand
           examples: [Wildflower, '606']
-          delivered: ['005']
+          delivered: ['005', '009']
           scope: Edit or clear Name in the grid or through MCP. The record keeps its ID.
   - title: 003 · Publish the Rooms View
     stories:
       Choose who sees what:
         - story: Publish a View
           examples: ['606']
-          delivered: ['003']
-          scope: Preview and approve the Rooms Default View. Tenants stay private.
+          delivered: ['003', '009']
+          scope: An administrator can preview and approve the Default View of any Table. Publishing Rooms leaves Tenants private.
         - story: Update published records when a View changes
           examples: ['606']
-          delivered: ['003', '005']
-          scope: New Rooms (003) and Name edits (005) publish automatically, including blank Names.
+          delivered: ['003', '005', '009']
+          scope: Additions and Name edits publish automatically for each approved View, including blank Names.
       Use the changes:
         - story: Use published records in another application
           examples: ['606']
-          delivered: ['003']
-          scope: Run the independent reader to generate YAML with each Room’s public ID and Name.
+          delivered: ['003', '009']
+          scope: The independent YAML reader follows a public View’s AT URI to its row Lexicon and reads each record’s public ID and Name.
   - title: 007 · Join Cells locally
     stories:
       Set up:
@@ -126,7 +126,7 @@ slices:
         - story: Run Cells locally
           examples: [Wildflower, '606']
           delivered: ['009']
-          scope: Start with or without fictional data. Preserve work across restarts.
+          scope: Compose starts the local services. Starting Cells creates no example Organizations or invitations. Restarts preserve work while the installation and service volumes are intact.
         - story: Seed a local development environment
           examples: [Wildflower]
           delivered: ['009']
