@@ -40,7 +40,6 @@ services:
     # Keep localhost and the signed Group Host URL identical on both sides.
     network_mode: service:group-host
     environment:
-      CELLS_JOIN_OAUTH: "${CELLS_JOIN_OAUTH:-0}"
       CELLS_LOCAL_PLC_BIND: "0.0.0.0"
       LOG_ENABLED: "0"
     healthcheck:

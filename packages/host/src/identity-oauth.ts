@@ -112,22 +112,18 @@ function provider(redirect: `http://127.0.0.1:${string}`, group: GroupAction | u
   };
 }
 
-export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`, { external = false, group }: {
-  external?: boolean; group?: GroupAction;
-} = {}) {
+export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`, { group }: { group?: GroupAction } = {}) {
   const local = provider(redirect, group, true);
-  const remote = external ? provider(redirect, group, false) : undefined;
+  const remote = provider(redirect, group, false);
   const oauth: ExistingOAuth = {
     async start(handle) {
       const normalized = handle.toLowerCase();
       if (!isHandle(normalized)) throw new Unavailable();
       const selected = normalized.endsWith(".test") ? local : remote;
-      if (!selected) throw new Unavailable();
       return selected.oauth.start(normalized);
     },
     async complete(params) {
       const selected = params.get("iss") === localPdsIssuer ? local : remote;
-      if (!selected) throw new Unavailable();
       return selected.oauth.complete(params);
     },
   };
@@ -135,7 +131,7 @@ export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`, { ex
     oauth,
     async [Symbol.asyncDispose]() {
       await local[Symbol.asyncDispose]();
-      await remote?.[Symbol.asyncDispose]();
+      await remote[Symbol.asyncDispose]();
     },
   };
 }

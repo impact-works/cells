@@ -40,11 +40,10 @@ By default Cells looks up `admin.test` on the local PDS. Rebuild existing servic
 To use an external account as the operator, create `.local/.envrc` in your checkout and replace the example DID with the account’s verified DID.
 
 ```sh
-export CELLS_JOIN_OAUTH=1
 export CELLS_SYSTEM_OPERATOR_DID=did:plc:example
 ```
 
-The root `.envrc` loads this optional file with direnv. Run `direnv allow` in the repository root, then restart Compose and Cells from that shell. Without direnv, run `source .local/.envrc` first. Git and Docker ignore `.local/`, so each checkout needs its own copy.
+The root `.envrc` loads this optional file with direnv. Run `direnv allow` in the repository root, then restart Cells from that shell. Without direnv, run `source .local/.envrc` first. Git and Docker ignore `.local/`, so each checkout needs its own copy.
 
 Sign in with your handle from the login page. Only the configured DID gets operator rights. Skip seeding to start empty. For fictional sample data, stop Cells and run `env -u CELLS_SYSTEM_OPERATOR_DID npm run seed` to use the local operator for that command alone.
 
@@ -64,9 +63,11 @@ Browser sign-out, closing a client and restarting Cells leave authorisation in p
 
 Cells sends the handle to its provider for OAuth sign-in and consent. Enter the AT Protocol password on the provider’s page. Cells requests identity access at sign-in. Creating an Organization and first publishing a View prompt for their own provider permissions when you sign in with OAuth.
 
-Local `.test` handles work by default. If you’re updating an existing installation, use `docker compose up -d --build --wait` to add the loopback DID lookup on port 2585. This uses your existing volumes. Keep opening Cells at `http://127.0.0.1:4175`. The local provider advertises `http://localhost:2583` as its issuer.
+The same installation accepts email and password, local `.test` handles and public AT Protocol handles. To use Bluesky or another provider, choose **Continue with an existing AT Protocol account** and enter the full handle, including the domain (for example, `.bsky.social`). First-time users need a System invitation unless they are the configured operator.
 
-To try a Bluesky or other external handle, set `CELLS_JOIN_OAUTH=1` for both Compose and the Cells process. This enables external handle resolution and allows the Group Host to look up external PLC DIDs. Enter the account’s full handle, for example one ending in `.bsky.social`. Local `.test` handles still use the local provider and local DID lookup. Use fictional accounts for trials.
+Cells resolves `.test` handles only through the local provider at `http://localhost:2583` and the local DID directory on port 2585. Other handles use public discovery and HTTPS. The Group Host looks up missing PLC DID documents at `https://plc.directory`. PLC writes and operation logs stay local.
+
+If you’re updating an existing installation, run `docker compose up -d --build --wait` to rebuild the identity service with public DID lookup for the Group Host. This keeps your existing volumes.
 
 ## Read a View from AT Protocol
 

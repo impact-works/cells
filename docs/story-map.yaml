@@ -4,7 +4,7 @@ summary: |-
 
   **Next priority.** Test how Cells Accounts, Organizations and Sharing work with AT Protocol accounts, Groups and Spaces before adding more Fields. An experiment can use a deferred story without committing it to the first release.
 
-  **[007 · Join Cells locally](iterations/007-join-cells-locally/verification.md).** Matt invites Clara and Bryan through MCP. Clara creates a local identity. Bryan uses his existing test identity. Both can sign out and return to their own Accounts. The optional Bluesky sign-in still needs a manual check.
+  **[007 · Join Cells locally](iterations/007-join-cells-locally/verification.md).** Matt invites Clara and Bryan through MCP. Clara creates a local identity. Bryan uses his existing test identity. Both can sign out and return to their own Accounts. Bluesky sign-in still needs a manual check.
 
   **[008 · Create an Organization locally](iterations/008-create-an-organization-locally/verification.md).** Clara creates Wildflower and its first Database from her empty home. A separate reader opens the same Database and identifies its creator from Wildflower’s own records. Bryan can create an Organization with the same name using an existing local identity. The Docker checks passed on Ubuntu. On the Mac, Bryan saw **Database unavailable** when he followed the earlier link. The [Mac walkthrough](iterations/008-create-an-organization-locally/verification.md#mac-walkthrough) left the exact address after restart and real Bluesky consent unverified. Bryan joining Clara’s Wildflower comes later. See the [008 examples](../features/create-organization.feature).
 
@@ -287,7 +287,7 @@ examples: |-
 
   **007 · Following up.** Matt asks which System invitations are still pending. Clara has accepted hers. Bryan’s email shows **Sent**, but he can’t find it. Matt reissues Bryan’s invitation. Only the new link works. If Matt revokes it before Bryan accepts, neither link works.
 
-  **007 · Signup.** Clara chooses **Continue with email** and sets a password for the invited address. She sees her email address when signed in and when approving an assistant connection. Bryan enters the handle of an existing AT Protocol account, signs in and consents at his provider, then reviews the verified identity before accepting. The local demo uses Bryan’s seeded account. An external handle such as a Bluesky handle uses the same journey when external sign-in is enabled. Cells keeps the System invitation details local.
+  **007 · Signup.** Clara chooses **Continue with email** and sets a password for the invited address. She sees her email address when signed in and when approving an assistant connection. Bryan enters the handle of an existing AT Protocol account, signs in and consents at his provider, then reviews the verified identity before accepting. The same installation supports Bryan’s seeded `bryan.test` handle and public handles such as those on Bluesky. Cells keeps the System invitation details local.
 
   Each link works once, expires after seven days and stays usable if the person cancels sign-in. Both start with an empty home screen. See the [signup precedents](discovery/learning-log.md#pilot-signup--27-december-2026).
 
@@ -303,7 +303,7 @@ examples: |-
 
   **Deferred · Linking identities.** Bryan wants to sign in with either his Bluesky identity or a second AT Protocol identity and reach the same Account with the same Organization access.
 
-  **007 · Local checks.** In the fully local run, Clara creates an Account on the local PDS and Bryan uses an existing test account. They sign out and return without reusing their System invitations. In a separate manual run, Matt tries Bryan’s journey using his own Bluesky account. Cells requests identity only. System invitations, the test inbox and Cells data stay local. This checks external sign-in. Access to an Organization’s Group and private Space is a separate experiment.
+  **007 · Local checks.** In the automated check, Clara creates an Account on the local PDS and Bryan uses an existing test account. They sign out and return without reusing their System invitations. For the manual check, Matt tries Bryan’s journey using his own Bluesky account. Cells requests identity only. System invitations, the test inbox and Cells data stay local. This checks external sign-in. Access to an Organization’s Group and private Space is a separate experiment.
 
   **009 · Development seed data · Founder decision.** Clara can sign in by email and open Wildflower’s **Wildflower Ski Days** Database with existing Tables, records and a published View.
 
@@ -401,7 +401,7 @@ rules: |-
   **Pilot · [Identity and Access](lexicon.md#identity-and-access)**
 
   - In 007 each Account has exactly one verified AT Protocol DID. Cells uses that DID to recognise a returning person, even when their handle changes. Matching email addresses never link identities automatically.
-  - Deployment configuration identifies the first System operator by [AT Protocol DID](https://atproto.com/guides/identity). The local installation defaults to a test identity. Matt can configure his existing DID for the optional Bluesky check or the later hosted pilot. Matt can sign in to the MCP server before anyone has a System invitation. Cells recognises the System operator only when the [verified identity](https://atproto.com/specs/oauth#identity-authentication) matches the configured DID. This role grants no access to Organization data.
+  - Deployment configuration identifies the first System operator by [AT Protocol DID](https://atproto.com/guides/identity). The local installation defaults to a test identity. Matt can configure his existing DID for the manual Bluesky check or the later hosted pilot. Matt can sign in to the MCP server before anyone has a System invitation. Cells recognises the System operator only when the [verified identity](https://atproto.com/specs/oauth#identity-authentication) matches the configured DID. This role grants no access to Organization data.
   - Cells keeps a private event stream per System invitation in its own application storage. The System invitation can predate both the Account and the Organization. [Sharing](lexicon.md#sharing) handles Organization membership and View permissions separately.
   - A System operator issues a System invitation through MCP (`CreateSystemInvitation` → `SystemInvitationCreated`). It starts **Pending**. Only the current, unexpired link can be accepted (`AcceptSystemInvitation` → `SystemInvitationAccepted`). Opening the link alone changes nothing.
   - After seven days a pending System invitation reads as **Expired** without a scheduled event. A System operator can reissue a pending or expired System invitation (`ReissueSystemInvitation` → `SystemInvitationReissued`), invalidating the previous link and starting a fresh seven days, or revoke a pending System invitation (`RevokeSystemInvitation` → `SystemInvitationRevoked`). **Accepted** and **Revoked** are final.

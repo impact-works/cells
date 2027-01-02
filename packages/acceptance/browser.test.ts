@@ -937,7 +937,7 @@ test("Clara can cancel a stale OAuth review after Sign in fails", async t => {
   await page.getByRole("heading", { name: "Sign in to Cells" }).waitFor();
 });
 
-test("Clara can sign in to her assistant with email in OAuth mode", async (t) => {
+test("Clara connects her assistant with email when AT Protocol sign-in is also offered", async (t) => {
   const fixture = await joinFixture(false, "browser", {
     async start() { assert.fail("Clara uses her local credentials"); },
     async complete() { assert.fail("Clara uses her local credentials"); },

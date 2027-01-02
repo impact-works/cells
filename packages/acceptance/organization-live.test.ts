@@ -99,10 +99,9 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   const client = assistant(origin, {
     id: "cells-claude", name: "Claude", redirect: "https://claude.ai/api/mcp/auth_callback",
   });
-  async function start(external = false) {
+  async function start() {
     const child = spawn(process.execPath, ["--import", "tsx", "packages/host/src/join.ts"], {
-      env: { PATH: process.env.PATH, HOME: root, CELLS_DATA_DIR: root, CELLS_SYSTEM_OPERATOR_DID: operator,
-        CELLS_JOIN_OAUTH: external ? "1" : "0" },
+      env: { PATH: process.env.PATH, HOME: root, CELLS_DATA_DIR: root, CELLS_SYSTEM_OPERATOR_DID: operator },
       stdio: ["ignore", "inherit", "pipe"],
     });
     const exited = once(child, "exit");
@@ -303,7 +302,7 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
     databases: [{ id: databaseId, name: database, accountId: account.id, did, tables }],
   });
 
-  await start(true);
+  await start();
   const visitor = new Client({ name: "visitor", version: "1" });
   await visitor.connect(new StreamableHTTPClientTransport(new URL(origin + "/mcp?public")));
   t.after(() => visitor.close());

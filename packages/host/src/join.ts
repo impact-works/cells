@@ -32,12 +32,11 @@ async function run(dev: boolean) {
   if (!dev) await frontendDirectory();
   await using app = await installation();
   const { identity, workspace } = app;
-  const external = process.env.CELLS_JOIN_OAUTH === "1";
-  await using provider = createExistingOAuth(`${webOrigin}/api/identity/callback`, { external });
+  await using provider = createExistingOAuth(`${webOrigin}/api/identity/callback`);
   const now = () => new Date();
   const origin = () => webOrigin;
   const accounts = createJoinAccounts(identity, { now, oauth: provider.oauth });
-  const cells = signedInCells(workspace, origin, group => createExistingOAuth(`${webOrigin}/api/group/callback`, { external, group }), accounts.verifyConnection);
+  const cells = signedInCells(workspace, origin, group => createExistingOAuth(`${webOrigin}/api/group/callback`, { group }), accounts.verifyConnection);
   await using connector = await listenConnector({
     port: 4176, publicOrigin: process.env.CELLS_MCP_ORIGIN, browser: webOrigin,
     identity, cells, file: join(app.root, "join.sqlite"),

@@ -78,7 +78,7 @@ test("The operator keeps the Account and Organization from first sign-in after r
   assert.deepEqual(await reopened.identity.forPrincipal(matt).listSystemInvitations(), []);
 });
 
-test("The OAuth client uses the loopback redirect and verifies a subject with only the atproto scope", async (t) => {
+test("Public OAuth uses the loopback redirect and verifies a subject with only the atproto scope", async (t) => {
   const handle = "bryan.fictional-provider.com";
   const did = `did:web:${handle}`;
   const issuer = "https://auth.example.test";
@@ -121,7 +121,7 @@ test("The OAuth client uses the loopback redirect and verifies a subject with on
       default: assert.fail("Unexpected OAuth request");
     }
   });
-  await using provider = createExistingOAuth(redirect, { external: true });
+  await using provider = createExistingOAuth(redirect);
   const attempt = await provider.oauth.start(handle);
   assert.equal(attempt.issuer, issuer);
   assert.equal(attempt.did, did);
@@ -137,7 +137,7 @@ test("The OAuth client uses the loopback redirect and verifies a subject with on
   })), { did, handle });
 });
 
-test("Local identity discovery keeps .test handles on the local provider even with external sign-in enabled", async (t) => {
+test("Local identity discovery keeps .test handles on the local provider", async (t) => {
   const redirect = "http://127.0.0.1:4175/api/identity/callback";
   const handle = "bryan.test";
   const did = "did:plc:abcdefghijklmnopqrstuvwx";
@@ -171,30 +171,39 @@ test("Local identity discovery keeps .test handles on the local provider even wi
       default: assert.fail("Unexpected local OAuth request " + request.url);
     }
   });
-  await using provider = createExistingOAuth(redirect, { external: true });
+  await using provider = createExistingOAuth(redirect);
   const result = await provider.oauth.start(handle);
   assert.equal(result.issuer, issuer);
   assert.equal(result.did, did);
   assert.equal(result.url.origin + result.url.pathname, authorizationEndpoint);
 
   authorizationEndpoint = "http://127.0.0.1:8025/authorize";
-  await using wrongEndpoint = createExistingOAuth(redirect, { external: true });
+  await using wrongEndpoint = createExistingOAuth(redirect);
   await assert.rejects(wrongEndpoint.oauth.start(handle));
 
   authorizationEndpoint = issuer + "/oauth/authorize";
   parEndpoint = "http://127.0.0.1:8025/par";
-  await using wrongPar = createExistingOAuth(redirect, { external: true });
+  await using wrongPar = createExistingOAuth(redirect);
   await assert.rejects(wrongPar.oauth.start(handle));
   assert.ok(!requests.includes(parEndpoint));
 });
 
-test("Local-only sign-in fails before resolving external handles", async (t) => {
+test("The same OAuth client looks up missing .test handles only locally and Bluesky handles publicly", async (t) => {
   const dnsRequests = t.mock.method(dns, "resolveTxt", async () => []);
-  const httpRequests = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 404 }));
+  const requests: string[] = [];
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
+    const url = new Request(input).url;
+    requests.push(url);
+    if (url.startsWith("https://")) return new Response(null, { status: 404 });
+    return Response.json({ error: "HandleNotFound" }, { status: 400 });
+  });
   await using provider = createExistingOAuth("http://127.0.0.1:4175/api/identity/callback");
-  await assert.rejects(provider.oauth.start("bryan.example.org"));
+  await assert.rejects(provider.oauth.start("Missing.TEST"));
   assert.equal(dnsRequests.mock.callCount(), 0);
-  assert.equal(httpRequests.mock.callCount(), 0);
+  assert.deepEqual(requests, ["http://localhost:2583/xrpc/com.atproto.identity.resolveHandle?handle=missing.test"]);
+
+  await assert.rejects(provider.oauth.start("missing.bsky.social"));
+  assert.equal(requests.at(-1), "https://missing.bsky.social/.well-known/atproto-did");
 });
 
 test("Only the initiating browser can confirm the verified provider identity", async (t) => {

@@ -60,9 +60,8 @@ async function directory(plc) {
       if (body !== undefined && result.ok) {
         await appendFile(log, JSON.stringify({ path, body }) + "\n", { flush: true });
       }
-      // Only explicitly enabled external sign-in may resolve an unknown PLC
-      // identity. Never forward a write or a local operation log.
-      if (process.env.CELLS_JOIN_OAUTH === "1" && result.status === 404 && body === undefined &&
+      // Only look up missing DID documents publicly. Keep writes and operation logs local.
+      if (result.status === 404 && req.method === "GET" &&
           /^\/did:plc:[a-z2-7]{24}$/.test(path)) {
         result = await fetch("https://plc.directory" + path, { redirect: "error", signal: AbortSignal.timeout(8000) });
       }
