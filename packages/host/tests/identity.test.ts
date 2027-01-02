@@ -78,12 +78,16 @@ test("The operator keeps the Account and Organization from first sign-in after r
   assert.deepEqual(await reopened.identity.forPrincipal(matt).listSystemInvitations(), []);
 });
 
-test("Public OAuth uses the loopback redirect and verifies a subject with only the atproto scope", async (t) => {
+for (const origin of ["http://127.0.0.1:4175", "https://cells.social"]) {
+  test(`Public OAuth at ${origin} verifies a subject with only the atproto scope`, t => verifyPublicOAuth(t, origin));
+}
+
+async function verifyPublicOAuth(t: import("node:test").TestContext, origin: string) {
   const handle = "bryan.fictional-provider.com";
   const did = `did:web:${handle}`;
   const issuer = "https://auth.example.test";
   const pds = "https://pds.example.test";
-  const redirect = "http://127.0.0.1:4175/api/identity/callback";
+  const redirect = origin + "/api/identity/callback";
   const authorizations: URLSearchParams[] = [];
   t.mock.method(dns, "resolveTxt", async () => []);
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -131,11 +135,12 @@ test("Public OAuth uses the loopback redirect and verifies a subject with only t
   assert.equal(authorization.get("login_hint"), handle);
   assert.equal(authorization.get("scope"), "atproto");
   assert.equal(authorization.get("redirect_uri"), redirect);
+  if (origin.startsWith("https:")) assert.equal(authorization.get("client_id"), origin + "/oauth/identity.json");
   assert.equal(authorization.get("state"), attempt.state);
   assert.deepEqual(await provider.oauth.complete(new URLSearchParams({
     state: attempt.state, iss: issuer, code: "fictional-code",
   })), { did, handle });
-});
+}
 
 test("Local identity discovery keeps .test handles on the local provider", async (t) => {
   const redirect = "http://127.0.0.1:4175/api/identity/callback";

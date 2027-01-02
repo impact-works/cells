@@ -10,7 +10,15 @@ import { submitToLocalInbox } from "./identity.js";
 import { organizations } from "./organizations.js";
 
 export const defaultDirectory = join(homedir(), ".cells", "development");
-export { webOrigin };
+
+export function cellsOrigin(configured = process.env.CELLS_ORIGIN) {
+  if (configured === undefined || configured === webOrigin) return webOrigin;
+  const url = URL.parse(configured);
+  if (!url || url.protocol !== "https:" || url.origin !== configured) {
+    throw new StartupError("CELLS_ORIGIN must be an HTTPS origin without a path or trailing slash.");
+  }
+  return configured;
+}
 
 async function operator() {
   if (process.env.CELLS_SYSTEM_OPERATOR_DID) return process.env.CELLS_SYSTEM_OPERATOR_DID;
@@ -36,6 +44,7 @@ export async function lockDirectory(path: string) {
 }
 
 export async function installation(submit: IdentityOptions["submit"] = submitToLocalInbox) {
+  const origin = cellsOrigin();
   const resources = new AsyncDisposableStack();
   try {
     const { root } = resources.use(await lockDirectory(process.env.CELLS_DATA_DIR ?? defaultDirectory));
@@ -50,9 +59,9 @@ export async function installation(submit: IdentityOptions["submit"] = submitToL
     const operatorDid = await operator();
     const store = await openSQLiteJoinStore(file);
     resources.defer(store.close);
-    const identity = createIdentity({ store, operatorDid, now: () => new Date(), origin: () => webOrigin, emails: store.emails, submit });
-    const workspace = resources.use(await organizations(file + ".organizations", undefined, webOrigin));
-    return { identity, workspace, operatorDid, root, [Symbol.asyncDispose]: () => resources.disposeAsync() };
+    const identity = createIdentity({ store, operatorDid, now: () => new Date(), origin: () => origin, emails: store.emails, submit });
+    const workspace = resources.use(await organizations(file + ".organizations", undefined, origin));
+    return { identity, workspace, operatorDid, root, origin, [Symbol.asyncDispose]: () => resources.disposeAsync() };
   } catch (error) {
     await resources.disposeAsync();
     throw error;

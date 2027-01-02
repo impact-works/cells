@@ -1,8 +1,8 @@
 import { commandSchema, ConflictingId, publishViewSchema, querySchema, Unavailable, type Cells } from "@cells/application";
-import { createLoopbackServer, InvalidRequest, json, postJson, type Frontend, type ReportFailure } from "./server.js";
+import { createRequestHandler, loopbackServer, InvalidRequest, json, postJson, type Frontend, type ReportFailure } from "./server.js";
 
 export { loopback, type Frontend } from "./server.js";
-export { createJoinHttpServer, type BrowserBinding, type ConnectionSessions, type ExistingIdentityAttempts, type IdentityPurpose, type JoinAccounts, type JoinPrincipal } from "./join.js";
+export { createJoinHandler, createJoinHttpServer, type BrowserBinding, type ConnectionSessions, type ExistingIdentityAttempts, type IdentityPurpose, type JoinAccounts, type JoinPrincipal } from "./join.js";
 
 async function handleRequest(cells: Cells, path: "/api/query" | "/api/execute", body: unknown) {
   if (path === "/api/query") {
@@ -18,7 +18,7 @@ async function handleRequest(cells: Cells, path: "/api/query" | "/api/execute", 
 }
 
 export function createHttpServer(cells: Cells, frontend: Frontend, reportFailure: ReportFailure) {
-  return createLoopbackServer(frontend, async (request, response) => {
+  return loopbackServer(createRequestHandler(frontend, async (request, response) => {
     const path = request.url;
     if (path !== "/api/execute" && path !== "/api/query") return false;
     try {
@@ -32,5 +32,5 @@ export function createHttpServer(cells: Cells, frontend: Frontend, reportFailure
       }
     }
     return true;
-  }, (pathname) => pathname === "/" || pathname.startsWith("/organizations/"));
+  }, (pathname) => pathname === "/" || pathname.startsWith("/organizations/")));
 }

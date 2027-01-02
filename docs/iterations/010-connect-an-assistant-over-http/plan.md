@@ -4,7 +4,7 @@
 
 **Goal:** Connect Claude Desktop to running Cells, starting with the first invitation and continuing through ordinary Organization work.
 
-**Architecture:** Cells issues credentials for its own HTTP endpoint. The browser authenticates the person and the shared application checks current Permissions. Keep the interactive browser on loopback and isolate the connector listener for an optional HTTPS tunnel.
+**Architecture:** Cells issues credentials for its own HTTP endpoint. The browser authenticates the person and the shared application checks current Permissions. Serve the browser and MCP on one listener with one configured origin.
 
 **Tech Stack:** Node 24, TypeScript, Emmett, SQLite, MCP SDK 1.32.3, React, Cucumber and Playwright.
 
@@ -16,7 +16,7 @@
 
 - Same application commands and queries, one verified DID per Account. No role arguments, permission picker or routine second approval. Never send a password, invitation link, private provider credential or Group Host grant to an assistant.
 - Use direct application setup for Givens. Exercise each new example separately. Run a focused check before and after changing behaviour, record the actual failure or justify retaining existing coverage. Use managed scratch on PA. Commit only the task files after checking the diff.
-- Keep the loopback browser at 127.0.0.1:4175. Separate the connector at 127.0.0.1:4176/mcp in the same process. Use CELLS_MCP_ORIGIN for an explicitly configured HTTPS origin. No public tunnel during automated tests. Use fictional data.
+- Use 127.0.0.1:4175 for the browser and /mcp. Set CELLS_ORIGIN for an HTTPS proxy or tunnel. No public tunnel during automated tests. Use fictional data.
 
 ## Review Focus
 
@@ -43,7 +43,7 @@ Account creation races, invitation side effects, mixed-up clients, callback and 
 
 **Files:** Create packages/host/src/assistant-access.ts and packages/host/tests/assistant-access.test.ts, with focused sibling modules as needed. Reuse packages/host/src/join-sessions.ts and SDK OAuth support. Keep durable state under the private installation root.
 
-**Interfaces:** Provide a factory for a disposable access service with private SQLite storage, clock, issuer, browser origin and fixed clients. Expose OAuth HTTP handling, browser challenge completion and cancellation, lookup of the active principal by bearer token, list and disconnect by Account. Document concrete signatures for the integration task.
+**Interfaces:** Provide a factory for a disposable access service with private SQLite storage, clock, shared origin and fixed clients. Expose OAuth HTTP handling, browser challenge completion and cancellation, lookup of the active principal by bearer token, list and disconnect by Account. Document concrete signatures for the integration task.
 
 - [x] Write focused tests with a controlled client, fake time and temporary database. Drive discovery, exact callback, state, issuer, S256 PKCE, resource and one-use code checks through real SDK endpoints. Verify no grants before explicit completion.
 - [x] Run node --import tsx --test packages/host/tests/assistant-access.test.ts and verify rejection or missing functionality before each change. The initial run caught a missing provider. See the evidence limits in [verification](verification.md).
@@ -54,9 +54,9 @@ Account creation races, invitation side effects, mixed-up clients, callback and 
 
 **Acceptance:** Complete the first invitation over Streamable HTTP. Clara and Bryan connect through existing sign-in or join, see which client will act as them, work with their own Permissions and disconnect. Retain anonymous public reads and publishing safeguards.
 
-**Files:** packages/host/src/{join,join-sessions,signed-in-cells,installation}.ts, packages/http/src/join.ts, packages/mcp/src/{invitations,tools}.ts, packages/ui/src/{Join,Home}.tsx and related routes, new connector listener and tests under packages/host, packages/acceptance/browser.test.ts and focused tests.
+**Files:** packages/host/src/{join,join-sessions,signed-in-cells,installation}.ts, packages/http/src/join.ts, packages/mcp/src/{invitations,tools}.ts, packages/ui/src/{Join,Home}.tsx and related routes, connector handler and tests under packages/host, packages/acceptance/browser.test.ts and focused tests.
 
-**Interfaces:** Consume Task 2 service. Keep web sessions separate. Expose /mcp and discovery, authorization, token and revocation routes only on the connector listener. Support list_connections and disconnect_connection for the signed-in Account via both interfaces.
+**Interfaces:** Consume Task 2 service. Keep web sessions separate. Expose /mcp and discovery, authorization, token and revocation routes on the same listener as the browser. Keep /authorize for OAuth and use /group/authorize for Group permissions. Support list_connections and disconnect_connection for the signed-in Account via both interfaces.
 
 - [x] Exercise real HTTP with the SDK client and a browser. Observe missing connector and test sign-in, cancel, existing session and invitation paths. Never auto-approve on GET. Test a browser identity change between display and approval.
 - [x] Integrate OAuth with the browser. Bind the client, displayed identity and transaction. Return code and state only to the registered callback. Keep joining and provider review. Provide a named connection list and disconnect on the person's home.

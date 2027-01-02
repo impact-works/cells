@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { installation } from "../host/src/installation.js";
 import { assistant, testClient } from "./support/assistant.js";
 import { signedInCells } from "../host/src/signed-in-cells.js";
-import { createJoinAccounts, listenConnector } from "@cells/host";
+import { createJoinAccounts, listenCells } from "@cells/host";
 import { verifyLocalCredentials } from "../host/src/identity.js";
 
 test("each seeded local PDS identity signs in with the shared test password", async () => {
@@ -41,8 +41,8 @@ test("seed again after a correction and addition preserves both and the original
     const clara = await createJoinAccounts(app.identity).signIn("clara@example.test", "test");
     const cells = app.workspace.forAccount(clara);
     const browser = "http://127.0.0.1:4175";
-    await using connector = await listenConnector({ identity: app.identity, cells: signedInCells(app.workspace, () => browser),
-      browser, port: 0, clients: [testClient] });
+    await using connector = await listenCells({ identity: app.identity, cells: signedInCells(app.workspace, () => browser),
+      frontend: { index: Buffer.alloc(0), assets: new Map() }, port: 0, clients: [testClient] });
     await using clients = new AsyncDisposableStack();
     async function connect(person: { did: string; email: string } | { did: string; handle: string }) {
       const client = assistant(connector.origin);

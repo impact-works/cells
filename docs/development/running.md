@@ -27,7 +27,7 @@ For signup, open the [Mailpit inbox](http://127.0.0.1:8025) and find the pending
 
 ## Start empty or connect an assistant
 
-Keep `npm run dev` or `npm start` running. Cells serves the browser on port 4175 and Streamable HTTP MCP at `http://127.0.0.1:4176/mcp`. Both use the same installation. An anonymous MCP client can open `/mcp?public` for `read_public_view` alone.
+Keep `npm run dev` or `npm start` running. One HTTP server serves the browser, OAuth and Streamable HTTP MCP at `http://127.0.0.1:4175/mcp`. Browser cookies alone cannot authorize an assistant. An anonymous MCP client can open `/mcp?public` for `read_public_view` alone.
 
 On an empty installation choose **Continue with an existing AT Protocol account** and enter `admin.test`. Use `test` on the local provider and confirm the identity in Cells. The System operator gets an ordinary Account on first sign-in and can create an Organization. The operator role grants no access to other Organizations’ private Tables.
 
@@ -47,17 +47,25 @@ The root `.envrc` loads this optional file with direnv. Run `direnv allow` in th
 
 Sign in with your handle from the login page. Only the configured DID gets operator rights. Skip seeding to start empty. For fictional sample data, stop Cells and run `env -u CELLS_SYSTEM_OPERATOR_DID npm run seed` to use the local operator for that command alone.
 
+### Run behind HTTPS
+
+Set `CELLS_ORIGIN` to the address people use, without a path or trailing slash. For the planned pilot, run `npm run build` and start the built application with `CELLS_ORIGIN=https://cells.social npm start`. Terminate TLS at a reverse proxy on the same machine. Forward the whole site to `http://127.0.0.1:4175`, preserve the public `Host` header and allow streaming responses for `/mcp`. Cells uses the configured origin for sign-in, invitation links, public Views and MCP discovery. It ignores forwarded host and scheme headers.
+
+Open `https://cells.social/` in the browser and use `https://cells.social/mcp` in the assistant. Check that `/.well-known/oauth-protected-resource/mcp` names that exact resource and `/oauth/identity.json` lists the HTTPS callback. The provider must be able to fetch the client metadata. Keep the origin stable. After a change, reissue outstanding invitation links and reconnect assistants.
+
+This describes the web server for the pilot. Production identity provisioning, Group Host configuration and outgoing email still need deployment work. The local stack uses fictional identities, a local Group Host and Mailpit.
+
 ### Try Claude Desktop with fictional data
 
-This is a manual interoperability check. The automated tests use the MCP SDK and intercept the callback. [Claude’s remote connector](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) reaches Cells from Anthropic’s servers. Run the browser on the same machine as Cells.
+[Claude’s remote connector](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) needs a public HTTPS address. **A tunnel exposes the whole application.** Anyone who knows a seeded password can sign in as that person. The default operator’s password is public. Use a disposable installation, [configure your own operator DID](#choose-a-system-operator) and skip seeding for the first invitation trial. Keep the inbox, PDS and Group Host private.
 
-1. Forward a temporary HTTPS origin to **127.0.0.1:4176 only**. Preserve the public Host header. Keep port 4175, Vite, the inbox, PDS and Group Host private. The tunnel can see bearer credentials and data. Use an isolated installation, a trusted tunnel and fictional Accounts.
-2. Restart Cells with `CELLS_MCP_ORIGIN=https://your-tunnel.example` set to your actual origin without a trailing slash. Add a custom connector at that origin followed by `/mcp`. Set the OAuth client ID to `cells-claude` in advanced settings and leave the secret empty. Cells registers the exact callback `https://claude.ai/api/mcp/auth_callback`. Dynamic registration is disabled.
-3. Connect in Claude. Check the client and the Account shown by Cells. Clara can use her email. The operator and Bryan can use their provider. Joining for the first time requires a System invitation except for the operator. The assistant can act with the Account’s current Permissions. Creating an Organization or publishing may still require fresh provider access.
-4. With the seed, ask Clara’s assistant to change Pine Ridge to Pine Hill. Reopen Hills and check the public View. Connect as Bryan in another profile. Verify he can read the public View but cannot edit Hills or open Kids.
-5. Open **Connected assistants** on Home and disconnect Claude before closing the tunnel. Unset `CELLS_MCP_ORIGIN` and restart Cells for local use.
+1. Stop the local Cells process and run `npm run build`. Start a trusted tunnel such as `ngrok http 127.0.0.1:4175`. Preserve the public Host header.
+2. In another terminal, run `CELLS_ORIGIN=https://your-tunnel.example npm start` with the actual tunnel origin. Open that same HTTPS address in your browser. Check the discovery and identity documents above. Each should return JSON.
+3. Add a custom connector in Claude at the tunnel origin followed by `/mcp`. Set the OAuth client ID to `cells-claude` in advanced settings and leave the secret empty. Cells registers the exact callback `https://claude.ai/api/mcp/auth_callback`. Dynamic registration is disabled.
+4. Connect in Claude. Check the client and Account shown by Cells. Sign in with the configured operator’s handle and approve the connection. Ask Claude to issue and check the first System invitation. Open the link from Mailpit in another browser profile and check it uses the same HTTPS address.
+5. On Home, open **Connected assistants** and disconnect Claude. Check that it can no longer list invitations. Stop the tunnel and restart Cells without `CELLS_ORIGIN` for local use.
 
-Browser sign-out, closing a client and restarting Cells leave authorisation in place. A client can start a fresh MCP session using its credentials. Access tokens last up to 15 minutes. Refresh rotates the refresh token within 30 days of connecting. After expiry or disconnect, connect again. Changing the connector origin requires a fresh connection. You can still disconnect older entries on Home. Assistants can use `list_connections`, `disconnect_connection` and `sign_out` (disconnect this assistant).
+Browser sign-out, closing a client and restarting Cells leave authorisation in place. A client can start a fresh MCP session using its credentials. Access tokens last up to 15 minutes. Refresh rotates the refresh token within 30 days of connecting. After expiry or disconnect, connect again. You can still disconnect older entries on Home. Assistants can use `list_connections`, `disconnect_connection` and `sign_out` (disconnect this assistant).
 
 ## Existing AT Protocol accounts
 

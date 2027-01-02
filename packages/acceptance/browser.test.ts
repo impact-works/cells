@@ -1069,7 +1069,7 @@ test("provider consent returns to the Table and Copy link waits for verification
     async publishView(command: PublishView) {
       approval = command;
       submissions++;
-      return { authorize: "/authorize#publish" };
+      return { authorize: "/group/authorize#publish" };
     },
   }), {
     consent: {
@@ -1153,9 +1153,9 @@ test("Clara can disconnect an assistant after signing out and back in", async t 
   const fixture = await organizationFixture("browser");
   t.after(fixture.close);
   const { path } = await fixture.setup.create("Wildflower", "Ski Days");
-  const { page, connectorOrigin, signIn, open } = await fixture.start();
+  const { page, origin, signIn, open } = await fixture.start();
   assert.ok(page);
-  const client = assistant(connectorOrigin);
+  const client = assistant(origin);
   t.after(client.close);
   const tab = await page.context().newPage();
   tab.setDefaultTimeout(5000);

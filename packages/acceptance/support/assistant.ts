@@ -24,6 +24,7 @@ export function assistant(origin: string, registration = testClient) {
     const response = await fetch(origin + "/authorize?" + params, { redirect: "manual" });
     assert.equal(response.status, 302);
     const url = new URL(response.headers.get("location")!);
+    assert.equal(url.origin, origin);
     assert.equal(url.pathname, "/connect");
     if (name === "join") url.pathname += "/join";
     return url;

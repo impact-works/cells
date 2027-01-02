@@ -2,7 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { assistant, testClient } from "./support/assistant.js";
 import { createCells, createIdentity } from "@cells/application";
-import { listenConnector } from "@cells/host";
+import { listenCells } from "@cells/host";
 import { openMemoryStore, openMemorySystemInvitationEmails } from "@cells/storage/memory";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -265,7 +265,7 @@ test("a connected assistant edits Hills while other Accounts and anonymous reade
   const cells = Object.assign(({ id }: { id: string }) => createCells({ accountId: id, store, newId: randomUUID }), {
     async readPublic() { return view; },
   });
-  const connector = await listenConnector({ browser, port: 0, clients: [testClient], cells, identity });
+  const connector = await listenCells({ frontend: { index: Buffer.alloc(0), assets: new Map() }, port: 0, clients: [testClient], cells, identity });
   t.after(connector.close);
   async function connect(person: {did: string; email: string} | {did: string; handle: string}) {
     const client = assistant(connector.origin);

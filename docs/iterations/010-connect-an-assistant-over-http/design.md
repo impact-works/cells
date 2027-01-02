@@ -1,6 +1,6 @@
 # 010 · Connect an assistant over HTTP
 
-**Approved by Matt.** [Story map](../../story-map.yaml) · [Lexicon](../../lexicon.md) · [Current development setup](../../development/running.md)
+**MCP story reopened for acceptance.** [Story map](../../story-map.yaml) · [Lexicon](../../lexicon.md) · [Current development setup](../../development/running.md)
 
 Matt wants to use Claude Desktop with the same Cells application that Clara has open in her browser. Nobody should have to start a second copy of Cells, configure a local command or learn a second set of Permissions.
 
@@ -60,7 +60,7 @@ Let each person see and disconnect their own connections in Cells even if the as
 
 - Use [MCP authorization](https://modelcontextprotocol.io/specification/latest/basic/authorization) with protected resource and issuer discovery, authorization code with PKCE, exact registered callbacks, one-use codes and resource-bound tokens. Start with a pre-registered Claude client and a controlled test client. Keep dynamic client registration out of this slice. Follow [client consent and request binding guidance](https://modelcontextprotocol.io/specification/latest/basic/security_best_practices). Validate each HTTP request independently of transport session IDs. Reject invalid credentials even on an established connection.
 - Use maintained OAuth components. Persist the private connection state needed to refresh credentials and enforce expiry and revocation across restarts, separately from product events. Keep secrets out of diagnostics, event history and tool replies. Leave library choice, lifetimes and storage schema to the plan.
-- [Claude Desktop connects from Anthropic’s cloud](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp). Prove a real connection early, including the return from the local provider. For a manual trial use an opt-in HTTPS tunnel to only the necessary connector and OAuth routes. Keep interactive sign-in on the developer’s machine. Verify the browser handoff works with the current loopback callbacks. Do not expose Vite, seed logins, Mailpit, the PDS, Group Host or a general development proxy. Use fictional data and leave normal startup local.
+- [Claude Desktop connects from Anthropic’s cloud](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp). Use a single server for the browser, public Views, OAuth and `/mcp`. Matt prefers `https://cells.social` for the pilot. For the manual trial, one HTTPS tunnel may expose the whole built app. Use isolated fictional data and keep Mailpit, the PDS and Group Host private. See [the walkthrough](../../development/running.md#try-claude-desktop-with-fictional-data).
 
 ## Evidence and stopping point
 

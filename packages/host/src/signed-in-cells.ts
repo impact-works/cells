@@ -116,7 +116,7 @@ export function signedInCells(
         finish(verified) { return finish(verified, active); },
       });
       setTimeout(() => requests.delete(challenge), lifetime).unref();
-      return { authorize: origin() + "/authorize#" + challenge };
+      return { authorize: origin() + "/group/authorize#" + challenge };
     }
     return {
       query: workspace.forAccount(account, undefined, current).query,

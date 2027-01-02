@@ -4,7 +4,7 @@ import {
 } from "@atcute/identity-resolver";
 import { NodeDnsHandleResolver } from "@atcute/identity-resolver-node";
 import { isHandle, type Handle } from "@atcute/lexicons/syntax";
-import { MemoryStore, OAuthClient, type StoredSession, type StoredState } from "@atcute/oauth-node-client";
+import { buildPublicClientMetadata, MemoryStore, OAuthClient, type StoredSession, type StoredState } from "@atcute/oauth-node-client";
 import { createSafeFetch } from "@atproto-labs/fetch-node";
 import { Unavailable } from "@cells/application";
 import { withProof } from "./personal-proof.js";
@@ -49,7 +49,30 @@ function localIdentity() {
 }
 
 type GroupAction = "creation" | "publication";
-function provider(redirect: `http://127.0.0.1:${string}`, group: GroupAction | undefined, local: boolean) {
+
+function clientMetadata(redirect: string, group?: GroupAction) {
+  const { origin, protocol } = new URL(redirect);
+  const scope = group === "publication" ? `atproto rpc:${approveMethod}?${target}` : group ? creationScope : "atproto";
+  const metadata = { redirect_uris: [redirect], scope };
+  if (protocol !== "https:") return metadata;
+  return { ...metadata, client_id: `${origin}/oauth/${group ?? "identity"}.json`, client_name: "Cells", client_uri: origin };
+}
+
+// Each grant advertises exactly the callback and scope the client will request.
+export function oauthDocuments(origin: string) {
+  const documents = new Map<string, string>();
+  if (origin.startsWith("https:")) {
+    for (const group of [undefined, "creation", "publication"] as const) {
+      const redirect = origin + (group ? "/api/group/callback" : "/api/identity/callback");
+      const metadata = buildPublicClientMetadata(clientMetadata(redirect, group));
+      if (!metadata.client_id) throw new Error("Missing OAuth client ID");
+      documents.set(new URL(metadata.client_id).pathname, JSON.stringify(metadata));
+    }
+  }
+  return documents;
+}
+
+function provider(redirect: string, group: GroupAction | undefined, local: boolean) {
   const { resolver, fetch, dispose } = local ? { ...localIdentity(), dispose: undefined } : externalIdentity();
   const actorResolver: ActorResolver = {
     async resolve(identifier, options) {
@@ -61,9 +84,8 @@ function provider(redirect: `http://127.0.0.1:${string}`, group: GroupAction | u
   };
   const states = new MemoryStore<string, StoredState>({ ttl: 10 * 60 * 1000, ttlAutopurge: true });
   const sessions = new MemoryStore<string, StoredSession>({ ttl: 600_000, ttlAutopurge: true });
-  const scope = group === "publication" ? `atproto rpc:${approveMethod}?${target}` : group ? creationScope : "atproto";
   const client = new OAuthClient({
-    metadata: { redirect_uris: [redirect], scope },
+    metadata: clientMetadata(redirect, group),
     fetch,
     actorResolver,
     allowHttp: local,
@@ -112,7 +134,7 @@ function provider(redirect: `http://127.0.0.1:${string}`, group: GroupAction | u
   };
 }
 
-export function createExistingOAuth(redirect: `http://127.0.0.1:${string}`, { group }: { group?: GroupAction } = {}) {
+export function createExistingOAuth(redirect: string, { group }: { group?: GroupAction } = {}) {
   const local = provider(redirect, group, true);
   const remote = provider(redirect, group, false);
   const oauth: ExistingOAuth = {

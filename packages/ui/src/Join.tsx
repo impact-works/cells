@@ -71,7 +71,7 @@ export function Join() {
   }
   return <>
     <header className="home-header"><a className="wordmark" href="/"><img src={mark} alt="" />Cells</a></header>
-    {path === "/authorize" && <Panel><Authorize key={route} challenge={challenge} /></Panel>}
+    {path === "/group/authorize" && <Panel><Authorize key={route} challenge={challenge} /></Panel>}
     {(path === "/connect" || joining) && <Connection key={route} route={route} challenge={challenge} joining={joining} />}
     {path?.startsWith("/join/") && <Panel><SystemInvitationJoin key={route} link={location.origin + route}
       joined={() => { if (currentRoute() === route) location.replace("/"); }} /></Panel>}

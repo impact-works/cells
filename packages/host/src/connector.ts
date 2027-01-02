@@ -1,15 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { once } from "node:events";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Identity, AccountCells } from "@cells/application";
 import { createSystemInvitationMcpServer } from "@cells/mcp";
 import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
-import { assistantAccess, type AssistantAccess } from "./assistant-access.js";
+import { assistantAccess } from "./assistant-access.js";
 import { reportFailure } from "./diagnostics.js";
-import { StartupError } from "./http.js";
 
 type Request = IncomingMessage & { body?: unknown };
 type Binding = { id: string; open(): McpServer };
@@ -58,26 +56,19 @@ export function mcpTransport(origin: string, authorize: (token?: string) => Bind
   };
 }
 
-type Options = Omit<Parameters<typeof assistantAccess>[0], "file" | "origin"> & {
-  file?: string; port: number; publicOrigin?: string; identity: Identity; cells?: AccountCells;
+export type ConnectorOptions = Omit<Parameters<typeof assistantAccess>[0], "file" | "origin"> & {
+  file?: string; identity: Identity; cells?: AccountCells;
 };
 
-export async function listenConnector({ port, publicOrigin, identity, cells, file = ":memory:", ...options }: Options) {
-  if (publicOrigin) {
-    const url = URL.parse(publicOrigin);
-    if (!url || url.protocol !== "https:" || url.origin !== publicOrigin) throw new StartupError("CELLS_MCP_ORIGIN must be an HTTPS origin without a path.");
-  }
-  const app = createMcpExpressApp({ allowedHosts: [publicOrigin ? new URL(publicOrigin).hostname : "127.0.0.1"] });
+const paths = new Set([
+  "/mcp", "/authorize", "/token", "/revoke",
+  "/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource/mcp",
+]);
+
+export function createConnector(origin: string, { identity, cells, file = ":memory:", clients, now }: ConnectorOptions) {
+  const app = createMcpExpressApp({ allowedHosts: [new URL(origin).hostname] });
   app.disable("x-powered-by");
-  const listener = createServer(app).listen(port, "127.0.0.1");
-  await once(listener, "listening");
-  const address = listener.address();
-  if (!address || typeof address === "string") throw new Error("Expected a loopback address");
-  const origin = publicOrigin ?? "http://127.0.0.1:" + address.port;
-  const host = new URL(origin).host;
-  let access: AssistantAccess;
-  try { access = assistantAccess({ ...options, origin, file }); }
-  catch (error) { listener.close(); throw error; }
+  const access = assistantAccess({ origin, file, clients, now });
   const transport = mcpTransport(origin, token => {
     const grant = token && access.authenticate(token);
     if (!grant) {
@@ -96,7 +87,7 @@ export async function listenConnector({ port, publicOrigin, identity, cells, fil
     const headers = request.headers;
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Referrer-Policy", "no-referrer");
-    if (headers.host !== host || (headers.origin !== undefined && headers.origin !== origin)) {
+    if (headers.origin !== undefined && headers.origin !== origin) {
       response.writeHead(403).end();
       return;
     }
@@ -113,12 +104,13 @@ export async function listenConnector({ port, publicOrigin, identity, cells, fil
     if (!res.headersSent) res.writeHead(error instanceof SyntaxError ? 400 : 500);
     res.end();
   });
-  async function close() {
-    const stopped = new Promise<void>(done => listener.close(() => done()));
-    listener.closeAllConnections();
-    await transport.close();
-    await stopped;
-    access.close();
-  }
-  return { access, origin, close, [Symbol.asyncDispose]: close };
+  return {
+    access,
+    handles: (path: string) => paths.has(path),
+    handle: app,
+    async [Symbol.asyncDispose]() {
+      try { await transport.close(); }
+      finally { access.close(); }
+    },
+  };
 }

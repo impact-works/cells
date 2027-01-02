@@ -1,6 +1,7 @@
 // Match the loopback network in compose.yaml. The optional development
 // identities are provisioned on the PDS independently of Cells startup.
-export const webOrigin = "http://127.0.0.1:4175";
+export const webPort = 4175;
+export const webOrigin = `http://127.0.0.1:${webPort}`;
 export const pds = "http://127.0.0.1:2583";
 export const localPdsIssuer = "http://localhost:2583";
 export const localDidDirectory = "http://127.0.0.1:2585";

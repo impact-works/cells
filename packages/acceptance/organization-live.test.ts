@@ -95,8 +95,7 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
   const name = "Wildflower " + randomUUID().slice(0, 6);
   const database = name + " Ski Days";
 
-  const origin = "http://127.0.0.1:4176";
-  const client = assistant(origin, {
+  const client = assistant(home, {
     id: "cells-claude", name: "Claude", redirect: "https://claude.ai/api/mcp/auth_callback",
   });
   async function start() {
@@ -114,7 +113,7 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
     const lines = createInterface({ input: child.stderr });
     const ready = Promise.withResolvers<void>();
     lines.on("line", line => {
-      if (line === "MCP at " + origin + "/mcp") ready.resolve();
+      if (line === "MCP at " + home + "/mcp") ready.resolve();
       else console.error(line);
     });
     lines.on("close", () => ready.reject(Error("Cells exited before startup")));
@@ -304,7 +303,7 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
 
   await start();
   const visitor = new Client({ name: "visitor", version: "1" });
-  await visitor.connect(new StreamableHTTPClientTransport(new URL(origin + "/mcp?public")));
+  await visitor.connect(new StreamableHTTPClientTransport(new URL(home + "/mcp?public")));
   t.after(() => visitor.close());
   const readPublic = async (link: string) => {
     const result = await visitor.callTool({ name: "read_public_view", arguments: { path: new URL(link).pathname } });

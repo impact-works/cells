@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createCells, createIdentity, Unavailable, type Account, type AccountCells, type SystemInvitationMessage, type SystemInvitationSummary } from "@cells/application";
-import { createJoinAccounts, createJoinSessions, listenJoinWeb, listenConnector, type ExistingOAuth } from "@cells/host";
+import { createJoinAccounts, listenCells, type ExistingOAuth } from "@cells/host";
 import { openMemorySystemInvitationEmails, openMemoryStore } from "@cells/storage/memory";
 import { openSQLiteJoinStore } from "@cells/storage/sqlite";
 import { assistant, testClient } from "./assistant.js";
@@ -83,8 +83,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
     }
     let identity: ReturnType<typeof createIdentity>;
     let accounts: ReturnType<typeof createJoinAccounts>;
-    let connector: Awaited<ReturnType<typeof listenConnector>>;
-    let web: Awaited<ReturnType<typeof listenJoinWeb>> | undefined;
+    let web: Awaited<ReturnType<typeof listenCells>> | undefined;
     let claraSystemInvitation: SystemInvitationSummary | undefined;
     let bryanSystemInvitation: SystemInvitationSummary;
     const origin = () => web?.origin ?? "http://127.0.0.1:4175";
@@ -120,10 +119,8 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
           },
         });
         if (profile) {
-          connector = await listenConnector({ port: 0, browser: origin, identity, cells, clients: [testClient], now: () => time });
-          resources.defer(connector.close);
-          const sessions = createJoinSessions(accounts.verifyConnection, now, connector.access, identity);
-          web = await listenJoinWeb(sessions, accounts, 0, profile === "mcp" ? { index: Buffer.alloc(0), assets: new Map() } : undefined);
+          const frontend = profile === "mcp" ? { index: Buffer.alloc(0), assets: new Map() } : undefined;
+          web = await listenCells({ port: 0, identity, cells, accounts, frontend, clients: [testClient], now: () => time });
           resources.defer(web.close);
         }
       },
@@ -248,7 +245,7 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
         }
 
         async function connect() {
-          const client = assistant(connector.origin);
+          const client = assistant(origin());
           resources.defer(client.close);
           const { tool } = client;
           async function call(name: string, args?: Record<string, string>) {
@@ -367,9 +364,10 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
 
         async function bryanSignOut() {
           if (profile === "mcp") {
+            const account = await bryanMcp!.call("get_account");
             await bryanMcp!.call("sign_out");
             await assert.rejects(bryanMcp!.tool("get_account"));
-            await bryanWeb.post("/api/session/sign-out", {});
+            await bryanWeb.post("/api/session/sign-out", {}, account.id as string);
             return;
           }
           const page = bryanPage!;
@@ -452,20 +450,16 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             return (await adminMcp.call("get_system_invitation", { id: bryanSystemInvitation.id })).status as string;
           },
           async bryanAccount() {
-            if (profile === "mcp") {
-              const account = await bryanMcp!.call("get_account");
-              assert.ok(!("email" in account));
-              return account as { id: string; did: string; organizations: unknown[] };
-            }
-            const page = bryanPage!;
-            await page.getByRole("heading", { name: "No Organizations yet" }).waitFor();
-            await page.getByText(bryan.handle, { exact: true }).waitFor();
-            const id = await page.locator("dt").getByText("Account ID").locator("+ dd").innerText();
-            const response = await page.request.get(origin() + "/api/account");
-            const { account } = await response.json();
-            assert.equal(account.id, id);
+            const account = await bryanMcp!.call("get_account");
             assert.ok(!("email" in account));
-            return account;
+            if (profile === "browser") {
+              const page = bryanPage!;
+              await page.getByRole("heading", { name: "No Organizations yet" }).waitFor();
+              await page.getByText(bryan.handle, { exact: true }).waitFor();
+              const response = await page.request.get(origin() + "/api/account");
+              assert.deepEqual((await response.json()).account, { id: account.id, handle: bryan.handle });
+            }
+            return account as { id: string; did: string; organizations: unknown[] };
           },
           async bryanReturn() {
             await bryanSignOut();
@@ -552,9 +546,12 @@ export async function joinFixture(file: boolean, profile?: "mcp" | "browser", oa
             const page = claraPage!;
             await page.getByRole("heading", { name: "No Organizations yet" }).waitFor();
             await assertClaraOnPage(page);
-            assert.equal(await page.getByRole("button", { name: /Create Organization|Create Database/ }).count(), 0);
+            await page.getByRole("button", { name: "Create Organization" }).waitFor();
+            assert.equal(await page.getByRole("button", { name: "Create Database" }).count(), 0);
             await capture(page, "join-account");
-            const id = await page.locator("dt").getByText("Account ID").locator("+ dd").innerText();
+            const { account } = await (await page.request.get(origin() + "/api/account")).json();
+            assert.deepEqual(account, { id: account.id, email: claraEmail });
+            const id = account.id;
             if (assistantAccount) assert.equal(assistantAccount.id, id);
             return { id, email: claraEmail, organizations: [] };
           },

@@ -2,7 +2,17 @@
 
 [Design](design.md) · [Plan](plan.md) · [Run Cells](../../development/running.md#start-empty-or-connect-an-assistant)
 
-## Automated checks
+## Shared server rework · Awaiting acceptance
+
+Matt reopened the MCP story because the split listeners did not match the planned deployment. The [connector test](../../../packages/host/tests/connector.test.ts) first returned 404 for the browser home page on the MCP server. A second test showed that the AT Protocol loopback client rejected an HTTPS callback.
+
+The browser, API, OAuth and MCP now share one listener. The same test checks the handoff to `/connect`, discovery, Host and Origin checks, and refusal of browser cookies as MCP credentials. The [identity tests](../../../packages/host/tests/identity.test.ts) exercise both loopback and HTTPS callbacks with a fictional provider. Group consent uses `/group/authorize`, leaving `/authorize` for the assistant.
+
+In Chromium, a local test mapped `cells.social` to a disposable TLS proxy that preserved the public Host header and forwarded all paths to port 4175. The operator signed in by email using the local PDS and approved a connection. A test client intercepted the Claude callback, exchanged the code with PKCE, initialized MCP and listed System invitations. The same check passed against the development server on loopback. No public DNS, tunnel or deployed site was involved.
+
+Build, lint, type checking, 138 unit and integration tests, 38 browser tests and all 33 scenarios in each of the memory, SQLite, MCP and browser profiles passed. The AT Protocol suite passed after provisioning a disposable Space. The five service tests passed with native PDS, PLC, Mailpit and Group Host services. Docker Compose, ngrok, live Bluesky consent and Claude Desktop still need a trial. See [running behind HTTPS](../../development/running.md#run-behind-https).
+
+## Earlier automated checks
 
 The first clean `npm run verify` on `1f3354a` exposed a mismatch in the direct driver. It stopped at a connection review before Matt had an Account. The same example passed over HTTP MCP and in Chromium. After changing the direct driver to complete a returning sign-in, the example passed in memory and SQLite.
 

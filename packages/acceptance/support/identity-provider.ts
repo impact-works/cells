@@ -30,9 +30,9 @@ export function fictionalOAuth(origin: () => string, ...people: { handle: string
 export function browserSession(origin: () => string) {
   const cookies = new Map<string, string>();
   const cookie = () => [...cookies.values()].join("; ");
-  async function send(path: string, body: object) {
+  async function send(path: string, body: object, accountId?: string) {
     const response = await fetch(origin() + path, {
-      headers: { Origin: origin(), Cookie: cookie(), "Content-Type": "application/json" },
+      headers: { Origin: origin(), Cookie: cookie(), "Content-Type": "application/json", ...(accountId && { "X-Cells-Account": accountId }) },
       method: "POST", body: JSON.stringify(body),
     });
     for (const header of response.headers.getSetCookie()) {
@@ -41,8 +41,8 @@ export function browserSession(origin: () => string) {
     }
     return response;
   }
-  async function post(path: string, body: object) {
-    const response = await send(path, body);
+  async function post(path: string, body: object, accountId?: string) {
+    const response = await send(path, body, accountId);
     assert.equal(response.status, 200, path);
     return response.json();
   }

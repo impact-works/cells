@@ -1,9 +1,9 @@
 import { resolve } from "node:path";
 import { createServer } from "vite";
-import { webOrigin } from "./installation.js";
+import type { Server } from "node:http";
 
 // The public origin stays the same across a production build and live edits.
-export async function developmentServer(target: string) {
+export async function developmentServer(parent: Server, origin?: string) {
   const root = resolve(import.meta.dirname, "../../ui");
   const server = await createServer({
     root, configFile: false, envFile: false,
@@ -13,23 +13,10 @@ export async function developmentServer(target: string) {
         '<meta name="cells-organizations" content="enabled"><meta name="cells-assistants" content="enabled">'),
     }],
     server: {
-      host: "127.0.0.1", port: Number(new URL(webOrigin).port), strictPort: true, cors: false,
+      middlewareMode: true, hmr: { server: parent }, cors: false,
+      allowedHosts: origin ? [new URL(origin).hostname] : [],
       fs: { allow: [root, resolve(root, "../application/src"), resolve(root, "../../node_modules")] },
-      proxy: {
-        "^/api/(?!views/)": {
-          target, changeOrigin: true,
-          configure(proxy) {
-            proxy.on("proxyReq", (out, request) => {
-              if (request.headers.origin === webOrigin && request.headers.host === new URL(webOrigin).host) {
-                out.setHeader("origin", target);
-              }
-            });
-          },
-        },
-      },
     },
   });
-  try { await server.listen(); }
-  catch (error) { await server.close(); throw error; }
-  return { [Symbol.asyncDispose]: () => server.close() };
+  return { middlewares: server.middlewares, [Symbol.asyncDispose]: () => server.close() };
 }

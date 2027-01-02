@@ -16,8 +16,8 @@ const hash = (value: string) => createHash("sha256").update(value).digest("hex")
 const claude = { id: "cells-claude", name: "Claude", redirect: "https://claude.ai/api/mcp/auth_callback" };
 
 export type AssistantAccess = ReturnType<typeof assistantAccess>;
-export function assistantAccess({ file, origin, browser, clients = [claude], now = Date.now }: {
-  file: string; origin: string; browser: string | (() => string); clients?: Client[]; now?: () => number;
+export function assistantAccess({ file, origin, clients = [claude], now = Date.now }: {
+  file: string; origin: string; clients?: Client[]; now?: () => number;
 }) {
   const issuerUrl = new URL(origin);
   const resource = new URL("/mcp", issuerUrl);
@@ -87,7 +87,7 @@ export function assistantAccess({ file, origin, browser, clients = [claude], now
       if (!client || params.redirectUri !== client.redirect || !/^[\w-]{43}$/.test(params.codeChallenge)) throw new InvalidRequestError("Invalid authorization request");
       const challenge = secret();
       pending.set(challenge, { ...params, client, until: now() + 600_000 });
-      res.redirect(302, (typeof browser === "function" ? browser() : browser) + "/connect#" + challenge);
+      res.redirect(302, origin + "/connect#" + challenge);
     },
     async challengeForAuthorizationCode(client, code) { return lookup(code, client.client_id).codeChallenge; },
     async exchangeAuthorizationCode(client, code, _verifier, redirect, target) {

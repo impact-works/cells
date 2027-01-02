@@ -25,7 +25,7 @@ async function fixture() {
   const resource = origin + "/mcp";
   let time = Date.now();
   const open = (issuer = origin) => assistantAccess({
-    file: join(dir, "connections.sqlite"), origin: issuer, browser: "http://127.0.0.1:4175", now: () => time,
+    file: join(dir, "connections.sqlite"), origin: issuer, now: () => time,
     clients: [{ id: client_id, name: "Claude", redirect: redirect_uri },
       { id: "other", name: "Other", redirect: "https://other.example.test/return" }],
   });
@@ -46,7 +46,7 @@ async function fixture() {
   async function approve(person = clara as typeof clara | typeof bryan) {
     const { response, code_verifier } = await authorize();
     const url = new URL(response.headers.get("location")!);
-    assert.equal(url.origin + url.pathname, "http://127.0.0.1:4175/connect");
+    assert.equal(url.origin + url.pathname, origin + "/connect");
     const challenge = url.hash.slice(1);
     assert.equal(access.clientName(challenge), "Claude");
     const callback = new URL(access.finish(challenge, person));

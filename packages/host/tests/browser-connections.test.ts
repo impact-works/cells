@@ -1,29 +1,15 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { once } from "node:events";
-import { createServer } from "node:http";
 import { test, type TestContext } from "node:test";
 import { createIdentity } from "@cells/application";
-import { createJoinHttpServer, loopback } from "@cells/http";
 import { openMemoryStore, openMemorySystemInvitationEmails } from "@cells/storage/memory";
-import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
-import { assistantAccess } from "../src/assistant-access.js";
 import { createJoinAccounts } from "../src/identity.js";
-import { createJoinSessions } from "../src/join-sessions.js";
+import { listenCells } from "../src/join.js";
 
 const clara = { email: "clara@example.test", did: "did:plc:clara" };
 const bryan = { email: "bryan@example.test", did: "did:plc:bryan" };
 const handle = "clara.example.test";
 const redirect = "https://claude.ai/api/mcp/auth_callback";
-
-async function listen(t: TestContext, server: ReturnType<typeof createServer>) {
-  server.listen(0, loopback);
-  await once(server, "listening");
-  t.after(() => { server.close(); server.closeAllConnections(); });
-  const address = server.address();
-  assert.ok(address && typeof address !== "string");
-  return `http://${loopback}:${address.port}`;
-}
 
 async function fixture(t: TestContext) {
   const now = () => new Date();
@@ -33,11 +19,6 @@ async function fixture(t: TestContext) {
     operatorDid: clara.did, now, origin: () => browser,
     async submit({ text }) { invitation = text.split("\n")[2]!; return "Sent"; },
   });
-  const app = createMcpExpressApp();
-  const issuer = await listen(t, createServer(app));
-  const access = assistantAccess({ file: ":memory:", origin: issuer, browser });
-  app.use(access.router);
-  t.after(() => access.close());
   const accounts = createJoinAccounts(identity, {
     oauth: {
       async start(requested) {
@@ -63,9 +44,10 @@ async function fixture(t: TestContext) {
       return { did: person.did, handle: "private.test" };
     },
   });
-  const sessions = createJoinSessions(accounts.verifyConnection, now, access, identity);
-  browser = await listen(t, createJoinHttpServer(sessions, accounts, { index: Buffer.from("<head></head>"), assets: new Map() },
-    (_transport, _operation, error) => { t.diagnostic(String(error)); }));
+  const server = await listenCells({ port: 0, accounts, identity, frontend: { index: Buffer.from("<head></head>"), assets: new Map() } });
+  t.after(server.close);
+  const { access, origin: issuer } = server;
+  browser = issuer;
   await identity.forPrincipal(clara).createSystemInvitation(bryan.email);
   await identity.acceptSystemInvitation(invitation, bryan.did);
 

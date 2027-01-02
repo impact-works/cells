@@ -29,9 +29,9 @@ export function json(response: ServerResponse, status: number, body: unknown) {
   response.end(JSON.stringify(body));
 }
 
-export async function postJson(request: IncomingMessage, response: ServerResponse, run: (body: unknown) => Promise<unknown>) {
+export async function postJson(request: IncomingMessage, response: ServerResponse, run: (body: unknown) => Promise<unknown>, origin = `http://${request.headers.host}`) {
   if (request.method !== "POST") return json(response, 405, { error: "Method not allowed" });
-  if (request.headers.origin !== `http://${request.headers.host}`) return json(response, 403, { error: "Request forbidden" });
+  if (request.headers.origin !== origin) return json(response, 403, { error: "Request forbidden" });
   if (request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
     return json(response, 400, { error: "Invalid request" });
   }
@@ -43,20 +43,15 @@ export async function postJson(request: IncomingMessage, response: ServerRespons
   }
 }
 
-export function createLoopbackServer(
+export function createRequestHandler(
   { index, assets }: Frontend,
   route: (request: IncomingMessage, response: ServerResponse) => Promise<boolean>,
   page: (pathname: string) => boolean,
 ) {
-  const server = createServer({ requestTimeout: 15_000 }, async (request, response) => {
+  return async (request: IncomingMessage, response: ServerResponse) => {
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("X-Content-Type-Options", "nosniff");
     response.setHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
-    const bound = server.address();
-    const host = request.headers.host;
-    if (!bound || typeof bound === "string" || (host !== `${loopback}:${bound.port}` && host !== `localhost:${bound.port}`)) {
-      return json(response, 403, { error: "Request forbidden" });
-    }
     if (await route(request, response)) return;
     if (request.method === "GET") {
       const pathname = request.url?.split("?")[0] ?? "";
@@ -71,6 +66,16 @@ export function createLoopbackServer(
       }
     }
     return json(response, 404, { error: "Unavailable" });
+  };
+}
+
+export function loopbackServer(handle: ReturnType<typeof createRequestHandler>) {
+  return createServer({ requestTimeout: 15_000 }, (request, response) => {
+    const port = request.socket.localPort;
+    const host = request.headers.host;
+    if (host !== `${loopback}:${port}` && host !== `localhost:${port}`) {
+      return json(response, 403, { error: "Request forbidden" });
+    }
+    return handle(request, response);
   });
-  return server;
 }

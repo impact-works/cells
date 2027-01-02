@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { createIdentity, inspectOrganization, Unavailable, type Account, type AccountCells, type DatabasePath } from "@cells/application";
-import { createJoinAccounts, createJoinSessions, listenJoinWeb, listenConnector } from "@cells/host";
+import { createJoinAccounts, listenCells } from "@cells/host";
 import { organizations, type Groups } from "../../host/src/organizations.js";
 import { openMemorySystemInvitationEmails, openMemoryStore } from "@cells/storage/memory";
 import { assistant, testClient } from "./assistant.js";
@@ -73,7 +73,6 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
     let page: Page | undefined;
     let client: ReturnType<typeof assistant> | undefined;
     let origin = "";
-    let connectorOrigin = "";
     const accounts = createJoinAccounts(identity, {
       oauth: fictionalOAuth(() => origin, bryan, matt),
       async verify(email, supplied) {
@@ -93,13 +92,9 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
       return result.structuredContent as Record<string, unknown>;
     }
     if (!stopped && profile) {
-      const connector = await listenConnector({ port: 0, identity, cells, browser: () => origin, clients: [testClient] });
-      resources.defer(connector.close);
-      connectorOrigin = connector.origin;
-      const sessions = createJoinSessions(accounts.verifyConnection, now, connector.access, identity);
       // MCP approves through the HTTP API before the UI has been built.
       const frontend = profile === "mcp" ? { index: Buffer.alloc(0), assets: new Map() } : undefined;
-      const web = await listenJoinWeb(sessions, accounts, 0, frontend, cells);
+      const web = await listenCells({ port: 0, identity, accounts, cells, frontend, clients: [testClient] });
       resources.defer(web.close);
       origin = web.origin;
       if (profile === "browser") {
@@ -108,7 +103,7 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
         page = await (await browser.newContext()).newPage();
         page.setDefaultTimeout(6000);
       } else {
-        client = assistant(connector.origin);
+        client = assistant(origin);
         resources.defer(client.close);
       }
     }
@@ -145,7 +140,7 @@ export async function organizationFixture(profile?: "browser" | "mcp") {
     if (person && !stopped) await signIn(person);
     const direct = () => cells(signedIn!, () => !!signedIn);
     return {
-      page, connectorOrigin, signIn,
+      page, origin, signIn,
       async returnAs(who: Person) {
         if (page) await page.getByRole("button", { name: "Sign out" }).click();
         if (client) await call("sign_out");
