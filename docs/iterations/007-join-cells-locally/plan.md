@@ -16,7 +16,7 @@
 
 ## Global constraints
 
-- Use the [Identity and Access vocabulary](../../lexicon.md#identity-and-access). Keep this store separate from the existing demo files and Organization repositories. Keep both demo launchers working.
+- Use the [Identity vocabulary](../../lexicon.md#identity). Keep this store separate from the existing demo files and Organization repositories. Keep both demo launchers working.
 - In the paths below, package names are relative to `packages/`. Export new application and adapter entry points through their existing `src/index.ts`. Keep provider SDKs and environment variables in the host.
 - The [same application](../../adrs/0001-share-one-application-package.md) serves both interfaces. Only MCP manages Invitations. A participant can start joining or returning through MCP, finish private steps in the browser, inspect their Account and sign out. Never give the assistant a personal link, password, cookie or provider token.
 - Use fictional data and isolated local services. Redact secrets from evidence, request logs and errors. Keep stdio stdout exclusively for MCP.

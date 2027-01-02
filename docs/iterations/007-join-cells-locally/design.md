@@ -13,7 +13,7 @@ Stop there. This covers **Create an Account** and the **007** cards. Organizatio
 
 ## Rules
 
-[Identity and Access](../../lexicon.md#identity-and-access) recognises an Account by one verified DID. A handle can change. An invitation email cannot sign Bryan in or link identities. [Sharing](../../lexicon.md#sharing) controls Organization access separately.
+[Identity](../../lexicon.md#identity) recognises an Account by one verified DID. A handle can change. An invitation email cannot sign Bryan in or link identities. [Sharing](../../lexicon.md#sharing) controls Organization access separately.
 
 **Email signup.** Cells assigns an opaque personal handle when creating the identity. Generate it independently of the person’s name and email address. Clara never sees or chooses a handle when joining. Show her email when she returns and when she approves her assistant. Keep her DID and generated handle out of this journey. Bryan still reviews the identity his provider returns. Changing a handle is outside this iteration.
 

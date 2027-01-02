@@ -397,7 +397,7 @@ examples: |-
 rules: |-
   The first release spans several iterations. These rules describe the proposal. See the [executable examples](../features) for what works today.
 
-  **Pilot · [Identity and Access](lexicon.md#identity-and-access)**
+  **Pilot · [Identity](lexicon.md#identity)**
 
   - In 007 each Account has exactly one verified AT Protocol DID. Cells uses that DID to recognise a returning person, even when their handle changes. Matching email addresses never link identities automatically.
   - Deployment configuration identifies the first System operator by [AT Protocol DID](https://atproto.com/guides/identity). The local installation defaults to a test identity. Matt can configure his existing DID for the manual Bluesky check or the later hosted pilot. Matt can sign in to the MCP server before anyone has a System invitation. Cells recognises the System operator only when the [verified identity](https://atproto.com/specs/oauth#identity-authentication) matches the configured DID. This role grants no access to Organization data.

@@ -1,4 +1,4 @@
-See the [executable examples](../features) for current behaviour and the [story map](story-map.yaml) for proposals. *Planned* means beyond the local application. Add a term when an example needs it or people use the same word differently.
+Look up each term in the context that uses it. The [executable examples](../features) show what Cells does today. Terms marked *vision* describe capabilities outside the current application. Add a term when an example needs it or people use the same word differently.
 
 # Data
 
@@ -14,30 +14,30 @@ Within a Database, [Table, Field and record IDs must be distinct](../packages/ap
 - **Record** — An item with its own identity, even when names repeat.
 - **Field** — A named part of a Table that defines the type of value each record can hold there.
 - **Cell** — Where a record meets a Field.
-- **View** — A selection of records and Fields, potentially including values calculated across Tables.
+- **View** — A selection of records and Fields, potentially including values calculated across Tables. Today each Table has just its Default View.
 - **Default View** — The built-in View of every record and Field in a Table. It takes the full Table name.
 - **Primary field** — The Text Field that labels a record, currently **Name**.
-- **Link** (planned) — A relationship between records, editable and navigable from either end through a linked record Field.
-- **Unlink** (planned) — Remove a Link and keep both records.
+- **Link** (vision) — A relationship between records, editable and navigable from either end through a linked record Field.
+- **Unlink** (vision) — Remove a Link and keep both records.
 
-# Identity and Access
+# Identity
 
-Identity and Access covers joining Cells and signing in. People normally accept a System invitation to create an Account. [Sharing](#sharing) determines what that Account can do in each Organization.
+Identity covers joining Cells, signing in and authorising an assistant to act for an Account. [Sharing](#sharing) determines what that Account may do in each Organization.
 
-- **Account** — The identity Cells checks for access to Organizations, tied to one verified AT Protocol DID in [007](story-map.yaml).
-- **System operator** — Someone authorised to run a Cells installation and manage System invitations, with no automatic access to any Organization’s private data. In [010](iterations/010-connect-an-assistant-over-http/design.md), the operator gets an ordinary Account on first sign-in without needing a System invitation.
+- **Account** — A person’s identity on a Cells installation. Today each Account has its own Cells ID and one verified AT Protocol DID.
+- **System operator** — Someone authorised to run a Cells installation and manage System invitations, with no automatic access to any Organization’s private data. The operator gets an ordinary Account on first sign-in without needing a System invitation.
 - **Assistant connection** — Authorisation for an assistant to act as one Account with its current Permissions. It survives browser sign-out and server restarts until the person disconnects it or it expires.
 - **System invitation** — A personal offer to create an Account on a Cells installation without granting membership in any Organization.
 
 # Sharing
 
-The creator of an Organization becomes its first administrator. Cells creates a private Group for the Organization.
+Sharing determines who may see, change or publish an Organization’s data. Today the creator is the only administrator and cannot give another Account access to the Organization’s private Databases.
 
-- **Organization** — Owns Databases independently of who administers it.
+- **Organization** — Owns Databases independently of who administers it. Cells creates a private Group for each Organization.
 - **Organization administrator** — Someone authorised to manage all of an Organization’s Databases and decide who can access them.
-- **Organization invitation** (planned) — A personal offer to become a member of a particular Organization.
+- **Organization invitation** (vision) — A personal offer to become a member of a particular Organization.
 - **Permission** — What someone may see or change.
-- **Share** (planned) — Let a person, Organization or group read or edit selected data, down to one cell.
+- **Share** (vision) — Let a person, Organization or group read or edit selected data, down to one Cell.
 
 # Publishing
 
@@ -49,7 +49,7 @@ Sharing determines who may publish a View. Anyone can open a published View with
 
 # AT Protocol
 
-These terms come from [AT Protocol](https://atproto.com/guides/overview) and [Atmosphere Groups](https://atmospheregroups.org/spec/). Cells stores private events in the Organization’s Space.
+These terms come from [AT Protocol](https://atproto.com/guides/overview) and [Atmosphere Groups](https://atmospheregroups.org/spec/). Hosted Cells keeps Database and Publication history in the Organization’s private Space.
 
 - **DID (Decentralized Identifier)** — A [persistent identifier](https://atproto.com/specs/did) for a person’s or Organization’s AT Protocol account that stays the same when they change handles or hosting providers.
 - **PLC (Public Ledger of Credentials)** — A [directory](https://web.plc.directory/) that resolves `did:plc` identifiers to their current public keys and service addresses.
@@ -62,4 +62,4 @@ These terms come from [AT Protocol](https://atproto.com/guides/overview) and [At
 - **Space** — Records under [common access rules](https://atproto.com/guides/spaces), potentially spanning several accounts’ repositories.
 - **Group** — A community with its own identity and membership. Roles can grant access to different Spaces.
 - **Group Host** — The service that hosts a Group’s repository, checks membership and enforces the rules for each Space.
-- **Grant** — Permission the Group Host gives an application to act for a Group within specific limits. In [008](iterations/008-create-an-organization-locally/design.md), Cells uses separate grants for setup, everyday access and independent reading.
+- **Grant** — Permission the Group Host gives an application to act for a Group within specific limits. Cells uses separate Grants for setup, everyday access, independent reading and publishing each View.
