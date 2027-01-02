@@ -5,3 +5,4 @@ coverage/
 
 /packages/ui/dist/
 /.verification/
+/.local/

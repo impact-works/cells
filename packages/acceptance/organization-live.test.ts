@@ -130,7 +130,7 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
     assert.equal(response.status, 200);
     return response.json();
   }
-  const operator = (await login("matt.test", "test")).did;
+  const operator = (await login("admin.test", "test")).did;
   const stop = await start();
   t.after(client.close);
   const browser = await chromium.launch({ executablePath: process.env.CELLS_CHROMIUM_EXECUTABLE });
@@ -216,7 +216,7 @@ test("two founders, browser and assistant, restart and a fresh reader", async t 
     assert.equal(await tab.locator("button, input, textarea, nav, [contenteditable]").count(), 0);
     assert.ok(!(await tab.locator("body").innerText()).includes(database));
   }
-  await connect("matt.test", "test");
+  await connect("admin.test", "test");
   assert.deepEqual((await tool("list_system_invitations")).invitations, []);
   await page.goto(home);
   await existingSignIn("bryan.test", "test");

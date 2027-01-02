@@ -236,7 +236,7 @@ test("MCP requires explicit confirmation and discards an interrupted review", as
 
 test("a connected assistant edits Hills while other Accounts and anonymous readers stay outside Kids", async t => {
   const browser = "http://127.0.0.1:4175";
-  const matt = { did: "did:plc:matt", handle: "matt.test" };
+  const matt = { did: "did:plc:matt", handle: "admin.test" };
   let link = "";
   const identity = createIdentity({ store: openMemoryStore(), operatorDid: matt.did, now: () => new Date(),
     origin: () => browser, emails: openMemorySystemInvitationEmails(),

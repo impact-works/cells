@@ -10,7 +10,7 @@ import { listenConnector } from "../src/connector.js";
 test("HTTP requires the right grant for each session, including after disconnect", async t => {
   let sent = 0;
   const browser = "http://127.0.0.1:4175";
-  const matt = { did: "did:plc:matt", handle: "matt.test" };
+  const matt = { did: "did:plc:matt", handle: "admin.test" };
   const identity = createIdentity({ operatorDid: matt.did, now: () => new Date(), store: openMemoryStore(),
     emails: openMemorySystemInvitationEmails(), origin: () => browser, async submit() { sent++; return "Sent"; } });
   const { id } = await identity.signIn(matt.did);

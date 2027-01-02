@@ -13,7 +13,7 @@ import { organizations } from "../src/organizations.js";
 import { proofOf, withProof } from "../src/personal-proof.js";
 
 test("The operator keeps the Account and Organization from first sign-in after reopening Cells", async (t) => {
-  const matt = { did: "did:plc:fictionalmatt", handle: "matt.test" };
+  const matt = { did: "did:plc:fictionalmatt", handle: "admin.test" };
   const root = await mkdtemp(join(tmpdir(), "cells-operator-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const file = join(root, "join.sqlite");

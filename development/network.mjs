@@ -26,6 +26,17 @@ const seed = async (name) => {
   return (await response.json()).did;
 };
 
+async function seedAdmin(pds) {
+  const accounts = pds.ctx.accountManager;
+  const existing = await accounts.getAccount("admin.test");
+  if (existing) return existing.did;
+  // The PDS reserves "admin" at signup. Assign it with the same operation
+  // as com.atproto.admin.updateAccountHandle on this fictional PDS.
+  const did = await seed("cells-operator");
+  await accounts.updateHandle(did, "admin.test", { allowAnyValid: true });
+  return did;
+}
+
 async function directory(plc) {
   await appendFile(log, "", { mode: 0o600 });
   const forward = (path, body) => fetch(plc.url + path, body === undefined ? {} : {
@@ -100,10 +111,10 @@ async function run() {
     homeUrl: undefined, supportUrl: undefined, privacyPolicyUrl: undefined, termsOfServiceUrl: undefined,
   });
   mockNetworkUtilities(pds);
-  const matt = await seed("matt");
+  const admin = await seedAdmin(pds);
   await seed("bryan");
   await seed("nina");
-  await writeFile(ready, matt + "\n", { mode: 0o600 });
+  await writeFile(ready, admin + "\n", { mode: 0o600 });
   await once(process, "SIGTERM");
   await rm(ready, { force: true });
   await pds.close();

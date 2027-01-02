@@ -12,7 +12,7 @@ import { createJoinAccounts, listenConnector } from "@cells/host";
 import { verifyLocalCredentials } from "../host/src/identity.js";
 
 test("each seeded local PDS identity signs in with the shared test password", async () => {
-  for (const handle of ["matt.test", "bryan.test", "nina.test"]) {
+  for (const handle of ["admin.test", "bryan.test", "nina.test"]) {
     const person = await verifyLocalCredentials(handle, "test");
     assert.equal(person.handle, handle);
   }
@@ -22,9 +22,11 @@ test("seed again after a correction and addition preserves both and the original
   const root = await mkdtemp(tmpdir() + "/cells-seed-");
   t.after(() => rm(root, { recursive: true, force: true }));
   process.env.CELLS_DATA_DIR = root;
+  delete process.env.CELLS_SYSTEM_OPERATOR_DID;
   const seed = () => promisify(execFile)(process.execPath, ["--import", "tsx", "scripts/seed.ts"]);
   {
     await using empty = await installation();
+    assert.equal(empty.operatorDid, (await verifyLocalCredentials("admin.test", "test")).did);
     assert.deepEqual(await empty.identity.forPrincipal({ did: empty.operatorDid }).listSystemInvitations(), []);
     await assert.rejects(seed(), /already running/);
   }
@@ -52,7 +54,7 @@ test("seed again after a correction and addition preserves both and the original
     }
     const owner = await connect(clara);
     const bryan = await connect(await verifyLocalCredentials("bryan.test", "test"));
-    const matt = await connect(await verifyLocalCredentials("matt.test", "test"));
+    const admin = await connect(await verifyLocalCredentials("admin.test", "test"));
     const orgs = await cells.query({ type: "ListOrganizations" });
     assert.equal(orgs.type, "ListOrganizations");
     const organizationId = orgs.organizations[0]!.id;
@@ -68,7 +70,7 @@ test("seed again after a correction and addition preserves both and the original
       assert.equal(table.type, "OpenTable");
       assert.equal(table.records.length, name === "Kids" ? 5 : name === "Bus stops" ? 4 : 3);
       if (name === "Kids") {
-        for (const client of [bryan, matt]) {
+        for (const client of [bryan, admin]) {
           assert.ok((await client.tool("open_table", scope)).isError);
         }
       }

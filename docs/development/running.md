@@ -29,11 +29,24 @@ For signup, open the [Mailpit inbox](http://127.0.0.1:8025) and find the pending
 
 Keep `npm run dev` or `npm start` running. Cells serves the browser on port 4175 and Streamable HTTP MCP at `http://127.0.0.1:4176/mcp`. Both use the same installation. An anonymous MCP client can open `/mcp?public` for `read_public_view` alone.
 
-On an empty installation choose **Continue with an existing AT Protocol account** and enter `matt.test`. Use `test` on the local provider and confirm Matt’s identity in Cells. Matt gets an ordinary Account on first sign-in and can create NCLT. The operator role grants no access to other Organizations’ private Tables.
+On an empty installation choose **Continue with an existing AT Protocol account** and enter `admin.test`. Use `test` on the local provider and confirm the identity in Cells. The System operator gets an ordinary Account on first sign-in and can create an Organization. The operator role grants no access to other Organizations’ private Tables.
 
-For the first System invitation, connect the assistant as Matt. Ask it to call `create_system_invitation` with a fresh fictional email address and then `list_system_invitations`. Check for one Pending invitation with email status Sent and one message in [Mailpit](http://127.0.0.1:8025). Open the link in a separate browser profile. Enter credentials only in the browser.
+For the first System invitation, connect the assistant as the System operator. Ask it to call `create_system_invitation` with a fresh fictional email address and then `list_system_invitations`. Check for one Pending invitation with email status Sent and one message in [Mailpit](http://127.0.0.1:8025). Open the link in a separate browser profile. Enter credentials only in the browser.
 
-The operator defaults to the DID resolved for `matt.test` on the local PDS. Set `CELLS_SYSTEM_OPERATOR_DID` to pin another operator on a separate installation. Seed expects the local operator.
+### Choose a System operator
+
+By default Cells looks up `admin.test` on the local PDS. Rebuild existing services with `docker compose up -d --build --wait` to add this identity. Existing accounts keep their data.
+
+To use an external account as the operator, create `.local/.envrc` in your checkout and replace the example DID with the account’s verified DID.
+
+```sh
+export CELLS_JOIN_OAUTH=1
+export CELLS_SYSTEM_OPERATOR_DID=did:plc:example
+```
+
+The root `.envrc` loads this optional file with direnv. Run `direnv allow` in the repository root, then restart Compose and Cells from that shell. Without direnv, run `source .local/.envrc` first. Git and Docker ignore `.local/`, so each checkout needs its own copy.
+
+Sign in with your handle from the login page. Only the configured DID gets operator rights. Skip seeding to start empty. For fictional sample data, stop Cells and run `env -u CELLS_SYSTEM_OPERATOR_DID npm run seed` to use the local operator for that command alone.
 
 ### Try Claude Desktop with fictional data
 
@@ -41,7 +54,7 @@ This is a manual interoperability check. The automated tests use the MCP SDK and
 
 1. Forward a temporary HTTPS origin to **127.0.0.1:4176 only**. Preserve the public Host header. Keep port 4175, Vite, the inbox, PDS and Group Host private. The tunnel can see bearer credentials and data. Use an isolated installation, a trusted tunnel and fictional Accounts.
 2. Restart Cells with `CELLS_MCP_ORIGIN=https://your-tunnel.example` set to your actual origin without a trailing slash. Add a custom connector at that origin followed by `/mcp`. Set the OAuth client ID to `cells-claude` in advanced settings and leave the secret empty. Cells registers the exact callback `https://claude.ai/api/mcp/auth_callback`. Dynamic registration is disabled.
-3. Connect in Claude. Check the client and the Account shown by Cells. Clara can use her email. Matt and Bryan can use their provider. Joining for the first time requires a System invitation except for the operator. The assistant can act with the Account’s current Permissions. Creating an Organization or publishing may still require fresh provider access.
+3. Connect in Claude. Check the client and the Account shown by Cells. Clara can use her email. The operator and Bryan can use their provider. Joining for the first time requires a System invitation except for the operator. The assistant can act with the Account’s current Permissions. Creating an Organization or publishing may still require fresh provider access.
 4. With the seed, ask Clara’s assistant to change Pine Ridge to Pine Hill. Reopen Hills and check the public View. Connect as Bryan in another profile. Verify he can read the public View but cannot edit Hills or open Kids.
 5. Open **Connected assistants** on Home and disconnect Claude before closing the tunnel. Unset `CELLS_MCP_ORIGIN` and restart Cells for local use.
 

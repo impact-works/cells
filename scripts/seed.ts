@@ -5,6 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { approval } from "@cells/application/review";
 import { Unavailable } from "@cells/application";
 import { installation } from "../packages/host/src/installation.js";
+import { operatorHandle } from "../packages/host/src/local.js";
 import { createJoinAccounts, submitToLocalInbox, verifyLocalCredentials } from "../packages/host/src/identity.js";
 import { StartupError } from "../packages/host/src/http.js";
 import { proofOf } from "../packages/host/src/personal-proof.js";
@@ -21,8 +22,8 @@ async function seed() {
   });
   const file = join(app.root, "seed.json");
   const accounts = createJoinAccounts(app.identity);
-  const operator = await verifyLocalCredentials("matt.test", password);
-  if (operator.did !== app.operatorDid) throw new StartupError("Seed requires the local System operator.");
+  const operator = await verifyLocalCredentials(operatorHandle, password);
+  if (operator.did !== app.operatorDid) throw new StartupError("Seed requires the local System operator. Run env -u CELLS_SYSTEM_OPERATOR_DID npm run seed.");
   const invitations = app.identity.forPrincipal(operator);
   type Path = { organizationId: string; databaseId: string; tableId: string };
   const progress = await readFile(file, "utf8").then(text => JSON.parse(text) as { step?: string; path?: Path },

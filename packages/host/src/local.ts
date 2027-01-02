@@ -7,4 +7,4 @@ export const localDidDirectory = "http://127.0.0.1:2585";
 export const inbox = "http://127.0.0.1:8025/api/v1/send";
 export const groupHost = "http://127.0.0.1:42600";
 export const groupAudience = "did:web:localhost%3A42600#atgrp";
-export const operatorHandle = "matt.test";
+export const operatorHandle = "admin.test";
